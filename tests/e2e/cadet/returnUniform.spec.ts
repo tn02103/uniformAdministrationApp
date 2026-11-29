@@ -15,11 +15,11 @@ const test = inspectorTest.extend<Fixture>({
     toast: async ({ page }, use) => use(new ToastTestComponent(page)),
 });
 
-test.describe("Cadet Return Uniform", () => {
+test.describe("Cadet Resignation", () => {
 
     test.afterEach(async ({ staticData }) => {
         await staticData.cleanup.cadet();
-        await staticData.setReturnProcessEnabled(false);
+        await staticData.setResignationProcessEnabled(false);
     });
 
     // AC1: "Vereinsaustritt" only visible when cadet status is ACTIVE and user is inspector
@@ -33,14 +33,14 @@ test.describe("Cadet Return Uniform", () => {
             await expect(cadetDetailPage.btn_menu_memberExit).toBeVisible();
         });
 
-        test("inspector does NOT see return menu item for RETURNING cadet", async ({ page, staticData, cadetDetailPage }) => {
+        test("inspector does NOT see return menu item for resigning cadet", async ({ page, staticData, cadetDetailPage }) => {
             const returningCadetId = staticData.ids.cadetIds[10];
             await page.goto(`/de/app/cadet/${returningCadetId}`);
 
             await expect(cadetDetailPage.btn_menu).toBeHidden();
         });
 
-        test("inspector does NOT see return menu item for RETURNED cadet", async ({ page, staticData, cadetDetailPage }) => {
+        test("inspector does NOT see return menu item for resigned cadet", async ({ page, staticData, cadetDetailPage }) => {
             const returnedCadetId = staticData.ids.cadetIds[11];
             await page.goto(`/de/app/cadet/${returnedCadetId}`);
 
@@ -54,15 +54,16 @@ test.describe("Cadet Return Uniform", () => {
         });
     });
 
-    // AC4: Without returnProcessEnabled/templates: modal opens with step 1 → direct save → cadet RETURNED
-    test.describe("AC4: direct return path (returnProcessEnabled=false)", () => {
+    // AC4: Without resignationProcessEnabled/templates: modal opens with step 1 → direct save → cadet RESIGNED
+    test.describe("AC4: direct resignation path (resignationProcessEnabled=false)", () => {
         test.beforeEach(async ({ staticData }) => {
-            await staticData.setReturnProcessEnabled(false);
+            await staticData.setResignationProcessEnabled(false);
         });
+        
         test("shows member exit modal with uniform items step and saves directly", async ({
             page, staticData, cadetDetailPage, toast,
         }) => {
-            // returnProcessEnabled is false by default
+            // resignationProcessEnabled is false by default
             const activeCadetId = staticData.ids.cadetIds[0];
             await page.goto(`/de/app/cadet/${activeCadetId}`);
 
@@ -86,7 +87,7 @@ test.describe("Cadet Return Uniform", () => {
 
             // Verify cadet status in DB
             const cadet = await staticData.getCadet(activeCadetId);
-            expect(cadet?.status === CadetStatus.RETURNED || cadet?.status === CadetStatus.DELETED).toBeTruthy();
+            expect(cadet?.status === CadetStatus.RESIGNED || cadet?.status === CadetStatus.DELETED).toBeTruthy();
         });
 
         test("cancelling the modal does not change cadet status", async ({
@@ -109,15 +110,15 @@ test.describe("Cadet Return Uniform", () => {
         });
     });
 
-    // AC2: With returnProcessEnabled + templates: two-step modal; template select only if >1
-    // AC3: After "Start Process": cadet status becomes RETURNING
-    test.describe("AC2/AC3: return process path (returnProcessEnabled=true)", () => {
+    // AC2: With resignationProcessEnabled + templates: two-step modal; template select only if >1
+    // AC3: After "Start Process": cadet status becomes RESIGNING
+    test.describe("AC2/AC3: resignation process path (resignationProcessEnabled=true)", () => {
 
         test.beforeEach(async ({ staticData }) => {
-            await staticData.setReturnProcessEnabled(true);
+            await staticData.setResignationProcessEnabled(true);
         });
 
-        test("AC3: clicking start process sets cadet status to RETURNING", async ({
+        test("AC3: clicking start process sets cadet status to RESIGNING", async ({
             page, staticData, cadetDetailPage, toast,
         }) => {
             const activeCadetId = staticData.ids.cadetIds[0];
@@ -141,12 +142,12 @@ test.describe("Cadet Return Uniform", () => {
             // Success toast
             await expect(toast.toast_success).toBeVisible();
 
-            // DB: cadet status should be RETURNING
+            // DB: cadet status should be RESIGNING
             const cadet = await staticData.getCadet(activeCadetId);
-            expect(cadet?.status).toBe(CadetStatus.RETURNING);
+            expect(cadet?.status).toBe(CadetStatus.RESIGNING);
         });
 
-        test("AC3: return process is created in DB with correct template", async ({
+        test("AC3: resignation process is created in DB with correct template", async ({
             page, staticData, cadetDetailPage,
         }) => {
             const activeCadetId = staticData.ids.cadetIds[0];
@@ -164,14 +165,14 @@ test.describe("Cadet Return Uniform", () => {
             }).click();
             await expect(modalLocator).toBeHidden();
 
-            // Verify return process was created in DB
-            const returnProcess = await staticData.getReturnProcessByCadetId(activeCadetId);
-            expect(returnProcess).not.toBeNull();
-            expect(returnProcess?.fk_returnProcessTemplate).toBe(staticData.ids.returnProcessTemplateIds[0]);
-            expect(returnProcess?.finished).toBe(false);
+            // Verify resignation process was created in DB
+            const resignationProcess = await staticData.getResignationProcessByCadetId(activeCadetId);
+            expect(resignationProcess).not.toBeNull();
+            expect(resignationProcess?.templateId).toBe(staticData.ids.resignationProcessTemplateIds[0]);
+            expect(resignationProcess?.finished).toBe(false);
         });
 
-        test("closing the modal does not start the return process", async ({
+        test("closing the modal does not start the resignation process", async ({
             page, staticData, cadetDetailPage,
         }) => {
             const activeCadetId = staticData.ids.cadetIds[0];

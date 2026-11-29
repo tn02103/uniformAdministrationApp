@@ -15,6 +15,7 @@ export const SidebarLinks = () => {
                         return (
                             <NavGroup
                                 key={item.key}
+                                // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
                                 title={(t as Function)(`sidebar.links.${item.key}.group`)}
                                 item={item}
                             />
@@ -23,6 +24,7 @@ export const SidebarLinks = () => {
                         return (
                             <NavLink
                                 key={item.key}
+                                // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
                                 text={(t as Function)(`sidebar.links.${item.key}`)}
                                 item={item}
                                 level={1} />

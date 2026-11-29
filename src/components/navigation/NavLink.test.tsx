@@ -112,8 +112,8 @@ describe('NavLink', () => {
             expect(icon).toHaveAttribute('data-icon', 'gear');
         });
 
-        test('renders without icon when not provided', () => {
-            render(<NavLink {...defaultProps} />);
+        test('renders without icon when level 2', () => {
+            render(<NavLink {...defaultProps} level={2} />);
             expect(screen.queryByRole('img', { hidden: true })).not.toBeInTheDocument();
         });
     });

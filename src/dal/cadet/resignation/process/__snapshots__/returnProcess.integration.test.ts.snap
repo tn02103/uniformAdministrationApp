@@ -4,9 +4,8 @@ exports[`<ResignationProcess> Integration Tests > getResignationProcessList > sh
 [
   {
     "deletedAt": null,
-    "firstname": "NewReturning",
+    "fullname": "NewReturning Cadet",
     "id": "aa1111-1111-1111-1111-111111111111",
-    "lastname": "Cadet",
     "materialIssued": [],
     "resignationProcess": {
       "checklistItems": [

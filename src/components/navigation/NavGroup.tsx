@@ -30,6 +30,7 @@ type NavGroupProps = {
  * @returns The rendered navigation group component.
  */
 const NavGroup = ({ title, item }: NavGroupProps) => {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
     const t = (useScopedI18n as Function)(`sidebar.links.${item.key}`);
     const dropdownArrow = useRef<HTMLButtonElement>(null);
 
@@ -175,6 +176,7 @@ const NavGroup = ({ title, item }: NavGroupProps) => {
                         <NavLink
                             key={subLink.key}
                             item={subLink}
+                            // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
                             text={(t as Function)(subLink.key)}
                             level={2}
                             onNavigation={onChildNavigation} />
