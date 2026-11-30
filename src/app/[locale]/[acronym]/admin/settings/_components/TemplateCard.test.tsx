@@ -125,7 +125,7 @@ describe("<TemplateCard />", () => {
         await user.type(input, "Updated label");
         const saveBtn = within(row).getByTestId(`btn_save`);
         await user.click(saveBtn);
-        expect(defaultProps.onRenameChecklistItem).toHaveBeenCalledWith(template.id, checklistItem.id, "Updated label");
+        expect(defaultProps.onRenameChecklistItem).toHaveBeenCalledWith(checklistItem.id, "Updated label");
     });
 
     it("cancels edit mode without calling onRenameChecklistItem", async () => {
@@ -145,7 +145,7 @@ describe("<TemplateCard />", () => {
         const row = screen.getByTestId(`tr_checklistItem_${checklistItem.id}`);
         const deleteBtn = within(row).getByTestId(`btn_delete`);
         await user.click(deleteBtn);
-        expect(defaultProps.onDeleteChecklistItem).toHaveBeenCalledWith(template.id, checklistItem.id);
+        expect(defaultProps.onDeleteChecklistItem).toHaveBeenCalledWith(checklistItem.id);
     });
 
     // ── disabled state ────────────────────────────────────────────────────────

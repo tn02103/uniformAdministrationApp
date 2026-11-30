@@ -10,6 +10,7 @@ export class SidebarPage {
     readonly btn_collapse: Locator;
     readonly btn_logout: Locator;
     readonly div_inspection: Locator;
+    readonly lst_links: Locator;
 
     readonly lnk_cadetPage: Locator;
     readonly lnk_uniformListPage: Locator;
@@ -32,6 +33,7 @@ export class SidebarPage {
         this.lnk_header = this.div_sidebar.getByTestId('lnk_header');
         this.div_inspection = this.div_sidebar.getByTestId('div_inspection');
         this.btn_collapse = this.div_sidebar.getByTestId('btn_collapse');
+        this.lst_links = this.div_sidebar.getByRole('list', { name: 'Sidebar navigation' });
 
         this.lnk_cadetPage = this.div_sidebar.getByTestId('lnk_cadet');
         this.lnk_uniformListPage = this.div_sidebar.getByTestId('lnk_uniformList');
@@ -49,4 +51,13 @@ export class SidebarPage {
         this.btn_userDropdown = page.getByTestId('btn_user_dropdown');
         this.btn_logout = page.getByTestId('btn_logout');
     }
+
+    getNavLink(linkName: string, groupName?:string) {
+        let base = this.lst_links;
+        if (groupName) {
+            base = base.getByRole('listitem', { name: `Navigation Group - ${groupName}` }).getByRole('list')
+        }
+        return base.getByRole('listitem', { name: linkName }).getByRole('link');
+    }
+
 }

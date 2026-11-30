@@ -31,14 +31,14 @@ test.describe('Anonymization Config section', () => {
         await prisma.assosiationConfiguration.update({
             where: { assosiationId: staticData.fk_assosiation },
             data: {
-                returnProcessEnabled: true,
+                resignationProcessEnabled: true,
                 anonymizationMode: 'MANUAL',
                 anonymizationDelayDays: 30,
             },
         });
     });
 
-    test('toggle returnProcessEnabled persists after page reload', async ({ page, settingsPage }) => {
+    test('toggle resignationProcessEnabled persists after page reload', async ({ page, settingsPage }) => {
         const { anonymizationConfig: ac } = settingsPage;
 
         await expect(ac.chk_resignationProcessEnabled).toBeVisible();
@@ -110,7 +110,7 @@ test.describe('Anonymization Config section', () => {
 
 // ─── resignationProcessTemplate section ──────────────────────────────────────────
 
-test.describe('Return Process Template section', () => {
+test.describe('Resignation Process Template section', () => {
     test.beforeEach(async ({ settingsPage }) => {
         await settingsPage.goto();
     });

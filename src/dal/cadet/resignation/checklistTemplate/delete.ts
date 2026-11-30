@@ -15,8 +15,8 @@ export const deleteChecklistTemplate = (data: DeleteReturnChecklistTemplateInput
         AuthRole.admin,
         data,
         deleteReturnChecklistTemplateSchema,
-    ).then(([{ assosiation }, { id }]) =>
-        prisma.$transaction(async (client) => {
+    ).then(([{ assosiation }, { id }]) => {
+        return prisma.$transaction(async (client) => {
             const item = await client.resignationChecklistItemTemplate.findUniqueOrThrow({
                 where: { id, fk_assosiation: assosiation },
             });
@@ -38,5 +38,5 @@ export const deleteChecklistTemplate = (data: DeleteReturnChecklistTemplateInput
             });
 
             return __unsecuredGetResignationProcessTemplateList(assosiation, client);
-        })
-    );
+        });
+    });

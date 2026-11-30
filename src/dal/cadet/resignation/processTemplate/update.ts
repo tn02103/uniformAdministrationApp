@@ -16,8 +16,8 @@ export const update = (data: UpdateResignationProcessTemplateInput) =>
         data,
         updateResignationProcessTemplateSchema,
         { resignationProcessTemplateId: data.id }
-    ).then(([{ assosiation }, { id, name, defaultProcess }]) =>
-        prisma.$transaction(async (client) => {
+    ).then(([{ assosiation }, { id, name, defaultProcess }]) => {
+        return prisma.$transaction(async (client) => {
             if (defaultProcess) {
                 await client.resignationProcessTemplate.updateMany({
                     where: { fk_assosiation: assosiation, defaultProcess: true, id: { not: id } },
@@ -33,5 +33,6 @@ export const update = (data: UpdateResignationProcessTemplateInput) =>
                 },
             });
             return __unsecuredGetResignationProcessTemplateList(assosiation, client);
-        })
+        });
+    }
     );

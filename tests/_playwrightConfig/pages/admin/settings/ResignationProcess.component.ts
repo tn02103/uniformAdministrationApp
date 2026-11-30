@@ -15,7 +15,7 @@ export class ResignationProcessComponent {
     readonly txt_createSuccess: Locator;
 
     div_templateCard(templateId: string) {
-        return this.page.getByTestId(`div_returnprocess_${templateId}`);
+        return this.page.getByTestId(`div_resignationProcess_${templateId}`);
     }
 
     btn_editTemplateName(templateId: string) {

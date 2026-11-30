@@ -9,7 +9,7 @@ export const SidebarLinks = () => {
 
     return (
         <div className={styles.sidebarNavigation}>
-            <ul className="flex-column w-100 px-2" style={{ marginTop: '1rem' }}>
+            <ul className="flex-column w-100 px-2" style={{ marginTop: '1rem' }} aria-label="Sidebar navigation">
                 {NavbarLinkConfig.map((item) => {
                     if ('links' in item) {
                         return (

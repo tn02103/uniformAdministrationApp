@@ -21,8 +21,8 @@ type TemplateCardProps = {
     onDelete: (template: ResignationProcessTemplateWithItems) => void;
     onToggleDefault: (template: ResignationProcessTemplateWithItems) => Promise<void>;
     onAddChecklistItem: (templateId: string, label: string) => Promise<void>;
-    onRenameChecklistItem: (templateId: string, itemId: string, label: string) => Promise<void>;
-    onDeleteChecklistItem: (templateId: string, itemId: string) => void;
+    onRenameChecklistItem: (itemId: string, label: string) => Promise<void>;
+    onDeleteChecklistItem: (itemId: string) => void;
     onChecklistSortOrder: (
         newArray: ResignationChecklistItemTemplate[],
         itemId: string
@@ -133,7 +133,7 @@ export const TemplateCard = ({
                                                 onKeyDown={(e) => {
                                                     if (e.key === "Enter") {
                                                         e.preventDefault();
-                                                        onRenameChecklistItem(template.id, item.id, editingLabel)
+                                                        onRenameChecklistItem(item.id, editingLabel)
                                                             .then(() => setEditingItemId(null));
                                                     }
                                                     if (e.key === "Escape") setEditingItemId(null);
@@ -144,7 +144,7 @@ export const TemplateCard = ({
                                             <ActionButton
                                                 variantKey="save"
                                                 onClick={() =>
-                                                    onRenameChecklistItem(template.id, item.id, editingLabel)
+                                                    onRenameChecklistItem(item.id, editingLabel)
                                                         .then(() => setEditingItemId(null))
                                                 }
                                             />
@@ -177,7 +177,7 @@ export const TemplateCard = ({
                                                 />
                                                 <ActionButton
                                                     variantKey="delete"
-                                                    onClick={() => onDeleteChecklistItem(template.id, item.id)}
+                                                    onClick={() => onDeleteChecklistItem(item.id)}
                                                 />
                                             </div>
                                         </td>
