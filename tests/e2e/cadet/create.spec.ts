@@ -101,8 +101,8 @@ test('E2E0285: validate navigation', async ({ page, dataComponent, staticData: {
     await dataComponent.btn_edit.click();
     await dataComponent.txt_comment.fill('some comment to check');
 
-    await sidebar.btn_createGroup.click();
-    await sidebar.lnk_createCadetPage.click();
+    const navLink = sidebar.getNavLink('Neu', 'Mitglieder');
+    await navLink.click();
 
     await expect(page).toHaveURL('/de/app/cadet/new');
     await expect(dataComponent.txt_firstname).toBeEditable();

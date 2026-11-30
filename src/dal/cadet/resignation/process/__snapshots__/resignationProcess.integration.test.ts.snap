@@ -1,0 +1,50 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<ResignationProcess> Integration Tests > getResignationProcessList > should return members with unfinished resignation processes 1`] = `
+[
+  {
+    "deletedAt": null,
+    "fullname": "NewReturning Cadet",
+    "id": "aa1111-1111-1111-1111-111111111111",
+    "materialIssued": [],
+    "resignationProcess": {
+      "checklistItems": [
+        {
+          "checklistItem": {
+            "id": "cc0000-0000-4000-8000-000000000001",
+            "label": "Hose abgeben",
+            "sortOrder": 0,
+          },
+          "checklistTemplateId": "cc0000-0000-4000-8000-000000000001",
+          "completedAt": null,
+          "completedByUser": null,
+          "processId": "aa0000-0000-4000-8000-000000000001",
+        },
+        {
+          "checklistItem": {
+            "id": "cc0000-0000-4000-8000-000000000002",
+            "label": "Jacke abgeben",
+            "sortOrder": 1,
+          },
+          "checklistTemplateId": "cc0000-0000-4000-8000-000000000002",
+          "completedAt": null,
+          "completedByUser": null,
+          "processId": "aa0000-0000-4000-8000-000000000001",
+        },
+      ],
+      "createdAt": {},
+      "finished": false,
+      "id": "aa0000-0000-4000-8000-000000000001",
+      "inspectorComment": null,
+      "template": {
+        "id": "ee0000-0000-4000-8000-000000000001",
+        "name": "Standard Rückgabe",
+      },
+      "updatedAt": {},
+    },
+    "resignedAt": {},
+    "status": "RESIGNING",
+    "uniformIssued": [],
+  },
+]
+`;
