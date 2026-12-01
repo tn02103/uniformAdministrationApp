@@ -7,6 +7,7 @@ import { __unsecuredGetResignationProcessTemplateList } from "./get";
 /**
  * Deletes a return process template and all associated processes and checklist items.
  * Throws if the template has any active (unfinished) return processes.
+ * If it was the last template of the organisation, the resignation process is disabled.
  * @param data id of the template to delete
  * @return the remaining ResignationProcessTemplates with checklist items
  */
@@ -19,7 +20,7 @@ export const deleteTemplate = (data: DeleteResignationProcessTemplateInput) =>
     ).then(([{assosiation}, { id }]) =>
         prisma.$transaction(async (client) => {
             const activeProcessCount = await client.resignationProcess.count({
-                where: { templateId: id, finished: false },
+                where: { templateId: id, finishedAt: null },
             });
 
             if (activeProcessCount > 0) {
@@ -44,6 +45,18 @@ export const deleteTemplate = (data: DeleteResignationProcessTemplateInput) =>
             await client.resignationProcessTemplate.delete({
                 where: { id },
             });
+
+            // Without any template no process can be started, so the process flow is disabled.
+            const remainingTemplateCount = await client.resignationProcessTemplate.count({
+                where: { fk_assosiation: assosiation },
+            });
+            if (remainingTemplateCount === 0) {
+                await client.assosiationConfiguration.update({
+                    where: { assosiationId: assosiation },
+                    data: { resignationProcessEnabled: false },
+                });
+            }
+
             return __unsecuredGetResignationProcessTemplateList(assosiation, client);
         })
     );

@@ -122,7 +122,7 @@ model ResignationProcess {
     fk_assosiation   String                     @db.Char(36)
     assosiation      Assosiation                @relation(fields: [fk_assosiation], references: [id])
     inspectorComment String?
-    finished         Boolean                    @default(false)
+    finishedAt       DateTime?
     createdAt        DateTime                   @default(now())
     updatedAt        DateTime                   @updatedAt
     checklistItems   ResignationChecklistItem[]

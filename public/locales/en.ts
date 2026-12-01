@@ -56,6 +56,12 @@ export default {
             firstname: "First name",
             lastname: "Last name",
             status: "Status",
+            statusValues: {
+                ACTIVE: "Active",
+                RESIGNING: "Resigning",
+                RESIGNED: "Resigned",
+                DELETED: "Deleted",
+            },
             lastInspection: "Last inspection",
             notInspected: "Not yet inspected",
             uniformComplete: {
@@ -1001,6 +1007,7 @@ export default {
                     materialReturned: "Material returned",
                     template: "Template",
                     startedAt: "Started at",
+                    finishedAt: "Finished at",
                     lastUpdatedAt: "Last updated at",
                     comment: "Comments",
                 },

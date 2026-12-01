@@ -83,6 +83,40 @@ describe("updateAnonymizationConfig", () => {
         expect(dbRecord.resignationProcessEnabled).toBe(true);
     });
 
+    describe("without any resignation process template", () => {
+        beforeEach(async () => {
+            await prisma.assosiationConfiguration.update({
+                where: { assosiationId: staticData.fk_assosiation },
+                data: { resignationProcessEnabled: false },
+            });
+            await prisma.resignationChecklistItem.deleteMany({ where: { process: { fk_assosiation: staticData.fk_assosiation } } });
+            await prisma.resignationProcess.deleteMany({ where: { fk_assosiation: staticData.fk_assosiation } });
+            await prisma.resignationChecklistItemTemplate.deleteMany({ where: { fk_assosiation: staticData.fk_assosiation } });
+            await prisma.resignationProcessTemplate.deleteMany({ where: { fk_assosiation: staticData.fk_assosiation } });
+        });
+        afterEach(async () => {
+            await staticData.cleanup.resignationProcessTemplate();
+        });
+
+        it("should reject enabling the resignation process", async () => {
+            await expect(
+                updateAnonymizationConfig({ resignationProcessEnabled: true })
+            ).rejects.toThrow("Resignation process can not be enabled without any process template");
+
+            const dbRecord = await prisma.assosiationConfiguration.findUniqueOrThrow({
+                where: { assosiationId: staticData.fk_assosiation },
+            });
+            expect(dbRecord.resignationProcessEnabled).toBe(false);
+        });
+
+        it("should still allow disabling the resignation process and other changes", async () => {
+            const result = await updateAnonymizationConfig({ resignationProcessEnabled: false, anonymizationMode: "IMMEDIATELY" });
+
+            expect(result.resignationProcessEnabled).toBe(false);
+            expect(result.anonymizationMode).toBe("IMMEDIATELY");
+        });
+    });
+
     it("should update anonymizationMode to AFTER_DAYS with valid delay", async () => {
         const result = await updateAnonymizationConfig({
             anonymizationMode: "AFTER_DAYS",

@@ -29,6 +29,52 @@ describe('<returnCadetDirectly> Integration Tests', () => {
         ).rejects.toThrow("Direct cadet return is disabled when resignation process is enabled");
     });
 
+    describe('when resignation process is enabled but no template exists', () => {
+        beforeEach(async () => {
+            await prisma.assosiationConfiguration.update({
+                where: { assosiationId: staticData.fk_assosiation },
+                data: { resignationProcessEnabled: true },
+            });
+            await prisma.resignationChecklistItem.deleteMany({
+                where: { process: { fk_assosiation: staticData.fk_assosiation } },
+            });
+            await prisma.resignationProcess.deleteMany({
+                where: { fk_assosiation: staticData.fk_assosiation },
+            });
+            await prisma.resignationChecklistItemTemplate.deleteMany({
+                where: { fk_assosiation: staticData.fk_assosiation },
+            });
+            await prisma.resignationProcessTemplate.deleteMany({
+                where: { fk_assosiation: staticData.fk_assosiation },
+            });
+        });
+        afterEach(async () => {
+            await staticData.cleanup.resignationProcessTemplate();
+        });
+
+        it('should allow a direct resignation', async () => {
+            const cadetId = ids.cadetIds[0];
+
+            await resignMemberDirectly({ cadetId });
+
+            const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: cadetId } });
+            expect(cadet.status).toBe(CadetStatus.RESIGNED);
+            expect(cadet.resignedAt).not.toBeNull();
+        });
+
+        it('should ignore templates of other organisations', async () => {
+            const wrongOrgTemplates = await prisma.resignationProcessTemplate.count({
+                where: { fk_assosiation: wrongOrg.fk_assosiation },
+            });
+            expect(wrongOrgTemplates).toBeGreaterThan(0);
+
+            await resignMemberDirectly({ cadetId: ids.cadetIds[0] });
+
+            const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: ids.cadetIds[0] } });
+            expect(cadet.status).toBe(CadetStatus.RESIGNED);
+        });
+    });
+
     it('should throw if cadet is not ACTIVE', async () => {
         const cadetId = ids.cadetIds[10]; // RETURNING status
 

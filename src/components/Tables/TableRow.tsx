@@ -6,12 +6,13 @@ import { TableRowProps } from "./TableTypes";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBars } from "@fortawesome/free-solid-svg-icons";
 
-export const TableRow = <T extends object>({ row, columns, rowActions, getRowId, mobileActionBreakpoint = "sm" }: TableRowProps<T>) => {
+export const TableRow = <T extends object>({ row, columns, rowActions: allRowActions, getRowId, mobileActionBreakpoint = "sm" }: TableRowProps<T>) => {
+    const rowActions = allRowActions.filter((action) => action.isVisible?.(row) ?? true);
 
     return (
         <tr key={getRowId(row)} className="hoverCol">
             {columns?.map((column) => <TableCol key={String(column.key)} row={row} column={column} />)}
-            {rowActions.length > 0 && (
+            {allRowActions.length > 0 && (
                 <td className="text-end border-start-0">
                     <div className={`hoverColHidden d-none d-${mobileActionBreakpoint}-table-cell`}>
                         {rowActions.map((action) => (
@@ -23,7 +24,7 @@ export const TableRow = <T extends object>({ row, columns, rowActions, getRowId,
                             />
                         ))}
                     </div>
-                    <Dropdown className={`d-${mobileActionBreakpoint}-none`}>
+                    {rowActions.length > 0 && <Dropdown className={`d-${mobileActionBreakpoint}-none`}>
                         <Dropdown.Toggle variant="outline-primary" className="border-0" id={getRowId(row) + "-dropdown"} data-testid={"btn_menu"}>
                             <FontAwesomeIcon icon={faBars} />
                         </Dropdown.Toggle>
@@ -34,7 +35,7 @@ export const TableRow = <T extends object>({ row, columns, rowActions, getRowId,
                                 </Dropdown.Item>
                             ))}
                         </Dropdown.Menu>
-                    </Dropdown>
+                    </Dropdown>}
                 </td>
             )}
         </tr>

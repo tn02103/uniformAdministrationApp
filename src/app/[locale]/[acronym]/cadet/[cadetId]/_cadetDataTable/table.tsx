@@ -198,7 +198,7 @@ const CadetDataTableForm = ({ initialData }: PropType) => {
                             </Row>
                             <Row>
                                 <Col data-testid="div_active" className="pb-2">
-                                    {watch("status")}
+                                    {t(`common.cadet.statusValues.${watch("status") ?? "ACTIVE"}`)}
                                 </Col >
                             </Row >
                         </Col >

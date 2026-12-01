@@ -55,7 +55,7 @@ export class StaticData {
 
     async getResignationProcessByCadetId(cadetId: string) {
         return prisma.resignationProcess.findFirst({
-            where: { fk_cadet: cadetId, fk_assosiation: this.fk_assosiation },
+            where: { cadetId, fk_assosiation: this.fk_assosiation },
         });
     }
 }

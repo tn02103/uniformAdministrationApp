@@ -70,8 +70,10 @@ export const __unsecuredProcessCadetEquipmentReturn = async (
 /**
  * Creates a new return process for a cadet, generating checklist item statuses from the template.
  * Also returns selected uniform items/materials and resolves all open deficiencies.
- * Sets the cadet status to RETURNING or RETURNED depending on the finished flag.
+ * Sets the cadet status to RESIGNING or RESIGNED depending on the finished flag (finished also sets finishedAt).
  * @param data cadetId, resignationProcessTemplateId, and optional fields
+ * @throws {Error} When the resignation process is not enabled for the organisation.
+ * @throws {Error} When the cadet is not ACTIVE.
  * @returns the created ResignationProcess
  */
 export const create = (data: CreateResignationProcessInput) =>
@@ -86,6 +88,14 @@ export const create = (data: CreateResignationProcessInput) =>
     ).then(([{ assosiation, username }, { cadetId, resignationProcessTemplateId, inspectorComment, preCheckedItemIds, finished, selectedUniformIds, selectedMaterialIds }]) =>
         prisma.$transaction(async (client) => {
             const now = new Date();
+            const config = await client.assosiationConfiguration.findUniqueOrThrow({
+                where: { assosiationId: assosiation },
+                select: { resignationProcessEnabled: true },
+            });
+            if (!config.resignationProcessEnabled) {
+                throw new Error("Resignation process is not enabled for the organisation");
+            }
+
             const cadet = await client.cadet.findUniqueOrThrow({
                 where: { id: cadetId, fk_assosiation: assosiation, deletedAt: null },
             });
@@ -120,7 +130,7 @@ export const create = (data: CreateResignationProcessInput) =>
                     templateId: resignationProcessTemplateId,
                     fk_assosiation: assosiation,
                     inspectorComment: inspectorComment ?? null,
-                    finished: isFinished,
+                    finishedAt: isFinished ? now : null,
                     checklistItems: {
                         createMany: {
                             data: checklistItems.map((item) => {

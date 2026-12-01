@@ -1,12 +1,10 @@
 import { prisma } from "@/lib/db";
 import { Cadet } from "@/prisma/client";
 import { expect, } from "playwright/test";
-import t from "../../../public/locales/de";
-import { adminTest, inspectorTest, managerTest, userTest } from "../../_playwrightConfig/setup";
 import { CadetDataComponent } from "../../_playwrightConfig/pages/cadet/cadetData.component";
 import { CadetDetailPage } from "../../_playwrightConfig/pages/cadet/cadetDetail.page";
-import { CadetListPage } from "../../_playwrightConfig/pages/cadet/f";
 import { MessagePopupComponent } from "../../_playwrightConfig/pages/popups/MessagePopup.component";
+import { adminTest, inspectorTest, managerTest, userTest } from "../../_playwrightConfig/setup";
 
 
 type Fixture = {
@@ -97,7 +95,7 @@ test.describe(() => {
                 expect.soft(dataComponent.txt_lastname).toHaveValue(cadet.lastname),
                 expect.soft(dataComponent.txt_comment).toHaveValue(cadet.comment),
                 expect.soft(dataComponent.div_lastInspection).toHaveText('13.08.2023'),
-                expect.soft(dataComponent.div_active).toHaveText('ACTIVE'),
+                expect.soft(dataComponent.div_active).toHaveText('Aktiv'),
             ]);
         });
 
@@ -107,41 +105,6 @@ test.describe(() => {
                 expect.soft(dataComponent.txt_lastname).toBeDisabled(),
                 expect.soft(dataComponent.txt_comment).toBeDisabled(),
             ]);
-        });
-    });
-
-    test.fixme('delete', async ({ page, cadetDetailPage, messagePopup, staticData: { ids } }) => {
-        const listPage = new CadetListPage(page);
-
-        await test.step('validate popup and save', async () => {
-            await cadetDetailPage.btn_menu.click();
-            await expect(cadetDetailPage.btn_menu_delete).toBeVisible();
-            await cadetDetailPage.btn_menu_delete.click();
-            await expect(messagePopup.div_popup).toBeVisible();
-
-            await Promise.all([
-                expect.soft(messagePopup.div_header).toHaveText(t.cadetDetailPage.delete.header),
-                expect.soft(messagePopup.div_message).toContainText(/Marie Becker/),
-                expect.soft(messagePopup.div_header).toHaveAttribute("class", /bg-warning/),
-                expect.soft(messagePopup.div_icon.locator('svg[data-icon="triangle-exclamation"]')).toBeVisible(),
-                expect.soft(messagePopup.btn_save).toHaveText(t.common.actions.delete),
-            ]);
-            await messagePopup.btn_save.click();
-        });
-
-        await test.step('validate ui', async () => {
-            await expect.soft(messagePopup.div_popup).toBeHidden();
-            await page.waitForURL(/app\/cadet$/);
-            await expect.soft(listPage.div_cadet(ids.cadetIds[1])).toBeHidden();
-        });
-
-        await test.step('validate db', async () => {
-            const cadet = await prisma.cadet.findUniqueOrThrow({
-                where: { id: ids.cadetIds[1] }
-            });
-
-            expect(cadet.status).toBe('DELETED');
-            expect(cadet.deletedAt).not.toBeNull();
         });
     });
 
@@ -179,7 +142,7 @@ test.describe(() => {
                 expect.soft(dataComponent.txt_firstname).toHaveValue(cadet.firstname),
                 expect.soft(dataComponent.txt_lastname).toHaveValue(cadet.lastname),
                 expect.soft(dataComponent.txt_comment).toHaveValue(cadet.comment),
-                expect.soft(dataComponent.div_active).toHaveText('ACTIVE'),
+                expect.soft(dataComponent.div_active).toHaveText('Aktiv'),
             ]);
         });
 
@@ -199,7 +162,7 @@ test.describe(() => {
                 expect.soft(dataComponent.txt_firstname).toHaveValue(testData.firstname),
                 expect.soft(dataComponent.txt_lastname).toHaveValue(testData.lastname),
                 expect.soft(dataComponent.txt_comment).toHaveValue(testData.comment),
-                expect.soft(dataComponent.div_active).toHaveText('ACTIVE'),
+                expect.soft(dataComponent.div_active).toHaveText('Aktiv'),
             ]);
         });
 
