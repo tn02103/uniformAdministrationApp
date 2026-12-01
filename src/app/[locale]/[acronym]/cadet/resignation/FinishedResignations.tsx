@@ -1,6 +1,7 @@
 "use client";
 import { Table } from "@/components/Tables/Table";
 import { TableColumns, TableRowActions } from "@/components/Tables/TableTypes";
+import dayjs from "@/lib/dayjs";
 import { useScopedI18n } from "@/lib/locales/client";
 import { CadetWithNonNullResignationProcess, CadetWithResignationProcess } from "@/types/resignationProcessTypes";
 import { useCallback, useMemo, useState } from "react";
@@ -33,7 +34,11 @@ export default function FinishedResignations({ finishedExitProcesses }: { finish
         {
             key: "resignedAt",
             label: t('tableheaders.exitDate'),
-            dataType: "datetime"
+            // For members with a process the exit date is when the process was finished
+            render: (resignedAt, row) => {
+                const exitDate = row.resignationProcess?.finishedAt ?? resignedAt;
+                return exitDate ? dayjs(exitDate).format("DD.MM.YYYY HH:mm") : "";
+            },
         },
         {
             key: "resignationProcess",
@@ -73,7 +78,12 @@ export default function FinishedResignations({ finishedExitProcesses }: { finish
 
     const tableRowActions: TableRowActions<CadetWithResignationProcess> = useMemo(() => [
         { actionKey: "delete", onClick: (row) => deleteMember(row.id), label: tCommon('actions.delete') },
-        { actionKey: "open", onClick: (row) => setOpenProcessMemberId(row.id), label: tCommon('actions.open') },
+        {
+            actionKey: "open",
+            onClick: (row) => setOpenProcessMemberId(row.id),
+            label: tCommon('actions.open'),
+            isVisible: (row) => row.resignationProcess !== null,
+        },
     ], [deleteMember, setOpenProcessMemberId, tCommon]);
 
     return (

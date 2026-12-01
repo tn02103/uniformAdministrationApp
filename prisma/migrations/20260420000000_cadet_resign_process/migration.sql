@@ -69,7 +69,7 @@ CREATE TABLE "base"."resignation_process" (
     "templateId" CHAR(36) NOT NULL,
     "fk_assosiation" CHAR(36) NOT NULL,
     "inspectorComment" TEXT,
-    "finished" BOOLEAN NOT NULL DEFAULT false,
+    "finishedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 

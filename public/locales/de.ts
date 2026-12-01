@@ -56,6 +56,12 @@ export default {
             firstname: "Vorname",
             lastname: "Nachname",
             status: "Status",
+            statusValues: {
+                ACTIVE: "Aktiv",
+                RESIGNING: "Im Austritt",
+                RESIGNED: "Ausgetreten",
+                DELETED: "Gelöscht",
+            },
             lastInspection: "Letzte Kontrolle",
             notInspected: "Bisher noch nicht Kontrolliert",
             uniformComplete: {
@@ -1001,6 +1007,7 @@ export default {
                     materialReturned: "Material zurückgegeben",
                     template: "Vorlage",
                     startedAt: "Gestartet am",
+                    finishedAt: "Abgeschlossen am",
                     lastUpdatedAt: "Zuletzt aktualisiert am",
                     comment: "Bemerkungen",
                 },

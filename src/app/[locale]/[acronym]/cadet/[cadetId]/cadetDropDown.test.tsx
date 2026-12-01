@@ -90,4 +90,54 @@ describe("CadetDropDown fail-closed return config behavior", () => {
         expect(screen.getByTestId("member_exit_modal")).toBeInTheDocument();
         expect(toast.error).not.toHaveBeenCalled();
     });
+
+    describe("visibility", () => {
+        const resignationConfig = { resignationProcessEnabled: false, anonymizationMode: "MANUAL" as const, templates: [] };
+
+        it("shows the resignation action to an inspector for an ACTIVE member", async () => {
+            const user = userEvent.setup();
+            render(
+                <CadetDropDown
+                    resignationConfig={resignationConfig}
+                    resignationConfigLoadFailed={false}
+                    cadetStatus={CadetStatus.ACTIVE}
+                    userRole={AuthRole.inspector}
+                />
+            );
+
+            await user.click(screen.getByTestId("btn_cadet_menu"));
+            expect(screen.getByTestId("btn_cadet_menu_memberExit")).toBeInTheDocument();
+        });
+
+        it("does not show the resignation action to a user", async () => {
+            const user = userEvent.setup();
+            render(
+                <CadetDropDown
+                    resignationConfig={resignationConfig}
+                    resignationConfigLoadFailed={false}
+                    cadetStatus={CadetStatus.ACTIVE}
+                    userRole={AuthRole.user}
+                />
+            );
+
+            await user.click(screen.getByTestId("btn_cadet_menu"));
+            expect(screen.queryByTestId("btn_cadet_menu_memberExit")).not.toBeInTheDocument();
+        });
+
+        it.each([CadetStatus.RESIGNING, CadetStatus.RESIGNED, CadetStatus.DELETED])(
+            "renders nothing for a member with status %s",
+            (status) => {
+                render(
+                    <CadetDropDown
+                        resignationConfig={resignationConfig}
+                        resignationConfigLoadFailed={false}
+                        cadetStatus={status}
+                        userRole={AuthRole.admin}
+                    />
+                );
+
+                expect(screen.queryByTestId("btn_cadet_menu")).not.toBeInTheDocument();
+            }
+        );
+    });
 });

@@ -168,6 +168,44 @@ describe('<ResignationProcessTemplate> Integration Tests', () => {
             expect(db).toBeNull();
         });
 
+        it('should keep the resignation process enabled when templates remain', async () => {
+            global.__ROLE__ = AuthRole.admin;
+            await deleteResignationProcessTemplate({ id: ids.resignationProcessTemplateIds[1] });
+            global.__ROLE__ = undefined;
+
+            const config = await prisma.assosiationConfiguration.findUniqueOrThrow({
+                where: { assosiationId: staticData.fk_assosiation },
+            });
+            expect(config.resignationProcessEnabled).toBe(true);
+        });
+
+        it('should disable the resignation process when the last template is deleted', async () => {
+            // finish the only active process so template[0] may be deleted
+            await prisma.resignationProcess.update({
+                where: { id: ids.resignationProcessIds[0] },
+                data: { finishedAt: new Date() },
+            });
+
+            global.__ROLE__ = AuthRole.admin;
+            await deleteResignationProcessTemplate({ id: ids.resignationProcessTemplateIds[1] });
+            const result = await deleteResignationProcessTemplate({ id: ids.resignationProcessTemplateIds[0] });
+            global.__ROLE__ = undefined;
+
+            expect(result).toHaveLength(0);
+            const config = await prisma.assosiationConfiguration.findUniqueOrThrow({
+                where: { assosiationId: staticData.fk_assosiation },
+            });
+            expect(config.resignationProcessEnabled).toBe(false);
+
+            // other organisations are not affected
+            const wrongOrgConfig = await prisma.assosiationConfiguration.findUniqueOrThrow({
+                where: { assosiationId: wrongOrg.fk_assosiation },
+            });
+            expect(wrongOrgConfig.resignationProcessEnabled).toBe(wrongOrg.data.assosiationConfiguration.resignationProcessEnabled);
+
+            await staticData.setResignationProcessEnabled(true);
+        });
+
         it('should throw when template has active (unfinished) processes', async () => {
             // resignationProcessTemplateIds[0] has active processes from static data
             global.__ROLE__ = AuthRole.admin;

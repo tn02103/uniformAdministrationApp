@@ -7,10 +7,11 @@ import { __unsecuredProcessCadetEquipmentReturn } from "./process/create";
 
 /**
  * Resigns a cadet directly without creating a resignation process.
- * Rejects when the organisation has the resignation process flow enabled.
+ * Rejects when the organisation has the resignation process flow enabled and at least one process template exists.
+ * If the process is enabled but no template exists, a direct resignation is still allowed.
  * @param data - cadetId and optional selectedUniformIds/selectedMaterialIds to mark as returned.
  * @throws {Error} When the cadet is already in the resignation process.
- * @throws {Error} When resignation process is enabled for the organisation.
+ * @throws {Error} When resignation process is enabled for the organisation and templates exist.
  * @throws {Error} When the cadet is not ACTIVE.
  */
 export const resignMemberDirectly = async (data: ReturnCadetDirectlyInput) =>
@@ -26,7 +27,13 @@ export const resignMemberDirectly = async (data: ReturnCadetDirectlyInput) =>
         });
 
         if (config.resignationProcessEnabled) {
-            throw new Error("Direct cadet return is disabled when resignation process is enabled");
+            // Without any template a process can not be started, so a direct resignation is the only option.
+            const templateCount = await prisma.resignationProcessTemplate.count({
+                where: { fk_assosiation: assosiation },
+            });
+            if (templateCount > 0) {
+                throw new Error("Direct cadet return is disabled when resignation process is enabled");
+            }
         }
 
         await prisma.$transaction(async (client) => {

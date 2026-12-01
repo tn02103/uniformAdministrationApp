@@ -197,6 +197,40 @@ describe("<ResignationProcessTemplateSection />", () => {
         expect(deleteResignationProcessTemplate).toHaveBeenCalledWith({ id: "tpl-1" });
     });
 
+    it("hides the toggle but keeps its label when there are no templates", () => {
+        render(<ResignationProcessTemplateSection initialTemplates={[]} resignationProcessEnabled={false} />);
+        expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+        expect(screen.getByText(/resignationProcessEnabled/i)).toBeInTheDocument();
+    });
+
+    it("hides the toggle and shows it as disabled after the last template was deleted", async () => {
+        vi.mocked(deleteResignationProcessTemplate).mockResolvedValue([]);
+        const { useModal } = await import("@/components/modals/modalProvider");
+        render(<ResignationProcessTemplateSection initialTemplates={[tpl1]} resignationProcessEnabled={true} />);
+        expect(screen.getByRole("switch")).toBeChecked();
+
+        await user.click(screen.getByRole("button", { name: /delete-tpl-1/i }));
+        const { simpleWarningModal } = vi.mocked(useModal)();
+        await act(async () => {
+            vi.mocked(simpleWarningModal).mock.calls[0][0].primaryFunction();
+        });
+
+        expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+        expect(screen.queryByTestId("template-card-tpl-1")).not.toBeInTheDocument();
+        expect(screen.getByText(/noTemplates/i)).toBeInTheDocument();
+    });
+
+    it("shows the toggle unchecked after creating the first template", async () => {
+        vi.mocked(createResignationProcessTemplate).mockResolvedValue([tpl1] as never);
+        render(<ResignationProcessTemplateSection initialTemplates={[]} resignationProcessEnabled={false} />);
+
+        await user.click(screen.getByRole("button", { name: /addTemplate/i }));
+        await user.click(screen.getByRole("button", { name: /submit-create/i }));
+
+        expect(screen.getByRole("switch")).not.toBeChecked();
+        expect(screen.getByTestId("template-card-tpl-1")).toHaveAttribute("data-disabled", "true");
+    });
+
     it("renames template after handleRenameTemplate resolves", async () => {
         render(<ResignationProcessTemplateSection {...defaultProps} />);
         await user.click(screen.getByRole("button", { name: /rename-tpl-1/i }));

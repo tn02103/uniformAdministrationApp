@@ -20,6 +20,8 @@ export type RowAction<T extends object> = {
     actionKey: ActionButtonVariants;
     onClick: (row: T) => void;
     label: string;
+    /** Optional predicate; when it returns false the action is not rendered for that row. */
+    isVisible?: (row: T) => boolean;
 };
 export type TableRowActions<T extends object> = RowAction<T>[];
 

@@ -99,6 +99,10 @@ export const ResignationProcessTemplateSection = ({ initialTemplates, resignatio
                 deleteResignationProcessTemplate({ id: template.id })
                     .then((newData) => {
                         setTemplates(newData);
+                        // The DAL disables the process when the last template is deleted
+                        if (newData.length === 0) {
+                            setResignationProcessEnabled(false);
+                        }
                     })
                     .catch((err: Error) => {
                         if (err.message?.includes("active return processes")) {
@@ -163,14 +167,17 @@ export const ResignationProcessTemplateSection = ({ initialTemplates, resignatio
             <h2>{t("admin.settings.resignationProcess.header")}</h2>
             <hr />
             <div className="form-check form-switch mb-3">
-                <input
-                    className="form-check-input"
-                    type="checkbox"
-                    role="switch"
-                    id="resignationProcessEnabledToggle"
-                    checked={resignationProcessEnabled}
-                    onChange={(e) => handleToggleResignationProcessActive(e.target.checked)}
-                />
+                {/* The process can only be enabled when at least one template exists */}
+                {templates.length > 0 && (
+                    <input
+                        className="form-check-input"
+                        type="checkbox"
+                        role="switch"
+                        id="resignationProcessEnabledToggle"
+                        checked={resignationProcessEnabled}
+                        onChange={(e) => handleToggleResignationProcessActive(e.target.checked)}
+                    />
+                )}
                 <label className="form-check-label" htmlFor="resignationProcessEnabledToggle">
                     {t("admin.settings.anonymization.resignationProcessEnabled")}
                 </label>

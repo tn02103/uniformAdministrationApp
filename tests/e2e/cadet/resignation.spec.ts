@@ -169,7 +169,7 @@ test.describe.skip("Cadet Resignation", () => {
             const resignationProcess = await staticData.getResignationProcessByCadetId(activeCadetId);
             expect(resignationProcess).not.toBeNull();
             expect(resignationProcess?.templateId).toBe(staticData.ids.resignationProcessTemplateIds[0]);
-            expect(resignationProcess?.finished).toBe(false);
+            expect(resignationProcess?.finishedAt).toBeNull();
         });
 
         test("closing the modal does not start the resignation process", async ({

@@ -3,7 +3,7 @@ import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { StaticData } from "../../../../../tests/_playwrightConfig/testData/staticDataLoader";
 import { __unsecuredProcessCadetEquipmentReturn } from "./create";
-import { completeResignationChecklistItem, completeResignationProcess, createResignationProcess, getActiveResignationProcessList } from "./index";
+import { completeResignationChecklistItem, completeResignationProcess, createResignationProcess, getActiveResignationProcessList, getResignedMemberlist } from "./index";
 
 const staticData = new StaticData(0);
 const { ids } = staticData;
@@ -32,12 +32,14 @@ describe('<ResignationProcess> Integration Tests', () => {
         it('should not return finished processes', async () => {
             await prisma.resignationProcess.update({
                 where: { id: ids.resignationProcessIds[0] },
-                data: { finished: true },
+                data: { finishedAt: new Date() },
             });
 
             const result = await getActiveResignationProcessList();
 
-            expect(result.find((p) => p.resignationProcess?.id === ids.resignationProcessIds[1])).toBeUndefined();
+            expect(result.find((p) => p.resignationProcess?.id === ids.resignationProcessIds[0])).toBeUndefined();
+
+            await staticData.cleanup.resignationProcess();
         });
 
         it('should not return processes from another org', async () => {
@@ -48,8 +50,62 @@ describe('<ResignationProcess> Integration Tests', () => {
         });
 
         it('should reject insufficient role', async () => {
-            global.__ROLE__ = AuthRole.user;
+            global.__ROLE__ = AuthRole.inspector;
             await expect(getActiveResignationProcessList()).rejects.toThrow();
+            global.__ROLE__ = undefined;
+        });
+    });
+
+    describe('getResignedMemberlist', () => {
+        afterEach(async () => {
+            await staticData.cleanup.cadet();
+        });
+
+        it('should only return RESIGNED members of the own org', async () => {
+            const result = await getResignedMemberlist();
+            const resultIds = result.map((m) => m.id);
+
+            expect(resultIds).toContain(ids.cadetIds[11]); // RESIGNED with finished process
+            expect(resultIds).not.toContain(ids.cadetIds[10]); // RESIGNING
+            expect(resultIds).not.toContain(ids.cadetIds[8]); // DELETED
+            expect(resultIds).not.toContain(ids.cadetIds[0]); // ACTIVE
+            wrongOrg.ids.cadetIds.forEach((id) => expect(resultIds).not.toContain(id));
+        });
+
+        it('should include members without a resignation process', async () => {
+            await prisma.cadet.update({
+                where: { id: ids.cadetIds[0] },
+                data: { status: 'RESIGNED', resignedAt: new Date() },
+            });
+
+            const result = await getResignedMemberlist();
+            const member = result.find((m) => m.id === ids.cadetIds[0]);
+
+            expect(member).toBeDefined();
+            expect(member!.resignationProcess).toBeNull();
+        });
+
+        it('should sort by finishedAt of the process, or resignedAt for direct resignations, newest first', async () => {
+            // direct resignation: resignedAt is the finish date
+            await prisma.cadet.update({
+                where: { id: ids.cadetIds[0] },
+                data: { status: 'RESIGNED', resignedAt: new Date('2024-01-01T10:00:00.000Z') },
+            });
+            // process started long ago (resignedAt 2023-08-11) but finished most recently
+            await completeResignationProcess({ resignationProcessId: ids.resignationProcessIds[0] });
+
+            const result = await getResignedMemberlist();
+
+            expect(result.map((m) => m.id)).toEqual([
+                ids.cadetIds[10], // finishedAt: now
+                ids.cadetIds[0], // resignedAt: 2024-01-01
+                ids.cadetIds[11], // finishedAt: 2023-11-20
+            ]);
+        });
+
+        it('should reject insufficient role', async () => {
+            global.__ROLE__ = AuthRole.inspector;
+            await expect(getResignedMemberlist()).rejects.toThrow();
             global.__ROLE__ = undefined;
         });
     });
@@ -66,7 +122,7 @@ describe('<ResignationProcess> Integration Tests', () => {
             expect(result).toBeDefined();
             expect(result.cadetId).toBe(cadetId);
             expect(result.templateId).toBe(ids.resignationProcessTemplateIds[0]);
-            expect(result.finished).toBe(false);
+            expect(result.finishedAt).toBeNull();
 
             // Verify checklist item statuses were created
             const statuses = await prisma.resignationChecklistItem.findMany({
@@ -80,7 +136,7 @@ describe('<ResignationProcess> Integration Tests', () => {
             expect(cadet!.resignedAt).not.toBeNull();
         });
 
-        it('should set status RETURNED with both return timestamps when created as finished', async () => {
+        it('should set status RESIGNED and finishedAt when created as finished', async () => {
             const cadetId = ids.cadetIds[4]; // ACTIVE cadet
 
             const result = await createResignationProcess({
@@ -89,7 +145,7 @@ describe('<ResignationProcess> Integration Tests', () => {
                 finished: true,
             });
 
-            expect(result.finished).toBe(true);
+            expect(result.finishedAt).not.toBeNull();
             const cadet = await prisma.cadet.findUnique({ where: { id: cadetId } });
             expect(cadet!.status).toBe('RESIGNED');
             expect(cadet!.resignedAt).not.toBeNull();
@@ -133,6 +189,68 @@ describe('<ResignationProcess> Integration Tests', () => {
             await expect(
                 createResignationProcess({ cadetId, resignationProcessTemplateId: ids.resignationProcessTemplateIds[0] })
             ).rejects.toThrow("Cadet is not ACTIVE");
+        });
+
+        it('should reject when the resignation process is not enabled', async () => {
+            await prisma.assosiationConfiguration.update({
+                where: { assosiationId: staticData.fk_assosiation },
+                data: { resignationProcessEnabled: false },
+            });
+
+            await expect(
+                createResignationProcess({ cadetId: ids.cadetIds[6], resignationProcessTemplateId: ids.resignationProcessTemplateIds[0] })
+            ).rejects.toThrow("Resignation process is not enabled for the organisation");
+
+            const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: ids.cadetIds[6] } });
+            expect(cadet.status).toBe('ACTIVE');
+
+            await prisma.assosiationConfiguration.update({
+                where: { assosiationId: staticData.fk_assosiation },
+                data: { resignationProcessEnabled: true },
+            });
+        });
+
+        it('should reject a template from another org', async () => {
+            await expect(
+                createResignationProcess({
+                    cadetId: ids.cadetIds[6],
+                    resignationProcessTemplateId: wrongOrg.ids.resignationProcessTemplateIds[0],
+                })
+            ).rejects.toThrow();
+        });
+
+        it('should ignore preCheckedItemIds that do not belong to the selected template', async () => {
+            const result = await createResignationProcess({
+                cadetId: ids.cadetIds[6],
+                resignationProcessTemplateId: ids.resignationProcessTemplateIds[0],
+                preCheckedItemIds: [ids.resignationChecklistItemTemplateIds[2]], // belongs to template[1]
+            });
+
+            const items = await prisma.resignationChecklistItem.findMany({ where: { processId: result.id } });
+            expect(items).toHaveLength(2);
+            expect(items.map((i) => i.checklistTemplateId)).not.toContain(ids.resignationChecklistItemTemplateIds[2]);
+            items.forEach((item) => expect(item.completedAt).toBeNull());
+        });
+
+        it('should store the inspectorComment', async () => {
+            const result = await createResignationProcess({
+                cadetId: ids.cadetIds[7],
+                resignationProcessTemplateId: ids.resignationProcessTemplateIds[0],
+                inspectorComment: 'Ausweis fehlt noch',
+            });
+
+            expect(result.inspectorComment).toBe('Ausweis fehlt noch');
+        });
+
+        it('should allow an inspector to start a resignation process', async () => {
+            global.__ROLE__ = AuthRole.inspector;
+            const result = await createResignationProcess({
+                cadetId: ids.cadetIds[9],
+                resignationProcessTemplateId: ids.resignationProcessTemplateIds[0],
+            });
+            global.__ROLE__ = undefined;
+
+            expect(result.cadetId).toBe(ids.cadetIds[9]);
         });
 
         it('should not create process with cadet from wrong org', async () => {
@@ -222,6 +340,43 @@ describe('<ResignationProcess> Integration Tests', () => {
             expect(after!.updatedAt.getTime()).toBeGreaterThanOrEqual(before!.updatedAt.getTime());
         });
 
+        it('should reject a checklist item that is not part of the process', async () => {
+            await expect(
+                completeResignationChecklistItem({
+                    resignationProcessId: ids.resignationProcessIds[0],
+                    checklistItemId: ids.resignationChecklistItemTemplateIds[2], // belongs to template[1]
+                    completed: true,
+                })
+            ).rejects.toThrow("Checklist item status not found");
+        });
+
+        it('should reject changes to a finished process', async () => {
+            await prisma.resignationProcess.update({
+                where: { id: ids.resignationProcessIds[0] },
+                data: { finishedAt: new Date() },
+            });
+
+            await expect(
+                completeResignationChecklistItem({
+                    resignationProcessId: ids.resignationProcessIds[0],
+                    checklistItemId: ids.resignationChecklistItemTemplateIds[1],
+                    completed: true,
+                })
+            ).rejects.toThrow("Resignation process is already finished");
+
+            const item = await prisma.resignationChecklistItem.findUniqueOrThrow({
+                where: {
+                    processId_checklistTemplateId: {
+                        processId: ids.resignationProcessIds[0],
+                        checklistTemplateId: ids.resignationChecklistItemTemplateIds[1],
+                    },
+                },
+            });
+            expect(item.completedAt).toBeNull();
+
+            await staticData.cleanup.resignationProcess();
+        });
+
         it('should reject resignationProcessId from wrong org', async () => {
             const wrongProcessId = wrongOrg.ids.resignationProcessIds[0];
 
@@ -235,7 +390,7 @@ describe('<ResignationProcess> Integration Tests', () => {
         });
 
         it('should reject insufficient role', async () => {
-            global.__ROLE__ = AuthRole.user;
+            global.__ROLE__ = AuthRole.inspector;
             await expect(
                 completeResignationChecklistItem({
                     resignationProcessId: ids.resignationProcessIds[0],
@@ -248,7 +403,7 @@ describe('<ResignationProcess> Integration Tests', () => {
     });
 
     describe('completeResignationProcess', () => {
-        it('should preserve checklist items and set finished=true with cadet status=RETURNED', async () => {
+        it('should preserve checklist items, set finishedAt and cadet status=RESIGNED', async () => {
             const resignationProcessId = ids.resignationProcessIds[0];
             const completedItemId = ids.resignationChecklistItemTemplateIds[0];
             const unfinishedItemId = ids.resignationChecklistItemTemplateIds[1];
@@ -275,7 +430,7 @@ describe('<ResignationProcess> Integration Tests', () => {
 
             // Check process is finished
             const process = await prisma.resignationProcess.findUnique({ where: { id: resignationProcessId } });
-            expect(process!.finished).toBe(true);
+            expect(process!.finishedAt).not.toBeNull();
             expect(process!.updatedAt).not.toBeNull();
 
             // Check cadet status
@@ -285,6 +440,36 @@ describe('<ResignationProcess> Integration Tests', () => {
             expect(cadet!.resignedAt).toEqual(staticData.data.cadets[10].resignedAt);
         });
 
+        it('should reject an already finished process', async () => {
+            // process[0] was finished by the previous test
+            const before = await prisma.resignationProcess.findUniqueOrThrow({ where: { id: ids.resignationProcessIds[0] } });
+            expect(before.finishedAt).not.toBeNull();
+
+            await expect(
+                completeResignationProcess({ resignationProcessId: ids.resignationProcessIds[0] })
+            ).rejects.toThrow("Resignation process is already finished");
+
+            const after = await prisma.resignationProcess.findUniqueOrThrow({ where: { id: ids.resignationProcessIds[0] } });
+            expect(after.finishedAt).toEqual(before.finishedAt);
+        });
+
+        it('should reject when the cadet is not RESIGNING', async () => {
+            await staticData.cleanup.resignationProcess();
+            await prisma.cadet.update({
+                where: { id: ids.cadetIds[10] },
+                data: { status: 'ACTIVE' },
+            });
+
+            await expect(
+                completeResignationProcess({ resignationProcessId: ids.resignationProcessIds[0] })
+            ).rejects.toThrow("Cadet is not RESIGNING");
+
+            const process = await prisma.resignationProcess.findUniqueOrThrow({ where: { id: ids.resignationProcessIds[0] } });
+            expect(process.finishedAt).toBeNull();
+
+            await staticData.cleanup.resignationProcess();
+        });
+
         it('should reject resignationProcessId from wrong org', async () => {
             await expect(
                 completeResignationProcess({ resignationProcessId: wrongOrg.ids.resignationProcessIds[0] })
@@ -292,7 +477,7 @@ describe('<ResignationProcess> Integration Tests', () => {
         });
 
         it('should reject insufficient role', async () => {
-            global.__ROLE__ = AuthRole.user;
+            global.__ROLE__ = AuthRole.inspector;
             await expect(
                 completeResignationProcess({ resignationProcessId: ids.resignationProcessIds[0] })
             ).rejects.toThrow();
@@ -513,6 +698,22 @@ describe('<createResignationProcess> equipment return integration tests', () => 
             where: { fk_cadet: cadetId, fk_material: { in: selectedMaterialIds }, dateReturned: { not: null } },
         });
         expect(returnedMaterials).toHaveLength(2);
+    });
+
+    it('should not return uniform items issued to another cadet', async () => {
+        const otherCadetsUniform = ids.uniformIds[0][80]; // issued to cadet[3]
+
+        await createResignationProcess({
+            cadetId: ids.cadetIds[4],
+            resignationProcessTemplateId: ids.resignationProcessTemplateIds[0],
+            selectedUniformIds: [otherCadetsUniform],
+        });
+
+        const entry = await prisma.uniformIssued.findFirst({
+            where: { fk_cadet: ids.cadetIds[3], fk_uniform: otherCadetsUniform },
+        });
+        expect(entry).not.toBeNull();
+        expect(entry!.dateReturned).toBeNull();
     });
 
     it('should resolve all open cadet deficiencies when creating a process', async () => {

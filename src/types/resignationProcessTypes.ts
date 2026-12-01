@@ -63,7 +63,7 @@ export const cadetWithResignationProcessArgs = {
                 id: true,
                 createdAt: true,
                 updatedAt: true,
-                finished: true,
+                finishedAt: true,
                 inspectorComment: true,
                 template: {
                     select: { id: true, name: true },

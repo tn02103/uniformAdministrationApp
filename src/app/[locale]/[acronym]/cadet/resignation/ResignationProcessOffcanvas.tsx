@@ -83,7 +83,7 @@ export default function ResignationProcessOffcanvas({
                     <tbody>
                         <tr>
                             <th className="text-end pe-2">{t('processDetails.status')}</th>
-                            <td>{member.resignationProcess.finished ? t('processDetails.completed') : t('processDetails.inProgress')}</td>
+                            <td>{member.resignationProcess.finishedAt ? t('processDetails.completed') : t('processDetails.inProgress')}</td>
                         </tr>
                         <tr>
                             <th className="text-end pe-2">{t('processDetails.todos')}</th>
@@ -114,6 +114,12 @@ export default function ResignationProcessOffcanvas({
                             <th className="text-end pe-2" >{t('processDetails.startedAt')}</th>
                             <td>{dayjs(member.resignationProcess.createdAt).format("DD.MM.YYYY HH:mm")}</td>
                         </tr>
+                        {member.resignationProcess.finishedAt && (
+                            <tr>
+                                <th className="text-end pe-2">{t('processDetails.finishedAt')}</th>
+                                <td>{dayjs(member.resignationProcess.finishedAt).format("DD.MM.YYYY HH:mm")}</td>
+                            </tr>
+                        )}
                         <tr>
                             <th className="text-end pe-2">{t('processDetails.lastUpdatedAt')}</th>
                             <td>{dayjs(member.resignationProcess.updatedAt).format("DD.MM.YYYY HH:mm")}</td>
