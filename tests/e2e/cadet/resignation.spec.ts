@@ -15,7 +15,7 @@ const test = inspectorTest.extend<Fixture>({
     toast: async ({ page }, use) => use(new ToastTestComponent(page)),
 });
 
-test.describe.skip("Cadet Resignation", () => {
+test.describe("Cadet Resignation", () => {
 
     test.afterEach(async ({ staticData }) => {
         await staticData.cleanup.cadet();

@@ -33,7 +33,7 @@ exports[`<ResignationProcess> Integration Tests > getResignationProcessList > sh
         },
       ],
       "createdAt": {},
-      "finished": false,
+      "finishedAt": null,
       "id": "aa0000-0000-4000-8000-000000000001",
       "inspectorComment": null,
       "template": {
