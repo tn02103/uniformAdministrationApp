@@ -26,8 +26,8 @@ export function getStaticDataIds(index: number) {
             `${prefix}1f170d-c3c2-4fbf-b6a1-33526e694e69`,
             `${prefix}3e0c91-c657-4de1-95aa-6fade66f8a1a`,
             `${prefix}9afa67-6785-4276-b37b-6d675187c25d`,
-            `${prefix}aa1111-1111-1111-1111-111111111111`,
-            `${prefix}bb2222-2222-2222-2222-222222222222`
+            `${prefix}8aa946-0a2b-40ab-af77-26fa5aa6b559`,
+            `${prefix}250d4a-b433-4576-822d-737093965783`
         ],
         resignationChecklistItemTemplateIds: [
             `${prefix}cc0000-0000-4000-8000-000000000001`,
