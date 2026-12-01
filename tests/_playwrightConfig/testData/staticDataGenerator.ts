@@ -27,6 +27,7 @@ export type StaticDataIdType = {
     resignationChecklistItemTemplateIds: string[];
     resignationProcessTemplateIds: string[];
     resignationProcessIds: string[];
+    resignationChecklistItemIds: string[];
     dynamic: {
         firstInspection: {
             id: string;
@@ -57,6 +58,7 @@ export function getStaticDataIds(): StaticDataIdType {
         resignationChecklistItemTemplateIds: uuidArray(5),
         resignationProcessTemplateIds: uuidArray(2),
         resignationProcessIds: uuidArray(3),
+        resignationChecklistItemIds: uuidArray(4),
         dynamic: {
             firstInspection: {
                 id: uuid(),
@@ -131,11 +133,13 @@ export default class StaticDataGenerator {
     }
 
     resignationChecklistItems() {
-        const { resignationProcessIds, resignationChecklistItemTemplateIds } = this.ids;
+        const { resignationProcessIds, resignationChecklistItemTemplateIds, resignationChecklistItemIds } = this.ids;
         return [
-            { processId: resignationProcessIds[0], checklistTemplateId: resignationChecklistItemTemplateIds[0], completedAt: null, completedByUser: null },
-            { processId: resignationProcessIds[0], checklistTemplateId: resignationChecklistItemTemplateIds[1], completedAt: null, completedByUser: null },
-        ];
+            { id: resignationChecklistItemIds[0], processId: resignationProcessIds[0], checklistTemplateId: resignationChecklistItemTemplateIds[0], label: 'Hose abgeben', sortOrder: 0, completedAt: null, completedByUser: null },
+            { id: resignationChecklistItemIds[1], processId: resignationProcessIds[0], checklistTemplateId: resignationChecklistItemTemplateIds[1], label: 'Jacke abgeben', sortOrder: 1, completedAt: null, completedByUser: null },
+            { id: resignationChecklistItemIds[2], processId: resignationProcessIds[1], checklistTemplateId: resignationChecklistItemTemplateIds[0], label: 'Hose abgeben', sortOrder: 0, completedAt: new Date('2023-11-18T09:45:25.000Z'), completedByUser: 'test4' },
+            { id: resignationChecklistItemIds[3], processId: resignationProcessIds[1], checklistTemplateId: resignationChecklistItemTemplateIds[1], label: 'Jacke abgeben', sortOrder: 1, completedAt: new Date('2023-11-19T09:45:25.000Z'), completedByUser: 'test4' },
+        ] satisfies Prisma.ResignationChecklistItemCreateManyInput[];
     }
 
     uniformSize() {

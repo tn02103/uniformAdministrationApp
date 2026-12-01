@@ -764,7 +764,7 @@ export default {
                 },
                 delete: {
                     header: 'Delete template "{name}"',
-                    message: "Should the template really be deleted? This action cannot be undone.",
+                    message: "Should the template really be deleted? Existing return processes remain unchanged. This action cannot be undone.",
                     activeProcessError: "The template cannot be deleted because there are active return processes.",
                     error: "An error occurred while deleting",
                 },
@@ -777,6 +777,8 @@ export default {
                         error: "An error occurred while updating the checklist item",
                     },
                     delete: {
+                        header: 'Delete checklist item "{label}"',
+                        message: "Should the checklist item really be deleted? It is only removed from the template, existing return processes remain unchanged.",
                         error: "An error occurred while deleting the checklist item",
                     },
                     sortOrder: {

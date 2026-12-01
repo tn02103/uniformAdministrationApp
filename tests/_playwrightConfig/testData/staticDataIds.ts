@@ -45,6 +45,12 @@ export function getStaticDataIds(index: number) {
             `${prefix}aa0000-0000-4000-8000-000000000002`,
             `${prefix}aa0000-0000-4000-8000-000000000003`
         ],
+        resignationChecklistItemIds: [
+            `${prefix}ab0000-0000-4000-8000-000000000001`,
+            `${prefix}ab0000-0000-4000-8000-000000000002`,
+            `${prefix}ab0000-0000-4000-8000-000000000003`,
+            `${prefix}ab0000-0000-4000-8000-000000000004`
+        ],
         sizeIds: [
             `${prefix}3c9e63-d49a-4152-976d-3ba34eafd7a6`,
             `${prefix}ff0ffe-8bb6-4602-b125-bd704ae032cd`,

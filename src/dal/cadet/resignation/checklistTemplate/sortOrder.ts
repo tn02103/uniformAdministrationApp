@@ -8,6 +8,7 @@ import { __unsecuredGetResignationProcessTemplateList } from "../processTemplate
 /**
  * Changes the sort order of a checklist item within its process template,
  * shifting other items as needed to keep sort orders sequential.
+ * Existing processes keep their own copy of the sort order.
  * @param data checklistItemId and newPosition (0-based index within the template)
  * @returns the updated list of ResignationProcessTemplates with checklist items
  */
@@ -19,11 +20,11 @@ export const changeSortOrder = (data: ChangeReturnChecklistTemplateSortOrderInpu
     ).then(([{ assosiation }, { checklistItemId, newPosition }]) =>
         prisma.$transaction(async (client) => {
             const item = await client.resignationChecklistItemTemplate.findUniqueOrThrow({
-                where: { id: checklistItemId, fk_assosiation: assosiation },
+                where: { id: checklistItemId, fk_assosiation: assosiation, processTemplate: { deletedAt: null } },
             });
 
             if (item.sortOrder === newPosition) {
-                return __unsecuredGetResignationProcessTemplateList(item.processTemplateId, client);
+                return __unsecuredGetResignationProcessTemplateList(assosiation, client);
             }
 
             const listSize = await client.resignationChecklistItemTemplate.count({

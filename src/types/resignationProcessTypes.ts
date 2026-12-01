@@ -69,12 +69,14 @@ export const cadetWithResignationProcessArgs = {
                     select: { id: true, name: true },
                 },
                 checklistItems: {
-                    include: {
-                        checklistItem: {
-                            select: { id: true, label: true, sortOrder: true },
-                        },
+                    select: {
+                        id: true,
+                        label: true,
+                        sortOrder: true,
+                        completedAt: true,
+                        completedByUser: true,
                     },
-                    orderBy: { checklistItem: { sortOrder: 'asc' } },
+                    orderBy: { sortOrder: 'asc' },
                 },
             },
         },

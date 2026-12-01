@@ -72,6 +72,35 @@ describe('<ResignationProcess> Integration Tests', () => {
             wrongOrg.ids.cadetIds.forEach((id) => expect(resultIds).not.toContain(id));
         });
 
+        it('should keep template name, checklist labels and order after the templates were changed', async () => {
+            // rename & reorder the checklist item templates, then soft delete the process template
+            await prisma.resignationChecklistItemTemplate.update({
+                where: { id: ids.resignationChecklistItemTemplateIds[0] },
+                data: { label: 'Renamed', sortOrder: 1 },
+            });
+            await prisma.resignationChecklistItemTemplate.update({
+                where: { id: ids.resignationChecklistItemTemplateIds[1] },
+                data: { sortOrder: 0 },
+            });
+            await prisma.resignationProcessTemplate.update({
+                where: { id: ids.resignationProcessTemplateIds[0] },
+                data: { deletedAt: new Date() },
+            });
+
+            try {
+                const result = await getResignedMemberlist();
+                const member = result.find((m) => m.id === ids.cadetIds[11]);
+
+                expect(member!.resignationProcess!.template.name).toBe('Standard Rückgabe');
+                expect(member!.resignationProcess!.checklistItems.map(({ id, label, sortOrder, completedByUser }) => ({ id, label, sortOrder, completedByUser }))).toEqual([
+                    { id: ids.resignationChecklistItemIds[2], label: 'Hose abgeben', sortOrder: 0, completedByUser: 'test4' },
+                    { id: ids.resignationChecklistItemIds[3], label: 'Jacke abgeben', sortOrder: 1, completedByUser: 'test4' },
+                ]);
+            } finally {
+                await staticData.cleanup.resignationProcessTemplate();
+            }
+        });
+
         it('should include members without a resignation process', async () => {
             await prisma.cadet.update({
                 where: { id: ids.cadetIds[0] },
@@ -124,11 +153,16 @@ describe('<ResignationProcess> Integration Tests', () => {
             expect(result.templateId).toBe(ids.resignationProcessTemplateIds[0]);
             expect(result.finishedAt).toBeNull();
 
-            // Verify checklist item statuses were created
+            // Verify checklist items were copied from the template
             const statuses = await prisma.resignationChecklistItem.findMany({
                 where: { processId: result.id },
+                orderBy: { sortOrder: 'asc' },
             });
             expect(statuses).toHaveLength(2); // template[0] has 2 checklist items
+            expect(statuses.map(({ checklistTemplateId, label, sortOrder }) => ({ checklistTemplateId, label, sortOrder }))).toEqual([
+                { checklistTemplateId: ids.resignationChecklistItemTemplateIds[0], label: 'Hose abgeben', sortOrder: 0 },
+                { checklistTemplateId: ids.resignationChecklistItemTemplateIds[1], label: 'Jacke abgeben', sortOrder: 1 },
+            ]);
 
             // Verify cadet status updated to RETURNING
             const cadet = await prisma.cadet.findUnique({ where: { id: cadetId } });
@@ -210,6 +244,25 @@ describe('<ResignationProcess> Integration Tests', () => {
             });
         });
 
+        it('should reject a soft deleted template', async () => {
+            await prisma.resignationProcessTemplate.update({
+                where: { id: ids.resignationProcessTemplateIds[1] },
+                data: { deletedAt: new Date() },
+            });
+
+            await expect(
+                createResignationProcess({ cadetId: ids.cadetIds[6], resignationProcessTemplateId: ids.resignationProcessTemplateIds[1] })
+            ).rejects.toThrow();
+
+            const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: ids.cadetIds[6] } });
+            expect(cadet.status).toBe('ACTIVE');
+
+            await prisma.resignationProcessTemplate.update({
+                where: { id: ids.resignationProcessTemplateIds[1] },
+                data: { deletedAt: null },
+            });
+        });
+
         it('should reject a template from another org', async () => {
             await expect(
                 createResignationProcess({
@@ -279,7 +332,7 @@ describe('<ResignationProcess> Integration Tests', () => {
     describe('completeResignationChecklistItem', () => {
         it('should mark a checklist item as completed', async () => {
             const resignationProcessId = ids.resignationProcessIds[0];
-            const checklistItemId = ids.resignationChecklistItemTemplateIds[0];
+            const checklistItemId = ids.resignationChecklistItemIds[0];
 
             await completeResignationChecklistItem({
                 resignationProcessId,
@@ -288,12 +341,7 @@ describe('<ResignationProcess> Integration Tests', () => {
             });
 
             const status = await prisma.resignationChecklistItem.findUniqueOrThrow({
-                where: {
-                    processId_checklistTemplateId: {
-                        processId: resignationProcessId,
-                        checklistTemplateId: checklistItemId,
-                    },
-                },
+                where: { id: checklistItemId },
             });
 
             expect(status.completedAt).not.toBeNull();
@@ -302,7 +350,7 @@ describe('<ResignationProcess> Integration Tests', () => {
 
         it('should clear completion when completed=false', async () => {
             const resignationProcessId = ids.resignationProcessIds[0];
-            const checklistItemId = ids.resignationChecklistItemTemplateIds[0];
+            const checklistItemId = ids.resignationChecklistItemIds[0];
 
             // First complete it
             await completeResignationChecklistItem({ resignationProcessId, checklistItemId, completed: true });
@@ -310,12 +358,7 @@ describe('<ResignationProcess> Integration Tests', () => {
             await completeResignationChecklistItem({ resignationProcessId, checklistItemId, completed: false });
 
             const status = await prisma.resignationChecklistItem.findUniqueOrThrow({
-                where: {
-                    processId_checklistTemplateId: {
-                        processId: resignationProcessId,
-                        checklistTemplateId: checklistItemId,
-                    },
-                },
+                where: { id: checklistItemId },
             });
 
             expect(status.completedAt).toBeNull();
@@ -332,7 +375,7 @@ describe('<ResignationProcess> Integration Tests', () => {
 
             await completeResignationChecklistItem({
                 resignationProcessId,
-                checklistItemId: ids.resignationChecklistItemTemplateIds[0],
+                checklistItemId: ids.resignationChecklistItemIds[0],
                 completed: true,
             });
 
@@ -344,10 +387,40 @@ describe('<ResignationProcess> Integration Tests', () => {
             await expect(
                 completeResignationChecklistItem({
                     resignationProcessId: ids.resignationProcessIds[0],
-                    checklistItemId: ids.resignationChecklistItemTemplateIds[2], // belongs to template[1]
+                    checklistItemId: ids.resignationChecklistItemIds[2], // belongs to process[1]
                     completed: true,
                 })
             ).rejects.toThrow("Checklist item status not found");
+
+            const item = await prisma.resignationChecklistItem.findUniqueOrThrow({ where: { id: ids.resignationChecklistItemIds[2] } });
+            expect(item.completedByUser).toBe('test4');
+        });
+
+        it('should reject a checklist template id instead of the process item id', async () => {
+            await expect(
+                completeResignationChecklistItem({
+                    resignationProcessId: ids.resignationProcessIds[0],
+                    checklistItemId: ids.resignationChecklistItemTemplateIds[0],
+                    completed: true,
+                })
+            ).rejects.toThrow("Checklist item status not found");
+        });
+
+        it('should complete an item whose template was deleted', async () => {
+            await prisma.resignationChecklistItem.update({
+                where: { id: ids.resignationChecklistItemIds[1] },
+                data: { checklistTemplateId: null },
+            });
+
+            await completeResignationChecklistItem({
+                resignationProcessId: ids.resignationProcessIds[0],
+                checklistItemId: ids.resignationChecklistItemIds[1],
+                completed: true,
+            });
+
+            const item = await prisma.resignationChecklistItem.findUniqueOrThrow({ where: { id: ids.resignationChecklistItemIds[1] } });
+            expect(item.completedAt).not.toBeNull();
+            await staticData.cleanup.resignationProcess();
         });
 
         it('should reject changes to a finished process', async () => {
@@ -359,18 +432,13 @@ describe('<ResignationProcess> Integration Tests', () => {
             await expect(
                 completeResignationChecklistItem({
                     resignationProcessId: ids.resignationProcessIds[0],
-                    checklistItemId: ids.resignationChecklistItemTemplateIds[1],
+                    checklistItemId: ids.resignationChecklistItemIds[1],
                     completed: true,
                 })
             ).rejects.toThrow("Resignation process is already finished");
 
             const item = await prisma.resignationChecklistItem.findUniqueOrThrow({
-                where: {
-                    processId_checklistTemplateId: {
-                        processId: ids.resignationProcessIds[0],
-                        checklistTemplateId: ids.resignationChecklistItemTemplateIds[1],
-                    },
-                },
+                where: { id: ids.resignationChecklistItemIds[1] },
             });
             expect(item.completedAt).toBeNull();
 
@@ -383,7 +451,7 @@ describe('<ResignationProcess> Integration Tests', () => {
             await expect(
                 completeResignationChecklistItem({
                     resignationProcessId: wrongProcessId,
-                    checklistItemId: wrongOrg.ids.resignationChecklistItemTemplateIds[0],
+                    checklistItemId: wrongOrg.ids.resignationChecklistItemIds[0],
                     completed: true,
                 })
             ).rejects.toThrow();
@@ -394,7 +462,7 @@ describe('<ResignationProcess> Integration Tests', () => {
             await expect(
                 completeResignationChecklistItem({
                     resignationProcessId: ids.resignationProcessIds[0],
-                    checklistItemId: ids.resignationChecklistItemTemplateIds[0],
+                    checklistItemId: ids.resignationChecklistItemIds[0],
                     completed: true,
                 })
             ).rejects.toThrow();
@@ -410,7 +478,7 @@ describe('<ResignationProcess> Integration Tests', () => {
 
             await completeResignationChecklistItem({
                 resignationProcessId,
-                checklistItemId: completedItemId,
+                checklistItemId: ids.resignationChecklistItemIds[0], // process item of completedItemId
                 completed: true,
             });
 

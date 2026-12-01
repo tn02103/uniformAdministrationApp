@@ -1,5 +1,6 @@
 import { cleanDataV2 } from "@/dal/_helper/testHelper";
 import { AuthRole } from "@/lib/AuthRoles";
+import { prisma } from "@/lib/db";
 import { StaticData } from "../../../../tests/_playwrightConfig/testData/staticDataLoader";
 import { getResignationProcessConfig } from "./resignationProcess";
 
@@ -30,6 +31,23 @@ describe('getResignationProcessConfig', () => {
         result.templates.forEach((t) => {
             expect(wrongOrgTemplateIds).not.toContain(t.id);
         });
+    });
+
+    it('should not return soft deleted templates', async () => {
+        await prisma.resignationProcessTemplate.update({
+            where: { id: ids.resignationProcessTemplateIds[0] },
+            data: { deletedAt: new Date() },
+        });
+
+        try {
+            const result = await getResignationProcessConfig();
+            expect(result.templates.map((t) => t.id)).toEqual([ids.resignationProcessTemplateIds[1]]);
+        } finally {
+            await prisma.resignationProcessTemplate.update({
+                where: { id: ids.resignationProcessTemplateIds[0] },
+                data: { deletedAt: null },
+            });
+        }
     });
 
     it('should reject insufficient role', async () => {

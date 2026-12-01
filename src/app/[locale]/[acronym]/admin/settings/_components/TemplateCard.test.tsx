@@ -56,6 +56,7 @@ const template: ResignationProcessTemplate & { checklistItemTemplates: Resignati
     checklistItemTemplates: [checklistItem],
     createdAt: new Date(),
     updatedAt: new Date(),
+    deletedAt: null,
 };
 
 const defaultProps = {

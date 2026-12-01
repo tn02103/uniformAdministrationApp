@@ -144,19 +144,20 @@ export default function ResignationProcessOffcanvas({
                 <h2 className="fs-4 mt-5 text-center">{t('todos.header')}</h2>
                 <div>
                     {member.resignationProcess.checklistItems.map(item => (
-                        <div className="d-flex align-items-center my-1" key={item.checklistItem.id}>
+                        <div className="d-flex align-items-center my-1" key={item.id}>
                             <button
                                 className="border-0 bg-transparent"
+                                aria-label={item.label}
                                 title={item.completedAt ? dayjs(item.completedAt).format("DD.MM.YYYY HH:mm") : ""}
                                 disabled={!editable}
-                                onClick={() => handleTaskToggle(item.checklistItem.id, !item.completedAt)}
+                                onClick={() => handleTaskToggle(item.id, !item.completedAt)}
                             >
                                 <FontAwesomeIcon
                                     className={(item.completedAt ? "text-success" : "text-danger") + " border-0" + (!editable ? " opacity-75" : "")}
                                     icon={item.completedAt ? faCircleCheck : faCircleXmark}
                                 />
                             </button>
-                            <span className="text-end pe-2">{item.checklistItem.label}</span>
+                            <span className="text-end pe-2">{item.label}</span>
                         </div>
                     ))}
                 </div>

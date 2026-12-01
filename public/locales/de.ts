@@ -764,7 +764,7 @@ export default {
                 },
                 delete: {
                     header: 'Vorlage "{name}" löschen',
-                    message: "Soll die Vorlage wirklich gelöscht werden? Diese Aktion ist nicht wieder umkehrbar.",
+                    message: "Soll die Vorlage wirklich gelöscht werden? Bestehende Rückgabeprozesse bleiben unverändert erhalten. Diese Aktion ist nicht wieder umkehrbar.",
                     activeProcessError: "Die Vorlage kann nicht gelöscht werden, da noch aktive Rückgabeprozesse vorhanden sind.",
                     error: "Beim Löschen ist ein Fehler aufgetreten",
                 },
@@ -777,6 +777,8 @@ export default {
                         error: "Beim Aktualisieren des Prüfpunkts ist ein Fehler aufgetreten",
                     },
                     delete: {
+                        header: 'Prüfpunkt "{label}" löschen',
+                        message: "Soll der Prüfpunkt wirklich gelöscht werden? Er wird nur aus der Vorlage entfernt, bestehende Rückgabeprozesse bleiben unverändert.",
                         error: "Beim Löschen des Prüfpunkts ist ein Fehler aufgetreten",
                     },
                     sortOrder: {

@@ -1,4 +1,5 @@
 import { updateAssosiationAnonymizationConfig } from "@/dal/assosiation";
+import { deleteResignationChecklistItemTemplate } from "@/dal/cadet/resignation/checklistTemplate";
 import {
     createResignationProcessTemplate,
     deleteResignationProcessTemplate,
@@ -18,16 +19,16 @@ vi.mock("@/dal/cadet/resignation/processTemplate", () => ({
     deleteResignationProcessTemplate: vi.fn(),
     updateResignationProcessTemplate: vi.fn(),
 }));
-vi.mock("@/dal/cadet/resignation/process", () => ({
-    createResignationChecklistTemplate: vi.fn(),
-    deleteResignationChecklistTemplate: vi.fn(),
-    updateResignationChecklistTemplate: vi.fn(),
-    changeResignationChecklistTemplateSortOrder: vi.fn(),
+vi.mock("@/dal/cadet/resignation/checklistTemplate", () => ({
+    createResignationChecklistItemTemplate: vi.fn(),
+    deleteResignationChecklistItemTemplate: vi.fn(),
+    updateResignationChecklistItemTemplate: vi.fn(),
+    changeResignationChecklistItemTemplateSortOrder: vi.fn(),
 }));
 
 // Render TemplateCard as a simple stub so we can assert disabled/enabled state
 vi.mock("./TemplateCard", () => ({
-    TemplateCard: vi.fn(({ template, disabled, onDelete, onToggleDefault, onRename }) => (
+    TemplateCard: vi.fn(({ template, disabled, onDelete, onToggleDefault, onRename, onDeleteChecklistItem }) => (
         <div data-testid={`template-card-${template.id}`} data-disabled={String(disabled)}>
             <span>{template.name}</span>
             {!disabled && (
@@ -35,6 +36,9 @@ vi.mock("./TemplateCard", () => ({
                     <button onClick={() => onDelete(template)}>delete-{template.id}</button>
                     <button onClick={() => onToggleDefault(template)}>toggle-default-{template.id}</button>
                     <button onClick={() => onRename(template.id, "Renamed")}>rename-{template.id}</button>
+                    {template.checklistItemTemplates.map((item: ResignationChecklistItemTemplate) => (
+                        <button key={item.id} onClick={() => onDeleteChecklistItem(item.id)}>delete-item-{item.id}</button>
+                    ))}
                 </>
             )}
         </div>
@@ -52,6 +56,14 @@ vi.mock("./CreateTemplateForm", () => ({
 
 type TemplateWithItems = ResignationProcessTemplate & { checklistItemTemplates: ResignationChecklistItemTemplate[] };
 
+const checklistItem1: ResignationChecklistItemTemplate = {
+    id: "ci-1",
+    label: "Return trousers",
+    sortOrder: 0,
+    fk_assosiation: "assoc-1",
+    processTemplateId: "tpl-1",
+};
+
 const tpl1: TemplateWithItems = {
     id: "tpl-1",
     name: "Alpha",
@@ -59,7 +71,8 @@ const tpl1: TemplateWithItems = {
     fk_assosiation: "assoc-1",
     createdAt: new Date(),
     updatedAt: new Date(),
-    checklistItemTemplates: [],
+    deletedAt: null,
+    checklistItemTemplates: [checklistItem1],
 };
 const tpl2: TemplateWithItems = {
     id: "tpl-2",
@@ -68,6 +81,7 @@ const tpl2: TemplateWithItems = {
     fk_assosiation: "assoc-1",
     createdAt: new Date(),
     updatedAt: new Date(),
+    deletedAt: null,
     checklistItemTemplates: [],
 };
 
@@ -93,6 +107,7 @@ describe("<ResignationProcessTemplateSection />", () => {
         } as any]);
         vi.mocked(deleteResignationProcessTemplate).mockResolvedValue([tpl1]);
         vi.mocked(updateResignationProcessTemplate).mockResolvedValue([{ ...tpl1, name: "Renamed" }, tpl2] as any);
+        vi.mocked(deleteResignationChecklistItemTemplate).mockResolvedValue([{ ...tpl1, checklistItemTemplates: [] }, tpl2] as any);
     });
 
     afterEach(() => vi.clearAllMocks());
@@ -229,6 +244,32 @@ describe("<ResignationProcessTemplateSection />", () => {
 
         expect(screen.getByRole("switch")).not.toBeChecked();
         expect(screen.getByTestId("template-card-tpl-1")).toHaveAttribute("data-disabled", "true");
+    });
+
+    it("asks for confirmation before deleting a checklist item", async () => {
+        const { useModal } = await import("@/components/modals/modalProvider");
+        render(<ResignationProcessTemplateSection {...defaultProps} />);
+
+        await user.click(screen.getByRole("button", { name: /delete-item-ci-1/i }));
+
+        const { simpleWarningModal } = vi.mocked(useModal)();
+        expect(simpleWarningModal).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(simpleWarningModal).mock.calls[0][0].header).toMatch(/checklist\.delete\.header/);
+        expect(deleteResignationChecklistItemTemplate).not.toHaveBeenCalled();
+    });
+
+    it("deletes the checklist item after the confirmation", async () => {
+        const { useModal } = await import("@/components/modals/modalProvider");
+        render(<ResignationProcessTemplateSection {...defaultProps} />);
+
+        await user.click(screen.getByRole("button", { name: /delete-item-ci-1/i }));
+        const { simpleWarningModal } = vi.mocked(useModal)();
+        await act(async () => {
+            vi.mocked(simpleWarningModal).mock.calls[0][0].primaryFunction();
+        });
+
+        expect(deleteResignationChecklistItemTemplate).toHaveBeenCalledWith({ id: "ci-1" });
+        expect(screen.queryByRole("button", { name: /delete-item-ci-1/i })).not.toBeInTheDocument();
     });
 
     it("renames template after handleRenameTemplate resolves", async () => {

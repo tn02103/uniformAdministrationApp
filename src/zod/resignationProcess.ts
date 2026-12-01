@@ -22,6 +22,7 @@ export type ReturnCadetDirectlyInput = z.infer<typeof returnCadetDirectlySchema>
 
 export const completeChecklistItemSchema = z.object({
     resignationProcessId: z.string().uuid(),
+    /** id of the process's own checklist item (ResignationChecklistItem.id), not the template id */
     checklistItemId: z.string().uuid(),
     completed: z.boolean(),
 });

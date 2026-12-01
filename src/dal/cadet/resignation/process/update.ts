@@ -6,7 +6,7 @@ import { completeChecklistItemSchema, CompleteChecklistItemInput, completeCheckl
 
 /**
  * Marks a single checklist item as completed or uncompleted within a resignation process.
- * @param data resignationProcessId, checklistItemId, completed flag
+ * @param data resignationProcessId, checklistItemId (id of the process's checklist item), completed flag
  * @throws {Error} When the resignation process is already finished.
  * @throws {Error} When the checklist item is not part of the process.
  */
@@ -26,17 +26,10 @@ export const completeChecklistItem = (data: CompleteChecklistItemInput) =>
                 throw new Error("Resignation process is already finished");
             }
 
-            const checklistItem = await client.resignationChecklistItemTemplate.findFirst({
-                where: { id: checklistItemId, fk_assosiation: assosiation },
-            });
-            if (!checklistItem) {
-                throw new Error("Checklist item not found or does not belong to the organisation");
-            }
-
             const updateResult = await client.resignationChecklistItem.updateMany({
                 where: {
+                    id: checklistItemId,
                     processId: resignationProcessId,
-                    checklistTemplateId: checklistItemId,
                     process: { fk_assosiation: assosiation },
                 },
                 data: {
