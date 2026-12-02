@@ -734,7 +734,7 @@ export default {
             header: "Einstellungen",
             anonymization: {
                 header: "Anonymisierungsrichtlinie",
-                resignationProcessEnabled: "Rückgabeprozess aktiviert",
+                resignationProcessEnabled: "Austrittsprozess aktiviert",
                 anonymizationMode: "Anonymisierungsmodus",
                 anonymizationDelayDays: "Verzögerung in Tagen",
                 modes: {
@@ -744,9 +744,20 @@ export default {
                 },
                 success: "Einstellungen erfolgreich gespeichert",
                 error: "Beim Speichern ist ein Fehler aufgetreten",
+                explanation: {
+                    toggle: "Was bedeutet Anonymisierung?",
+                    description: "Bei der Anonymisierung werden die personenbezogenen Daten eines VKs unwiderruflich entfernt: Vor- und Nachname werden überschrieben und der Kommentar gelöscht. Danach wird der VK nicht mehr angezeigt. Ausgegebene Uniformteile, Materialien und Kontrollen bleiben ohne Personenbezug erhalten, damit Bestände und Auswertungen korrekt bleiben.",
+                    deletionNote: "Das Löschen eines VKs ist genau diese Anonymisierung. Es gibt keine separate Löschfunktion.",
+                    modesIntro: "Der Anonymisierungsmodus legt fest, wann ein VK nach Abschluss des Austritts anonymisiert wird:",
+                    modes: {
+                        MANUAL: "Manuell: Ein Admin anonymisiert den VK selbst.",
+                        AFTER_DAYS: "Nach Tagen: Der VK wird automatisch nach der eingestellten Anzahl an Tagen anonymisiert.",
+                        IMMEDIATELY: "Sofort: Der VK wird direkt nach Abschluss des Austritts anonymisiert.",
+                    },
+                },
             },
             resignationProcess: {
-                header: "Rückgabeprozess",
+                header: "Vereinsaustritt",
                 addTemplate: "Vorlage hinzufügen",
                 templateName: "Vorlagenname",
                 defaultProcess: "Standardprozess",
@@ -765,8 +776,8 @@ export default {
                 },
                 delete: {
                     header: 'Vorlage "{name}" löschen',
-                    message: "Soll die Vorlage wirklich gelöscht werden? Bestehende Rückgabeprozesse bleiben unverändert erhalten. Diese Aktion ist nicht wieder umkehrbar.",
-                    activeProcessError: "Die Vorlage kann nicht gelöscht werden, da noch aktive Rückgabeprozesse vorhanden sind.",
+                    message: "Soll die Vorlage wirklich gelöscht werden? Bestehende Austrittsprozesse bleiben unverändert erhalten. Diese Aktion ist nicht wieder umkehrbar.",
+                    activeProcessError: "Die Vorlage kann nicht gelöscht werden, da noch aktive Austrittsprozesse vorhanden sind.",
                     error: "Beim Löschen ist ein Fehler aufgetreten",
                 },
                 checklist: {
@@ -779,7 +790,7 @@ export default {
                     },
                     delete: {
                         header: 'Prüfpunkt "{label}" löschen',
-                        message: "Soll der Prüfpunkt wirklich gelöscht werden? Er wird nur aus der Vorlage entfernt, bestehende Rückgabeprozesse bleiben unverändert.",
+                        message: "Soll der Prüfpunkt wirklich gelöscht werden? Er wird nur aus der Vorlage entfernt, bestehende Austrittsprozesse bleiben unverändert.",
                         error: "Beim Löschen des Prüfpunkts ist ein Fehler aufgetreten",
                     },
                     sortOrder: {
