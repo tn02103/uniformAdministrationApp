@@ -468,7 +468,8 @@ export default {
             "label.dateIssued": "Ausgabe",
             "label.dateReturned": "Rückgabe",
             "label.cadet": "Person",
-            "title.deleted": "Person gelöscht",
+            "label.anonymizedCadet": "Anonymisierte Person",
+            "title.deleted": "Personenbezogene Daten wurden entfernt",
             "noEntries": "Keine Einträge vorhanden",
         },
         storageUnit: {

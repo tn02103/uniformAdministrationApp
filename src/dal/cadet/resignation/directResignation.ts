@@ -3,6 +3,7 @@ import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { AnonymizationMode, CadetStatus } from "@/prisma/enums";
 import { ReturnCadetDirectlyInput, returnCadetDirectlySchema } from "@/zod/resignationProcess";
+import { __unsecuredAnonymizeCadet } from "../anonymization/anonymize";
 import { __unsecuredProcessCadetEquipmentReturn } from "./process/create";
 
 /**
@@ -62,25 +63,16 @@ export const resignMemberDirectly = async (data: ReturnCadetDirectlyInput) =>
                 selectedMaterialIds ?? [],
             );
 
+            await client.cadet.update({
+                where: { id: cadetId, fk_assosiation: assosiation, deletedAt: null },
+                data: {
+                    status: CadetStatus.RESIGNED,
+                    resignedAt: now,
+                },
+            });
+
             if (config.anonymizationMode === AnonymizationMode.IMMEDIATELY) {
-                await client.cadet.update({
-                    where: { id: cadetId, fk_assosiation: assosiation, deletedAt: null },
-                    data: {
-                        status: CadetStatus.DELETED,
-                        resignedAt: now,
-                        firstname: "XXXX",
-                        lastname: "XXXX",
-                        deletedAt: now,
-                    },
-                });
-            } else {
-                await client.cadet.update({
-                    where: { id: cadetId, fk_assosiation: assosiation, deletedAt: null },
-                    data: {
-                        status: CadetStatus.RESIGNED,
-                        resignedAt: now,
-                    },
-                });
+                await __unsecuredAnonymizeCadet(cadetId, assosiation, client);
             }
         });
     });

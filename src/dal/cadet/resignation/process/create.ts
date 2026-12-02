@@ -1,7 +1,8 @@
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
-import { CadetStatus, Prisma } from "@/prisma/client";
+import { AnonymizationMode, CadetStatus, Prisma } from "@/prisma/client";
+import { __unsecuredAnonymizeCadet } from "../../anonymization/anonymize";
 import { createResignationProcessSchema, CreateResignationProcessInput } from "@/zod/resignationProcess";
 
 /**
@@ -73,6 +74,7 @@ export const __unsecuredProcessCadetEquipmentReturn = async (
  * Soft-deleted templates are rejected by the organisation validation.
  * Also returns selected uniform items/materials and resolves all open deficiencies.
  * Sets the cadet status to RESIGNING or RESIGNED depending on the finished flag (finished also sets finishedAt).
+ * A finished process anonymizes the cadet right away when the organisation's anonymizationMode is IMMEDIATELY.
  * @param data cadetId, resignationProcessTemplateId, and optional fields
  * @throws {Error} When the resignation process is not enabled for the organisation.
  * @throws {Error} When the cadet is not ACTIVE.
@@ -92,7 +94,7 @@ export const create = (data: CreateResignationProcessInput) =>
             const now = new Date();
             const config = await client.assosiationConfiguration.findUniqueOrThrow({
                 where: { assosiationId: assosiation },
-                select: { resignationProcessEnabled: true },
+                select: { resignationProcessEnabled: true, anonymizationMode: true },
             });
             if (!config.resignationProcessEnabled) {
                 throw new Error("Resignation process is not enabled for the organisation");
@@ -157,6 +159,10 @@ export const create = (data: CreateResignationProcessInput) =>
                     resignedAt: now,
                 },
             });
+
+            if (isFinished && config.anonymizationMode === AnonymizationMode.IMMEDIATELY) {
+                await __unsecuredAnonymizeCadet(cadetId, assosiation, client);
+            }
 
             return resignationProcess;
         })

@@ -1,7 +1,9 @@
 import { cleanDataV2 } from "@/dal/_helper/testHelper";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
+import { AnonymizationMode, CadetStatus } from "@/prisma/client";
 import { StaticData } from "../../../../../tests/_playwrightConfig/testData/staticDataLoader";
+import { ANONYMIZED_CADET_NAME } from "../../anonymization/anonymize";
 import { __unsecuredProcessCadetEquipmentReturn } from "./create";
 import { completeResignationChecklistItem, completeResignationProcess, createResignationProcess, getActiveResignationProcessList, getResignedMemberlist } from "./index";
 
@@ -796,5 +798,80 @@ describe('<createResignationProcess> equipment return integration tests', () => 
             where: { fk_cadet: cadetId, dateResolved: null },
         });
         expect(openDeficiencies).toHaveLength(0);
+    });
+});
+
+describe('<ResignationProcess> anonymizationMode IMMEDIATELY', () => {
+    beforeEach(async () => {
+        await staticData.cleanup.cadet();
+        await prisma.assosiationConfiguration.update({
+            where: { assosiationId: staticData.fk_assosiation },
+            data: { anonymizationMode: AnonymizationMode.IMMEDIATELY, resignationProcessEnabled: true },
+        });
+    });
+    afterAll(async () => {
+        await prisma.assosiationConfiguration.update({
+            where: { assosiationId: staticData.fk_assosiation },
+            data: { anonymizationMode: AnonymizationMode.MANUAL },
+        });
+        await staticData.cleanup.cadet();
+    });
+
+    it('should anonymize the cadet when the process is completed', async () => {
+        await completeResignationProcess({ resignationProcessId: ids.resignationProcessIds[0] });
+
+        const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: ids.cadetIds[10] } });
+        expect(cadet.status).toBe(CadetStatus.DELETED);
+        expect(cadet.firstname).toBe(ANONYMIZED_CADET_NAME);
+        expect(cadet.lastname).toBe(ANONYMIZED_CADET_NAME);
+        expect(cadet.deletedAt).not.toBeNull();
+
+        const process = await prisma.resignationProcess.findUniqueOrThrow({ where: { id: ids.resignationProcessIds[0] } });
+        expect(process.finishedAt).not.toBeNull();
+    });
+
+    it('should anonymize the cadet when a process is created as finished', async () => {
+        const cadetId = ids.cadetIds[4];
+
+        const result = await createResignationProcess({
+            cadetId,
+            resignationProcessTemplateId: ids.resignationProcessTemplateIds[0],
+            inspectorComment: "personal note",
+            finished: true,
+        });
+
+        const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: cadetId } });
+        expect(cadet.status).toBe(CadetStatus.DELETED);
+        expect(cadet.firstname).toBe(ANONYMIZED_CADET_NAME);
+        expect(cadet.comment).toBe("");
+
+        const process = await prisma.resignationProcess.findUniqueOrThrow({ where: { id: result.id } });
+        expect(process.inspectorComment).toBeNull();
+    });
+
+    it('should not anonymize the cadet when a process is created unfinished', async () => {
+        const cadetId = ids.cadetIds[4];
+
+        await createResignationProcess({
+            cadetId,
+            resignationProcessTemplateId: ids.resignationProcessTemplateIds[0],
+        });
+
+        const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: cadetId } });
+        expect(cadet.status).toBe(CadetStatus.RESIGNING);
+        expect(cadet.firstname).toBe(staticData.data.cadets[4].firstname);
+    });
+
+    it.each([AnonymizationMode.MANUAL, AnonymizationMode.AFTER_DAYS])('should not anonymize on completion in mode %s', async (mode) => {
+        await prisma.assosiationConfiguration.update({
+            where: { assosiationId: staticData.fk_assosiation },
+            data: { anonymizationMode: mode },
+        });
+
+        await completeResignationProcess({ resignationProcessId: ids.resignationProcessIds[0] });
+
+        const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: ids.cadetIds[10] } });
+        expect(cadet.status).toBe(CadetStatus.RESIGNED);
+        expect(cadet.firstname).toBe(staticData.data.cadets[10].firstname);
     });
 });

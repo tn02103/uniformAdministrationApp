@@ -169,13 +169,14 @@ describe('UniformOffcanvas', () => {
             expect(getByLabelText(firstitem, 'dateIssued')).toHaveTextContent('01.10.2023');
             expect(getByLabelText(firstitem, 'dateReturned')).toHaveTextContent('');
             expect(getByLabelText(firstitem, 'person')).toHaveTextContent('John Doe');
-            expect(getByLabelText(firstitem, 'person')).not.toHaveClass('text-decoration-line-through');
+            expect(getByLabelText(firstitem, 'person')).not.toHaveTextContent('uniformOffcanvas.history.label.anonymizedCadet');
 
             const secondItem = getAllByRole(list, 'listitem')[1];
             expect(getByLabelText(secondItem, 'dateIssued')).toHaveTextContent('02.10.2023');
             expect(getByLabelText(secondItem, 'dateReturned')).toHaveTextContent('03.10.2023');
-            expect(getByLabelText(secondItem, 'person')).toHaveTextContent('Jane Smith');
-            expect(getByLabelText(secondItem, 'person')).toHaveClass('text-decoration-line-through');
+            expect(getByLabelText(secondItem, 'person')).toHaveTextContent('uniformOffcanvas.history.label.anonymizedCadet');
+            expect(getByLabelText(secondItem, 'person')).not.toHaveTextContent('Jane Smith');
+            expect(getByLabelText(secondItem, 'person')).toHaveAttribute('title', 'uniformOffcanvas.history.title.deleted');
         });
 
         it('should render empty history', () => {
