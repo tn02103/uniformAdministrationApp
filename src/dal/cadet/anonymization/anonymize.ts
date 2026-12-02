@@ -7,11 +7,9 @@ import { AnonymizeCadetInput, anonymizeCadetSchema } from "@/zod/cadet";
 /** Value written to firstname and lastname of an anonymized cadet. Also used by migration 20260420000000_cadet_resign_process. */
 export const ANONYMIZED_CADET_NAME = "xxxx";
 
-/**
- * Removes all personal data of a RESIGNED cadet and marks it as DELETED.
- * All relations (uniformIssued, materialIssued, inspections, deficiencies, resignationProcess) are kept.
- * Runs inside the given transaction client, otherwise inside its own transaction.
- */
+// Removes all personal data of a RESIGNED cadet and marks it as DELETED.
+// All relations (uniformIssued, materialIssued, inspections, deficiencies, resignationProcess) are kept.
+// Runs inside the given transaction client, otherwise inside its own transaction.
 export const __unsecuredAnonymizeCadet = async (
     cadetId: string,
     fk_assosiation: string,

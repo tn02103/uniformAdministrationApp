@@ -162,6 +162,10 @@ export const create = (data: CreateResignationProcessInput) =>
 
             if (isFinished && config.anonymizationMode === AnonymizationMode.IMMEDIATELY) {
                 await __unsecuredAnonymizeCadet(cadetId, assosiation, client);
+                // reload so the cleared inspectorComment is not returned to the caller
+                return client.resignationProcess.findUniqueOrThrow({
+                    where: { id: resignationProcess.id, fk_assosiation: assosiation },
+                });
             }
 
             return resignationProcess;

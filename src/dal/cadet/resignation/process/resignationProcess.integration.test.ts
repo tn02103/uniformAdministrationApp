@@ -847,6 +847,7 @@ describe('<ResignationProcess> anonymizationMode IMMEDIATELY', () => {
 
         const process = await prisma.resignationProcess.findUniqueOrThrow({ where: { id: result.id } });
         expect(process.inspectorComment).toBeNull();
+        expect(result.inspectorComment).toBeNull();
     });
 
     it('should not anonymize the cadet when a process is created unfinished', async () => {
