@@ -985,6 +985,8 @@ export default {
             header: "Club exits",
             headerActive: "Active exit processes",
             headerFinished: "Completed exit processes",
+            noDataActive: "There are currently no members in an exit process.",
+            noDataFinished: "There are no resigned members. Deleted members are not listed here.",
             tableheaders: {
                 startDate: "Start date",
                 cadet: "Member",

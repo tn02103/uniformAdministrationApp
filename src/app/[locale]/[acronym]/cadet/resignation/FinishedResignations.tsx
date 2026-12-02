@@ -128,6 +128,7 @@ export default function FinishedResignations({ finishedExitProcesses }: { finish
                 rowActions={tableRowActions}
                 mobileActionBreakpoint="lg"
                 getRowId={(row) => row.id}
+                noDataText={t('noDataFinished')}
             />
             {openProcess && (
                 <ResignationProcessOffcanvas member={openProcess} onClose={() => setOpenProcessMemberId(null)} editable={false} />
