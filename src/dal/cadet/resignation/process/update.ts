@@ -1,7 +1,8 @@
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
-import { CadetStatus } from "@/prisma/client";
+import { AnonymizationMode, CadetStatus } from "@/prisma/client";
+import { __unsecuredAnonymizeCadet } from "../../anonymization/anonymize";
 import { completeChecklistItemSchema, CompleteChecklistItemInput, completeChecklistSchema, CompleteChecklistInput } from "@/zod/resignationProcess";
 
 /**
@@ -52,6 +53,7 @@ export const completeChecklistItem = (data: CompleteChecklistItemInput) =>
 /**
  * Finishes the resignation process without changing checklist item completion state.
  * Sets finishedAt and the cadet status to RESIGNED. cadet.resignedAt keeps the start date of the process.
+ * Anonymizes the cadet right away when the organisation's anonymizationMode is IMMEDIATELY.
  * @param data resignationProcessId
  * @throws {Error} When the resignation process is already finished.
  * @throws {Error} When the cadet is not RESIGNING.
@@ -67,7 +69,7 @@ export const completeProcess = (data: CompleteChecklistInput) =>
             const now = new Date();
             const process = await client.resignationProcess.findUniqueOrThrow({
                 where: { id: resignationProcessId, fk_assosiation: assosiation },
-                select: { finishedAt: true, cadet: { select: { status: true } } },
+                select: { finishedAt: true, cadetId: true, cadet: { select: { status: true } } },
             });
             if (process.finishedAt) {
                 throw new Error("Resignation process is already finished");
@@ -88,5 +90,13 @@ export const completeProcess = (data: CompleteChecklistInput) =>
                     }
                 },
             });
+
+            const config = await client.assosiationConfiguration.findUniqueOrThrow({
+                where: { assosiationId: assosiation },
+                select: { anonymizationMode: true },
+            });
+            if (config.anonymizationMode === AnonymizationMode.IMMEDIATELY) {
+                await __unsecuredAnonymizeCadet(process.cadetId, assosiation, client);
+            }
         })
     );

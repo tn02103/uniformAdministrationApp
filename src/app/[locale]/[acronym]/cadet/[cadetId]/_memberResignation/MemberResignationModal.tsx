@@ -11,7 +11,7 @@ import { CadetMaterial } from "@/types/globalMaterialTypes";
 import { UniformLabel } from "@/types/globalUniformTypes";
 import { ResignationProcessModalFormType, resignationProcessModalFormSchema } from "@/zod/resignationProcess";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button, Dropdown, Modal, Spinner, SplitButton } from "react-bootstrap";
 import { FormProvider, Path, useForm, useWatch } from "react-hook-form";
@@ -82,6 +82,7 @@ function MemberResignationModalForm({
     const t = useScopedI18n('cadetDetailPage.memberExit.modal');
     const tGlobal = useI18n();
     const router = useRouter();
+    const { locale } = useParams<{ locale: string }>();
     const [step, setStep] = useState<1 | 2>(1);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -155,7 +156,8 @@ function MemberResignationModalForm({
                     : t("success")
             );
             onClose();
-            router.refresh();
+            // the member is not active anymore, and might even be anonymized already
+            router.push(`/${locale}/app/cadet`);
         } catch {
             toast.error(t("error"));
         } finally {
@@ -177,7 +179,8 @@ function MemberResignationModalForm({
             await resignMemberDirectly({ cadetId, selectedUniformIds, selectedMaterialIds });
             toast.success(t("successDirect"));
             onClose();
-            router.refresh();
+            // the member is not active anymore, and might even be anonymized already
+            router.push(`/${locale}/app/cadet`);
         } catch {
             toast.error(t("error"));
         } finally {

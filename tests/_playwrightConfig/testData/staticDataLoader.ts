@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { Assosiation, AssosiationConfiguration, Cadet, CadetStatus, DeficiencyType, Material, MaterialGroup, Prisma, ResignationChecklistItemTemplate, StorageUnit, Uniform, UniformGeneration, UniformSize, UniformSizelist, UniformType } from "@/prisma/client";
+import { AnonymizationMode, Assosiation, AssosiationConfiguration, Cadet, CadetStatus, DeficiencyType, Material, MaterialGroup, Prisma, ResignationChecklistItemTemplate, StorageUnit, Uniform, UniformGeneration, UniformSize, UniformSizelist, UniformType } from "@/prisma/client";
 import bcrypt from 'bcrypt';
 import StaticDataGenerator, { StaticDataIdType } from "./staticDataGenerator";
 import { getStaticDataIds } from "./staticDataIds";
@@ -44,6 +44,13 @@ export class StaticData {
         await prisma.assosiationConfiguration.update({
             where: { assosiationId: this.fk_assosiation },
             data: { resignationProcessEnabled: enabled },
+        });
+    }
+
+    async setAnonymizationMode(anonymizationMode: AnonymizationMode) {
+        await prisma.assosiationConfiguration.update({
+            where: { assosiationId: this.fk_assosiation },
+            data: { anonymizationMode },
         });
     }
 

@@ -10,10 +10,16 @@ ADD COLUMN "deleted_at" TIMESTAMP(6),
 ADD COLUMN "resigned_at" TIMESTAMP(6),
 ADD COLUMN "status" "base"."CadetStatus" NOT NULL DEFAULT 'ACTIVE';
 
--- DataMigration: set status for soft-deleted cadets
-UPDATE "base"."cadet"   
-SET "status" = 'RESIGNED',
-    "resigned_at" = "recdelete"
+-- DataMigration: soft-deleted cadets were deleted by the user, but their personal data was kept.
+-- Pseudonymize them now, the same way src/dal/cadet/anonymization/anonymize.ts does.
+-- Their relations (issued uniforms/materials, inspections, deficiencies) are kept.
+UPDATE "base"."cadet"
+SET "status" = 'DELETED',
+    "resigned_at" = "recdelete",
+    "deleted_at" = "recdelete",
+    "firstname" = 'xxxx',
+    "lastname" = 'xxxx',
+    "comment" = ''
 WHERE "recdelete" IS NOT NULL;
 
 -- UpdateView early: replace recdelete IS NULL filter with status = 'ACTIVE' so we can drop the column

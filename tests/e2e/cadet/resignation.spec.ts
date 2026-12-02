@@ -1,9 +1,11 @@
-import { CadetStatus } from "@/prisma/client";
+import { AnonymizationMode, CadetStatus } from "@/prisma/client";
 import { expect } from "playwright/test";
 import { CadetDetailPage } from "../../_playwrightConfig/pages/cadet/cadetDetail.page";
 import { ToastTestComponent } from "../../_playwrightConfig/pages/global/Toast.component";
 import { inspectorTest, userTest } from "../../_playwrightConfig/setup";
 import german from "../../../public/locales/de";
+
+const MEMBER_LIST_URL = /\/de\/app\/cadet(\?.*)?$/;
 
 type Fixture = {
     cadetDetailPage: CadetDetailPage;
@@ -20,6 +22,7 @@ test.describe("Cadet Resignation", () => {
     test.afterEach(async ({ staticData }) => {
         await staticData.cleanup.cadet();
         await staticData.setResignationProcessEnabled(false);
+        await staticData.setAnonymizationMode(AnonymizationMode.MANUAL);
     });
 
     // AC1: "Vereinsaustritt" only visible when cadet status is ACTIVE and user is inspector
@@ -85,9 +88,32 @@ test.describe("Cadet Resignation", () => {
             // Success toast
             await expect(toast.toast_success).toBeVisible();
 
+            // Redirected to the member list
+            await expect(page).toHaveURL(MEMBER_LIST_URL);
+
             // Verify cadet status in DB
             const cadet = await staticData.getCadet(activeCadetId);
             expect(cadet?.status === CadetStatus.RESIGNED || cadet?.status === CadetStatus.DELETED).toBeTruthy();
+        });
+
+        test("redirects to the member list when the member is anonymized immediately", async ({
+            page, staticData, cadetDetailPage, toast,
+        }) => {
+            await staticData.setAnonymizationMode(AnonymizationMode.IMMEDIATELY);
+            const activeCadetId = staticData.ids.cadetIds[0];
+            await page.goto(`/de/app/cadet/${activeCadetId}`);
+
+            await cadetDetailPage.btn_menu.click();
+            await cadetDetailPage.btn_menu_memberExit.click();
+
+            const modalLocator = page.locator(".modal");
+            await modalLocator.getByRole("button", { name: german.cadetDetailPage.memberExit.modal.actions.save }).click();
+
+            await expect(toast.toast_success).toBeVisible();
+            await expect(page).toHaveURL(MEMBER_LIST_URL);
+
+            const cadet = await staticData.getCadet(activeCadetId);
+            expect(cadet?.status).toBe(CadetStatus.DELETED);
         });
 
         test("cancelling the modal does not change cadet status", async ({
@@ -141,6 +167,9 @@ test.describe("Cadet Resignation", () => {
 
             // Success toast
             await expect(toast.toast_success).toBeVisible();
+
+            // Redirected to the member list
+            await expect(page).toHaveURL(MEMBER_LIST_URL);
 
             // DB: cadet status should be RESIGNING
             const cadet = await staticData.getCadet(activeCadetId);

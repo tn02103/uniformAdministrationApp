@@ -20,8 +20,10 @@ vi.mock("@/dataFetcher/cadet", () => ({
     useCadetUniformDescriptList: vi.fn(),
     useCadetMaterialMap: vi.fn(),
 }));
+const mockPush = vi.fn();
 vi.mock("next/navigation", () => ({
-    useRouter: vi.fn(() => ({ refresh: vi.fn() })),
+    useRouter: vi.fn(() => ({ refresh: vi.fn(), push: mockPush })),
+    useParams: vi.fn(() => ({ locale: "de" })),
 }));
 
 // ---- Test data ----
@@ -191,6 +193,14 @@ describe("<MemberResignationModal />", () => {
             expect(defaultProps.onClose).toHaveBeenCalled();
         });
 
+        it("redirects to the member list after successful direct save", async () => {
+            setup({ resignationProcessEnabled: false });
+
+            await userEvent.click(screen.getByRole("button", { name: /actions\.save/i }));
+
+            expect(mockPush).toHaveBeenCalledWith("/de/app/cadet");
+        });
+
         it("shows error toast when returnCadetDirectly throws", async () => {
             vi.mocked(resignMemberDirectly).mockRejectedValue(new Error("Network error"));
             setup({ resignationProcessEnabled: false });
@@ -198,6 +208,7 @@ describe("<MemberResignationModal />", () => {
             await userEvent.click(screen.getByRole("button", { name: /actions\.save/i }));
 
             expect(vi.mocked(toast).error).toHaveBeenCalled();
+            expect(mockPush).not.toHaveBeenCalled();
         });
     });
 
@@ -292,6 +303,15 @@ describe("<MemberResignationModal />", () => {
             );
         });
 
+        it("redirects to the member list after the process was created", async () => {
+            setup();
+            await userEvent.click(screen.getByRole("button", { name: /actions\.next/i }));
+            await userEvent.click(screen.getAllByText(/actions\.startProcess/i)[0]);
+
+            expect(vi.mocked(toast).success).toHaveBeenCalled();
+            expect(mockPush).toHaveBeenCalledWith("/de/app/cadet");
+        });
+
         it("does not pass unchecked uniform and material IDs to createResignationProcess", async () => {
             setup();
 
@@ -315,6 +335,7 @@ describe("<MemberResignationModal />", () => {
             await userEvent.click(screen.getAllByText(/actions\.startProcess/i)[0]);
 
             expect(vi.mocked(toast).error).toHaveBeenCalled();
+            expect(mockPush).not.toHaveBeenCalled();
         });
     });
 });

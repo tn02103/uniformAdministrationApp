@@ -468,7 +468,8 @@ export default {
             "label.dateIssued": "Issued on",
             "label.dateReturned": "Returned on",
             "label.cadet": "Person",
-            "title.deleted": "Person deleted",
+            "label.deletedCadet": "Deleted person",
+            "title.deleted": "Personal data has been removed",
             "noEntries": "No entries",
         },
         storageUnit: {
@@ -996,6 +997,12 @@ export default {
             },
             finished: {
                 header: "Completed exit processes",
+            },
+            delete: {
+                header: "Delete {cadet}",
+                message: "All personal data of {cadet} (first name, last name, comment and resignation notes) will be removed permanently. The uniform and material history, deficiencies and inspections are kept without any personal reference.",
+                success: "{cadet} has been deleted",
+                error: "The person could not be deleted",
             },
             offcanvas: {
                 header: "Club exit of {cadet}",

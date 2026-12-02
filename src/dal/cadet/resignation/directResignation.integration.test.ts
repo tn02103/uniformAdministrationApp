@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { AuthRole } from "@/lib/AuthRoles";
 import { AnonymizationMode, CadetStatus } from "@/prisma/client";
 import { StaticData } from "../../../../tests/_playwrightConfig/testData/staticDataLoader";
+import { ANONYMIZED_CADET_NAME } from "../anonymization/anonymize";
 import { resignMemberDirectly } from "./directResignation";
 
 const staticData = new StaticData(0);
@@ -92,7 +93,7 @@ describe('<returnCadetDirectly> Integration Tests', () => {
         expect(cadet!.status).toBe(CadetStatus.RESIGNED);
         expect(cadet!.deletedAt).toBeNull();
         expect(cadet!.resignedAt).not.toBeNull();
-        expect(cadet!.firstname).not.toBe('XXXX');
+        expect(cadet!.firstname).not.toBe(ANONYMIZED_CADET_NAME);
     });
 
     it('should set cadet status to RESIGNED when anonymizationMode is AFTER_DAYS', async () => {
@@ -123,8 +124,8 @@ describe('<returnCadetDirectly> Integration Tests', () => {
 
         const cadet = await prisma.cadet.findUnique({ where: { id: cadetId } });
         expect(cadet!.status).toBe(CadetStatus.DELETED);
-        expect(cadet!.firstname).toBe('XXXX');
-        expect(cadet!.lastname).toBe('XXXX');
+        expect(cadet!.firstname).toBe(ANONYMIZED_CADET_NAME);
+        expect(cadet!.lastname).toBe(ANONYMIZED_CADET_NAME);
         expect(cadet!.deletedAt).not.toBeNull();
         expect(cadet!.resignedAt).not.toBeNull();
     });
