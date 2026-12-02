@@ -574,7 +574,7 @@ exports[`UniformOffcanvas > should render correctly 1`] = `
             class="text-secondary fst-italic col"
             title="uniformOffcanvas.history.title.deleted"
           >
-            uniformOffcanvas.history.label.anonymizedCadet
+            uniformOffcanvas.history.label.deletedCadet
           </div>
         </div>
       </div>

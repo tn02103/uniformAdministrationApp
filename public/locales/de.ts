@@ -468,7 +468,7 @@ export default {
             "label.dateIssued": "Ausgabe",
             "label.dateReturned": "Rückgabe",
             "label.cadet": "Person",
-            "label.anonymizedCadet": "Anonymisierte Person",
+            "label.deletedCadet": "Gelöschte Person",
             "title.deleted": "Personenbezogene Daten wurden entfernt",
             "noEntries": "Keine Einträge vorhanden",
         },
@@ -997,6 +997,13 @@ export default {
             },
             finished: {
                 header: "Abgeschlossene Austrittsprozesse",
+            },
+            delete: {
+                header: "{cadet} löschen",
+                message: "Alle personenbezogenen Daten von {cadet} (Vorname, Nachname, Bemerkung und Notizen zum Austritt) werden unwiderruflich entfernt. Die Uniform- und Materialhistorie, Mängel und Kontrollen bleiben ohne Personenbezug erhalten.",
+                confirmationText: "Person-{cadet}",
+                success: "{cadet} wurde gelöscht",
+                error: "Die Person konnte nicht gelöscht werden",
             },
             offcanvas: {
                 header: "Vereinsaustritt von {cadet}",

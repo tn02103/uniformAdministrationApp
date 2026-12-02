@@ -1,10 +1,14 @@
 "use client";
+import { useModal } from "@/components/modals/modalProvider";
 import { Table } from "@/components/Tables/Table";
+import { anonymizeCadet } from "@/dal";
 import { TableColumns, TableRowActions } from "@/components/Tables/TableTypes";
 import dayjs from "@/lib/dayjs";
 import { useScopedI18n } from "@/lib/locales/client";
 import { CadetWithNonNullResignationProcess, CadetWithResignationProcess } from "@/types/resignationProcessTypes";
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
+import { toast } from "react-toastify";
 import ResignationProcessOffcanvas from "./ResignationProcessOffcanvas";
 
 export default function FinishedResignations({ finishedExitProcesses }: { finishedExitProcesses: CadetWithResignationProcess[] }) {
@@ -20,11 +24,30 @@ export default function FinishedResignations({ finishedExitProcesses }: { finish
         [openProcessMemberId, finishedExitProcesses]
     );
 
-    const deleteMember = useCallback((memberId: string) => {
-        // TODO delete member 
-        // eslint-disable-next-line no-console
-        console.log("Delete", memberId);
-    }, []);
+    const modal = useModal();
+    const router = useRouter();
+
+    /** Anonymizes the member right away, independent of the anonymization mode of the organisation. */
+    const deleteMember = useCallback((member: CadetWithResignationProcess) => {
+        const cadet = member.fullname;
+        modal.dangerConfirmationModal({
+            header: t('delete.header', { cadet }),
+            message: t('delete.message', { cadet }),
+            confirmationText: t('delete.confirmationText', { cadet }),
+            dangerOption: {
+                option: tCommon('actions.delete'),
+                function: () => anonymizeCadet({ cadetId: member.id })
+                    .then(() => {
+                        toast.success(t('delete.success', { cadet }));
+                        router.refresh();
+                    })
+                    .catch((e) => {
+                        console.error(e);
+                        toast.error(t('delete.error'));
+                    }),
+            },
+        });
+    }, [modal, router, t, tCommon]);
 
     const tableColumns: TableColumns<CadetWithResignationProcess>[] = useMemo(() => [
         {
@@ -77,7 +100,7 @@ export default function FinishedResignations({ finishedExitProcesses }: { finish
     ], [t, tCommon]);
 
     const tableRowActions: TableRowActions<CadetWithResignationProcess> = useMemo(() => [
-        { actionKey: "delete", onClick: (row) => deleteMember(row.id), label: tCommon('actions.delete') },
+        { actionKey: "delete", onClick: (row) => deleteMember(row), label: tCommon('actions.delete') },
         {
             actionKey: "open",
             onClick: (row) => setOpenProcessMemberId(row.id),

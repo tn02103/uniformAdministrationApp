@@ -31,7 +31,7 @@ export function UniformHistoryRow({ uniformId }: UniformHistoryRowProps) {
                                 className="text-secondary fst-italic"
                                 title={t('uniformOffcanvas.history.title.deleted')}
                             >
-                                {t('uniformOffcanvas.history.label.anonymizedCadet')}
+                                {t('uniformOffcanvas.history.label.deletedCadet')}
                             </Col>
                         ) : (
                             <Col aria-label={'person'}>
