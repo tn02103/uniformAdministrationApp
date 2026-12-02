@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { ResignationProcessConfig, resignationProcessTemplateWithItemsArgs } from "@/types/resignationProcessTypes";
 
 /**
- * Returns return-process configuration and all checklist templates for the caller organisation.
+ * Returns return-process configuration and all not deleted checklist templates for the caller organisation.
  * @returns The return process enabled flag, anonymization mode, and organisation-scoped templates with ordered checklist items.
  */
 export const getResignationProcessConfig = (): Promise<ResignationProcessConfig> =>
@@ -16,7 +16,7 @@ export const getResignationProcessConfig = (): Promise<ResignationProcessConfig>
                     select: { resignationProcessEnabled: true, anonymizationMode: true },
                 }),
                 prisma.resignationProcessTemplate.findMany({
-                    where: { fk_assosiation: assosiation },
+                    where: { fk_assosiation: assosiation, deletedAt: null },
                     ...resignationProcessTemplateWithItemsArgs,
                 }),
             ]);

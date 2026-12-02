@@ -104,6 +104,7 @@ model ResignationProcessTemplate {
     defaultProcess         Boolean                            @default(false)
     createdAt              DateTime                           @default(now())
     updatedAt              DateTime                           @updatedAt
+    deletedAt              DateTime?
     assosiation            Assosiation                        @relation(fields: [fk_assosiation], references: [id])
     checklistItemTemplates ResignationChecklistItemTemplate[]
     resignationProcesses    ResignationProcess[]
@@ -149,14 +150,17 @@ model ResignationChecklistItemTemplate {
 }
 
 model ResignationChecklistItem {
-    processId           String                           @db.Char(36)
-    checklistTemplateId String                           @db.Char(36)
+    id                  String                            @id @default(dbgenerated("gen_random_uuid()"))
+    processId           String                            @db.Char(36)
+    checklistTemplateId String?                           @db.Char(36)
+    label               String
+    sortOrder           Int
     completedAt         DateTime?
-    completedByUser     String?                          @db.VarChar(10)
-    process             ResignationProcess               @relation(fields: [processId], references: [id])
-    checklistItem       ResignationChecklistItemTemplate @relation(fields: [checklistTemplateId], references: [id])
+    completedByUser     String?                           @db.VarChar(10)
+    process             ResignationProcess                @relation(fields: [processId], references: [id])
+    checklistItem       ResignationChecklistItemTemplate? @relation(fields: [checklistTemplateId], references: [id], onDelete: SetNull)
 
-    @@id([processId, checklistTemplateId])
+    @@index([processId])
     @@index([checklistTemplateId])
     @@map("resignation_checklist_item")
     @@schema("base")

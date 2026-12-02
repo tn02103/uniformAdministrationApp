@@ -7,6 +7,20 @@ const staticData = new StaticData(0);
 const { ids } = staticData;
 const wrongOrg = new StaticData(1);
 
+/** Finishes the only active process of template[0], so template[0] is only used by finished processes. */
+const finishActiveProcess = () => prisma.resignationProcess.update({
+    where: { id: ids.resignationProcessIds[0] },
+    data: { finishedAt: new Date() },
+});
+
+/** Soft deletes template[0] (used by finished processes only) via the DAL. */
+const softDeleteDefaultTemplate = async () => {
+    await finishActiveProcess();
+    global.__ROLE__ = AuthRole.admin;
+    await deleteResignationProcessTemplate({ id: ids.resignationProcessTemplateIds[0] });
+    global.__ROLE__ = undefined;
+};
+
 describe('<ResignationProcessTemplate> Integration Tests', () => {
     afterAll(async () => {
         global.__ROLE__ = undefined;
@@ -45,6 +59,16 @@ describe('<ResignationProcessTemplate> Integration Tests', () => {
             global.__ROLE__ = AuthRole.user;
             await expect(getResignationProcessTemplateList()).rejects.toThrow();
             global.__ROLE__ = undefined;
+        });
+
+        it('should not return soft deleted templates', async () => {
+            await softDeleteDefaultTemplate();
+
+            global.__ROLE__ = AuthRole.inspector;
+            const result = await getResignationProcessTemplateList();
+            global.__ROLE__ = undefined;
+
+            expect(result.map((t) => t.id)).toEqual([ids.resignationProcessTemplateIds[1]]);
         });
     });
 
@@ -131,6 +155,21 @@ describe('<ResignationProcessTemplate> Integration Tests', () => {
             expect(newDefault!.defaultProcess).toBe(true);
         });
 
+        it('should reject a soft deleted template', async () => {
+            await softDeleteDefaultTemplate();
+
+            global.__ROLE__ = AuthRole.admin;
+            await expect(
+                updateResignationProcessTemplate({ id: ids.resignationProcessTemplateIds[0], name: 'Revived' })
+            ).rejects.toThrow();
+            global.__ROLE__ = undefined;
+
+            const db = await prisma.resignationProcessTemplate.findUniqueOrThrow({
+                where: { id: ids.resignationProcessTemplateIds[0] },
+            });
+            expect(db.name).toBe('Standard Rückgabe');
+        });
+
         it('should reject template from another org', async () => {
             global.__ROLE__ = AuthRole.admin;
             await expect(
@@ -155,7 +194,7 @@ describe('<ResignationProcessTemplate> Integration Tests', () => {
     });
 
     describe('deleteResignationProcessTemplate', () => {
-        it('should delete a template with no active processes', async () => {
+        it('should hard delete a template that no process uses', async () => {
             global.__ROLE__ = AuthRole.admin;
             const result = await deleteResignationProcessTemplate({ id: ids.resignationProcessTemplateIds[1] });
             global.__ROLE__ = undefined;
@@ -166,6 +205,65 @@ describe('<ResignationProcessTemplate> Integration Tests', () => {
                 where: { id: ids.resignationProcessTemplateIds[1] },
             });
             expect(db).toBeNull();
+
+            const checklistItemTemplates = await prisma.resignationChecklistItemTemplate.findMany({
+                where: { processTemplateId: ids.resignationProcessTemplateIds[1] },
+            });
+            expect(checklistItemTemplates).toHaveLength(0);
+        });
+
+        it('should soft delete a template that only finished processes use and keep the processes unchanged', async () => {
+            const processesBefore = await prisma.resignationProcess.findMany({
+                where: { templateId: ids.resignationProcessTemplateIds[0] },
+                include: { checklistItems: { orderBy: { sortOrder: 'asc' } } },
+                orderBy: { id: 'asc' },
+            });
+            expect(processesBefore).toHaveLength(2);
+
+            await finishActiveProcess();
+            global.__ROLE__ = AuthRole.admin;
+            const result = await deleteResignationProcessTemplate({ id: ids.resignationProcessTemplateIds[0] });
+            global.__ROLE__ = undefined;
+
+            expect(result.map((t) => t.id)).toEqual([ids.resignationProcessTemplateIds[1]]);
+
+            const db = await prisma.resignationProcessTemplate.findUniqueOrThrow({
+                where: { id: ids.resignationProcessTemplateIds[0] },
+                include: { checklistItemTemplates: true },
+            });
+            expect(db.deletedAt).not.toBeNull();
+            expect(db.defaultProcess).toBe(false);
+            expect(db.checklistItemTemplates).toHaveLength(2);
+
+            const processesAfter = await prisma.resignationProcess.findMany({
+                where: { templateId: ids.resignationProcessTemplateIds[0] },
+                include: { checklistItems: { orderBy: { sortOrder: 'asc' } }, template: { select: { name: true } } },
+                orderBy: { id: 'asc' },
+            });
+            expect(processesAfter).toHaveLength(2);
+            processesAfter.forEach((process, index) => {
+                expect(process.template.name).toBe('Standard Rückgabe');
+                expect(process.checklistItems).toEqual(processesBefore[index].checklistItems);
+            });
+        });
+
+        it('should leave no default template when the default template is soft deleted', async () => {
+            await softDeleteDefaultTemplate();
+
+            const defaultTemplates = await prisma.resignationProcessTemplate.findMany({
+                where: { fk_assosiation: staticData.fk_assosiation, defaultProcess: true },
+            });
+            expect(defaultTemplates).toHaveLength(0);
+        });
+
+        it('should reject deleting an already soft deleted template', async () => {
+            await softDeleteDefaultTemplate();
+
+            global.__ROLE__ = AuthRole.admin;
+            await expect(
+                deleteResignationProcessTemplate({ id: ids.resignationProcessTemplateIds[0] })
+            ).rejects.toThrow();
+            global.__ROLE__ = undefined;
         });
 
         it('should keep the resignation process enabled when templates remain', async () => {
@@ -180,11 +278,8 @@ describe('<ResignationProcessTemplate> Integration Tests', () => {
         });
 
         it('should disable the resignation process when the last template is deleted', async () => {
-            // finish the only active process so template[0] may be deleted
-            await prisma.resignationProcess.update({
-                where: { id: ids.resignationProcessIds[0] },
-                data: { finishedAt: new Date() },
-            });
+            // finish the only active process so template[0] may be (soft) deleted
+            await finishActiveProcess();
 
             global.__ROLE__ = AuthRole.admin;
             await deleteResignationProcessTemplate({ id: ids.resignationProcessTemplateIds[1] });
@@ -213,6 +308,15 @@ describe('<ResignationProcessTemplate> Integration Tests', () => {
                 deleteResignationProcessTemplate({ id: ids.resignationProcessTemplateIds[0] })
             ).rejects.toThrow("Cannot delete template with active return processes");
             global.__ROLE__ = undefined;
+
+            const db = await prisma.resignationProcessTemplate.findUniqueOrThrow({
+                where: { id: ids.resignationProcessTemplateIds[0] },
+            });
+            expect(db.deletedAt).toBeNull();
+            const processCount = await prisma.resignationProcess.count({
+                where: { templateId: ids.resignationProcessTemplateIds[0] },
+            });
+            expect(processCount).toBe(2);
         });
 
         it('should reject template from another org', async () => {

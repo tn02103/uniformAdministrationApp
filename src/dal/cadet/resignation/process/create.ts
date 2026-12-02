@@ -68,7 +68,9 @@ export const __unsecuredProcessCadetEquipmentReturn = async (
 };
 
 /**
- * Creates a new return process for a cadet, generating checklist item statuses from the template.
+ * Creates a new resignation process for a cadet. The checklist items of the template are copied
+ * (label and sortOrder), so later changes to the template do not affect this process.
+ * Soft-deleted templates are rejected by the organisation validation.
  * Also returns selected uniform items/materials and resolves all open deficiencies.
  * Sets the cadet status to RESIGNING or RESIGNED depending on the finished flag (finished also sets finishedAt).
  * @param data cadetId, resignationProcessTemplateId, and optional fields
@@ -137,6 +139,8 @@ export const create = (data: CreateResignationProcessInput) =>
                                 const isPreChecked = validPreCheckedItemIds.includes(item.id);
                                 return {
                                     checklistTemplateId: item.id,
+                                    label: item.label,
+                                    sortOrder: item.sortOrder,
                                     completedAt: isPreChecked ? new Date() : null,
                                     completedByUser: isPreChecked ? username : null,
                                 };

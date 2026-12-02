@@ -137,13 +137,24 @@ export const ResignationProcessTemplateSection = ({ initialTemplates, resignatio
     };
 
     const handleDeleteChecklistItem = (itemId: string) => {
-        deleteResignationChecklistItemTemplate({ id: itemId })
-            .then((newData) => {
-                setTemplates(newData);
-            })
-            .catch(() => {
-                toast.error(t("admin.settings.resignationProcess.checklist.delete.error"));
-            });
+        const label = templates
+            .flatMap((template) => template.checklistItemTemplates)
+            .find((item) => item.id === itemId)?.label ?? "";
+
+        modal?.simpleWarningModal({
+            header: t("admin.settings.resignationProcess.checklist.delete.header", { label }),
+            message: t("admin.settings.resignationProcess.checklist.delete.message"),
+            primaryOption: t("common.actions.delete"),
+            primaryFunction: () => {
+                deleteResignationChecklistItemTemplate({ id: itemId })
+                    .then((newData) => {
+                        setTemplates(newData);
+                    })
+                    .catch(() => {
+                        toast.error(t("admin.settings.resignationProcess.checklist.delete.error"));
+                    });
+            },
+        });
     };
 
     const handleChecklistSortOrder = async (

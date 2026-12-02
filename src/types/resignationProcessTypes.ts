@@ -69,12 +69,14 @@ export const cadetWithResignationProcessArgs = {
                     select: { id: true, name: true },
                 },
                 checklistItems: {
-                    include: {
-                        checklistItem: {
-                            select: { id: true, label: true, sortOrder: true },
-                        },
+                    select: {
+                        id: true,
+                        label: true,
+                        sortOrder: true,
+                        completedAt: true,
+                        completedByUser: true,
                     },
-                    orderBy: { checklistItem: { sortOrder: 'asc' } },
+                    orderBy: { sortOrder: 'asc' },
                 },
             },
         },
@@ -86,7 +88,10 @@ export const cadetWithResignationProcessArgs = {
 
 export type ResignationProcessTemplateWithItems = Prisma.ResignationProcessTemplateGetPayload<typeof resignationProcessTemplateWithItemsArgs>;
 export type ResignationChecklistItemTemplate = Prisma.ResignationChecklistItemTemplateGetPayload<typeof returnChecklistItemTemplateArgs>;
-export type CadetWithResignationProcess = Prisma.CadetGetPayload<typeof cadetWithResignationProcessArgs>;
+/** CadetGetPayload does not know the `fullname` result extension from db.ts (it resolves to never), so it is added manually. */
+export type CadetWithResignationProcess = Omit<Prisma.CadetGetPayload<typeof cadetWithResignationProcessArgs>, 'fullname'> & {
+    fullname: string;
+};
 export type CadetWithNonNullResignationProcess = Omit<CadetWithResignationProcess, 'resignationProcess'> & {
   resignationProcess: NonNullable<CadetWithResignationProcess['resignationProcess']>;
 };

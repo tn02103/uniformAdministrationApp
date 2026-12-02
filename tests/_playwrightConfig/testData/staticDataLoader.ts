@@ -435,7 +435,7 @@ class StaticDataCleanup {
         where: { fk_assosiation: this.fk_assosiation }
     });
     private deleteResignationChecklistItems = () => prisma.resignationChecklistItem.deleteMany({
-        where: { checklistItem: { fk_assosiation: this.fk_assosiation } }
+        where: { process: { fk_assosiation: this.fk_assosiation } }
     });
     private deleteResignationProcesses = () => prisma.resignationProcess.deleteMany({
         where: { fk_assosiation: this.fk_assosiation }

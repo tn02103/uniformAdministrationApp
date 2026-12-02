@@ -7,6 +7,19 @@ const staticData = new StaticData(0);
 const { ids } = staticData;
 const wrongOrg = new StaticData(1);
 
+/** Label, order and completion state of all checklist items of the org's processes (running and finished). */
+const getProcessChecklistItems = () => prisma.resignationChecklistItem.findMany({
+    where: { process: { fk_assosiation: staticData.fk_assosiation } },
+    select: { id: true, processId: true, label: true, sortOrder: true, completedAt: true, completedByUser: true },
+    orderBy: { id: 'asc' },
+});
+
+/** Soft deletes template[0] (as done by deleteResignationProcessTemplate when processes use it). */
+const softDeleteTemplate = () => prisma.resignationProcessTemplate.update({
+    where: { id: ids.resignationProcessTemplateIds[0] },
+    data: { deletedAt: new Date(), defaultProcess: false },
+});
+
 describe('<ResignationChecklistItemTemplate> Integration Tests', () => {
     afterAll(async () => {
         global.__ROLE__ = undefined;
@@ -54,6 +67,28 @@ describe('<ResignationChecklistItemTemplate> Integration Tests', () => {
             expect(result[1].checklistItemTemplates[2].sortOrder).toBe(2); // existing: 0 and 1, new = 2
         });
 
+        it('should not add the new item to existing processes', async () => {
+            const before = await getProcessChecklistItems();
+
+            await createResignationChecklistItemTemplate({
+                resignationProcessTemplateId: ids.resignationProcessTemplateIds[0],
+                label: 'Neues Item',
+            });
+
+            const after = await getProcessChecklistItems();
+            expect(after).toEqual(before);
+        });
+
+        it('should reject a soft deleted template', async () => {
+            await softDeleteTemplate();
+            await expect(
+                createResignationChecklistItemTemplate({
+                    resignationProcessTemplateId: ids.resignationProcessTemplateIds[0],
+                    label: 'Neues Item',
+                })
+            ).rejects.toThrow();
+        });
+
         it('should reject resignationProcessTemplateId from another org', async () => {
             await expect(
                 createResignationChecklistItemTemplate({
@@ -86,6 +121,29 @@ describe('<ResignationChecklistItemTemplate> Integration Tests', () => {
             const updatedItem = result[1].checklistItemTemplates.find(i => i.id === ids.resignationChecklistItemTemplateIds[0]);
             expect(updatedItem).toBeDefined();
             expect(updatedItem!.label).toBe('Updated Label');
+        });
+
+        it('should not change the label of existing process items', async () => {
+            const before = await getProcessChecklistItems();
+
+            await updateResignationChecklistItemTemplate({
+                id: ids.resignationChecklistItemTemplateIds[0],
+                label: 'Updated Label',
+            });
+
+            const after = await getProcessChecklistItems();
+            expect(after).toEqual(before);
+            expect(after.filter(i => i.label === 'Hose abgeben')).toHaveLength(2);
+        });
+
+        it('should reject an item of a soft deleted template', async () => {
+            await softDeleteTemplate();
+            await expect(
+                updateResignationChecklistItemTemplate({
+                    id: ids.resignationChecklistItemTemplateIds[0],
+                    label: 'Updated Label',
+                })
+            ).rejects.toThrow();
         });
 
         it('should reject checklist item from another org', async () => {
@@ -138,6 +196,34 @@ describe('<ResignationChecklistItemTemplate> Integration Tests', () => {
             });
             expect(remaining).not.toBeNull();
             expect(remaining!.sortOrder).toBe(0); // was 1, now shifted down to 0
+        });
+
+        it('should keep the checklist items of running and finished processes', async () => {
+            const before = await getProcessChecklistItems();
+            expect(before).toHaveLength(4);
+
+            await deleteResignationChecklistItemTemplate({ id: ids.resignationChecklistItemTemplateIds[0] });
+
+            const after = await getProcessChecklistItems();
+            expect(after).toEqual(before);
+
+            const detached = await prisma.resignationChecklistItem.findMany({
+                where: { id: { in: [ids.resignationChecklistItemIds[0], ids.resignationChecklistItemIds[2]] } },
+            });
+            expect(detached).toHaveLength(2);
+            detached.forEach(item => expect(item.checklistTemplateId).toBeNull());
+
+            const untouched = await prisma.resignationChecklistItem.findUniqueOrThrow({
+                where: { id: ids.resignationChecklistItemIds[1] },
+            });
+            expect(untouched.checklistTemplateId).toBe(ids.resignationChecklistItemTemplateIds[1]);
+        });
+
+        it('should reject an item of a soft deleted template', async () => {
+            await softDeleteTemplate();
+            await expect(
+                deleteResignationChecklistItemTemplate({ id: ids.resignationChecklistItemTemplateIds[0] })
+            ).rejects.toThrow();
         });
 
         it('should be able to delete the last item', async () => {
@@ -297,6 +383,37 @@ describe('<ResignationChecklistItemTemplate> Integration Tests', () => {
                 orderBy: { sortOrder: 'asc' },
             });
             expect(after.map(i => i.id)).toEqual(before.map(i => i.id));
+        });
+
+        it('should return the templates of the organisation when position does not change', async () => {
+            const result = await changeResignationChecklistItemTemplateSortOrder({
+                checklistItemId: ids.resignationChecklistItemTemplateIds[0],
+                newPosition: 0,
+            });
+
+            expect(result.map(t => t.id).sort()).toEqual([...ids.resignationProcessTemplateIds].sort());
+        });
+
+        it('should not change the order of existing process items', async () => {
+            const before = await getProcessChecklistItems();
+
+            await changeResignationChecklistItemTemplateSortOrder({
+                checklistItemId: ids.resignationChecklistItemTemplateIds[1],
+                newPosition: 0,
+            });
+
+            const after = await getProcessChecklistItems();
+            expect(after).toEqual(before);
+        });
+
+        it('should reject an item of a soft deleted template', async () => {
+            await softDeleteTemplate();
+            await expect(
+                changeResignationChecklistItemTemplateSortOrder({
+                    checklistItemId: ids.resignationChecklistItemTemplateIds[1],
+                    newPosition: 0,
+                })
+            ).rejects.toThrow();
         });
 
         it('should reject invalid newPosition (out of bounds)', async () => {

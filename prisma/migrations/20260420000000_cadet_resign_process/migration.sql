@@ -58,6 +58,7 @@ CREATE TABLE "base"."resignation_process_template" (
     "defaultProcess" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
 
     CONSTRAINT "resignation_process_template_pkey" PRIMARY KEY ("id")
 );
@@ -89,12 +90,15 @@ CREATE TABLE "base"."resignation_checklist_template" (
 
 -- CreateTable: checklist item statuses (final shape)
 CREATE TABLE "base"."resignation_checklist_item" (
+    "id" TEXT NOT NULL DEFAULT gen_random_uuid(),
     "processId" CHAR(36) NOT NULL,
-    "checklistTemplateId" CHAR(36) NOT NULL,
+    "checklistTemplateId" CHAR(36),
+    "label" TEXT NOT NULL,
+    "sortOrder" INTEGER NOT NULL,
     "completedAt" TIMESTAMP(3),
     "completedByUser" VARCHAR(10),
 
-    CONSTRAINT "resignation_checklist_item_pkey" PRIMARY KEY ("processId","checklistTemplateId")
+    CONSTRAINT "resignation_checklist_item_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateIndex
@@ -111,6 +115,9 @@ CREATE INDEX "resignation_process_fk_assosiation_idx" ON "base"."resignation_pro
 
 -- CreateIndex
 CREATE INDEX "resignation_process_cadetId_idx" ON "base"."resignation_process"("cadetId");
+
+-- CreateIndex
+CREATE INDEX "resignation_checklist_item_processId_idx" ON "base"."resignation_checklist_item"("processId");
 
 -- CreateIndex
 CREATE INDEX "resignation_checklist_item_checklistTemplateId_idx" ON "base"."resignation_checklist_item"("checklistTemplateId");
@@ -137,4 +144,4 @@ ALTER TABLE "base"."resignation_checklist_template" ADD CONSTRAINT "resignation_
 ALTER TABLE "base"."resignation_checklist_item" ADD CONSTRAINT "resignation_checklist_item_processId_fkey" FOREIGN KEY ("processId") REFERENCES "base"."resignation_process"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "base"."resignation_checklist_item" ADD CONSTRAINT "resignation_checklist_item_checklistTemplateId_fkey" FOREIGN KEY ("checklistTemplateId") REFERENCES "base"."resignation_checklist_template"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "base"."resignation_checklist_item" ADD CONSTRAINT "resignation_checklist_item_checklistTemplateId_fkey" FOREIGN KEY ("checklistTemplateId") REFERENCES "base"."resignation_checklist_template"("id") ON DELETE SET NULL ON UPDATE CASCADE;

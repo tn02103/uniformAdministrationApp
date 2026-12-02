@@ -5,7 +5,7 @@ import { updateReturnChecklistTemplateSchema, UpdateReturnChecklistTemplateInput
 import { __unsecuredGetResignationProcessTemplateList } from "../processTemplate/get";
 
 /**
- * Updates a checklist template item's label.
+ * Updates a checklist template item's label. Existing processes keep their own copy of the label.
  * Use changeReturnChecklistTemplateSortOrder to change sort order.
  * Verifies the item belongs to the caller's organisation before updating.
  * @param data id, label
@@ -19,7 +19,7 @@ export const update = (data: UpdateReturnChecklistTemplateInput) =>
     ).then(([{ assosiation }, { id, label }]) =>
         prisma.$transaction(async (client) => {
             await client.resignationChecklistItemTemplate.findUniqueOrThrow({
-                where: { id, fk_assosiation: assosiation },
+                where: { id, fk_assosiation: assosiation, processTemplate: { deletedAt: null } },
             });
 
             await client.resignationChecklistItemTemplate.update({

@@ -251,5 +251,5 @@ export const validateResignationProcessAssosiation = async (id: string, assosiat
 
 export const validateResignationProcessTemplateAssosiation = async (id: string, assosiationId: string) =>
     prisma.resignationProcessTemplate.findUniqueOrThrow({
-        where: { id, fk_assosiation: assosiationId }
+        where: { id, fk_assosiation: assosiationId, deletedAt: null }
     });

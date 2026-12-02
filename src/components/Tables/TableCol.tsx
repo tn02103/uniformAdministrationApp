@@ -25,16 +25,16 @@ export const TableCol = <T extends object>({
     row: T;
     column: TableColumns<T>;
 }) => {
-    const value = getValueByPath(row, column.key);
+    const value: unknown = getValueByPath(row, column.key);
     const renderedValue = useMemo(() => {
         if (column.render) {
             return (column.render as (value: unknown, row: T) => React.ReactNode)(value, row);
         }
-        if (column.dataType === "date" && (value instanceof Date || value instanceof dayjs)) {
-            return dayjs(value as Date).format("DD.MM.YYYY");
+        if (column.dataType === "date" && (value instanceof Date || dayjs.isDayjs(value))) {
+            return dayjs(value).format("DD.MM.YYYY");
         }
-        if (column.dataType === "datetime" && (value instanceof Date || value instanceof dayjs)) {
-            return dayjs(value as Date).format("DD.MM.YYYY HH:mm");
+        if (column.dataType === "datetime" && (value instanceof Date || dayjs.isDayjs(value))) {
+            return dayjs(value).format("DD.MM.YYYY HH:mm");
         }
         if (value === undefined || value === null) {
             return "";

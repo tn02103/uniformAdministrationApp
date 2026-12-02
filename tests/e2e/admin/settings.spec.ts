@@ -191,6 +191,36 @@ test.describe('Resignation Process Template section', () => {
         expect(tpl).toBeNull();
     });
 
+    test('soft delete a template that is only used by finished processes', async ({ settingsPage, staticData }) => {
+        const { resignationProcess: rp } = settingsPage;
+        const template = staticData.data.resignationProcessTemplates[0]; // 'Standard Rückgabe'
+        const templateId = template.id!;
+
+        // finish the only active process of template[0] and reload so the change is picked up
+        await prisma.resignationProcess.update({
+            where: { id: staticData.ids.resignationProcessIds[0] },
+            data: { finishedAt: new Date() },
+        });
+        await settingsPage.goto();
+
+        const card = rp.div_templateCard(templateId);
+        await expect(card).toBeVisible();
+        await rp.btn_deleteTemplate(templateId).click();
+
+        const modal = settingsPage.page.getByTestId('div_messageModal_popup');
+        await expect(modal).toBeVisible();
+        await modal.getByTestId('btn_save').click();
+
+        await expect(card).toBeHidden();
+
+        await expect(async () => {
+            const tpl = await prisma.resignationProcessTemplate.findUniqueOrThrow({ where: { id: templateId } });
+            expect(tpl.deletedAt).not.toBeNull();
+        }).toPass();
+        const processes = await prisma.resignationProcess.findMany({ where: { templateId } });
+        expect(processes).toHaveLength(2);
+    });
+
     test('add a checklist item to a template', async ({ settingsPage, staticData }) => {
         const { resignationProcess: rp } = settingsPage;
         const template = staticData.data.resignationProcessTemplates[1]; // 'Alternative Rückgabe'
@@ -280,6 +310,11 @@ test.describe('Resignation Process Template section', () => {
         // eslint-disable-next-line playwright/no-force-option
         await rp.btn_deleteChecklistItem(checklistItemId).click({ force: true });
 
+        // Confirm in warning modal
+        const modal = settingsPage.page.getByTestId('div_messageModal_popup');
+        await expect(modal).toBeVisible();
+        await modal.getByTestId('btn_save').click();
+
         await expect(itemRow).toBeHidden();
         await expect(rp.div_templateCard(templateId).getByText(checklistItem.label)).toBeHidden();
 
@@ -290,6 +325,37 @@ test.describe('Resignation Process Template section', () => {
             });
             expect(item).toBeNull();
         }).toPass();
+
+        // Existing processes keep their copy of the item
+        const processItems = await prisma.resignationChecklistItem.findMany({
+            where: { process: { fk_assosiation: staticData.fk_assosiation }, label: checklistItem.label },
+        });
+        expect(processItems).toHaveLength(2);
+        processItems.forEach((item) => expect(item.checklistTemplateId).toBeNull());
+    });
+
+    test('does not delete a checklist item when the confirmation is cancelled', async ({ settingsPage, staticData }) => {
+        const { resignationProcess: rp } = settingsPage;
+        const template = staticData.data.resignationProcessTemplates[0]; // 'Standard Rückgabe'
+        const templateId = template.id!;
+        const checklistItemId = staticData.ids.resignationChecklistItemTemplateIds[1];
+
+        await rp.btn_expandTemplate(templateId, template.name).click();
+
+        const itemRow = rp.tr_checklistItem(checklistItemId);
+        await expect(itemRow).toBeVisible();
+        await itemRow.hover();
+        // eslint-disable-next-line playwright/no-force-option
+        await rp.btn_deleteChecklistItem(checklistItemId).click({ force: true });
+
+        const modal = settingsPage.page.getByTestId('div_messageModal_popup');
+        await expect(modal).toBeVisible();
+        await modal.getByTestId('btn_cancel').click();
+        await expect(modal).toBeHidden();
+
+        await expect(itemRow).toBeVisible();
+        const item = await prisma.resignationChecklistItemTemplate.findUnique({ where: { id: checklistItemId } });
+        expect(item).not.toBeNull();
     });
 
     test('drag-and-drop reorder checklist items', async ({ settingsPage, staticData, browserName }) => {

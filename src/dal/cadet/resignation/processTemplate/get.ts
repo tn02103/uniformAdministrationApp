@@ -5,7 +5,7 @@ import { Prisma } from "@/prisma/client";
 import { ResignationProcessTemplateWithItems, resignationProcessTemplateWithItemsArgs } from "@/types/resignationProcessTypes";
 
 /**
- * Returns all return process templates for the caller's organisation,
+ * Returns all resignation process templates for the caller's organisation that are not soft deleted,
  * including their checklist items ordered by sortOrder.
  * @returns list of ResignationProcessTemplate records
  */
@@ -20,5 +20,5 @@ export const __unsecuredGetResignationProcessTemplateList = (
     client?: Prisma.TransactionClient
 ): Promise<ResignationProcessTemplateWithItems[]> => (client ?? prisma).resignationProcessTemplate.findMany({
     ...resignationProcessTemplateWithItemsArgs,
-    where: { fk_assosiation },
+    where: { fk_assosiation, deletedAt: null },
 });
