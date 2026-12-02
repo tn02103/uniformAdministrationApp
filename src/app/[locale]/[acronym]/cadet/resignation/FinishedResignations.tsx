@@ -30,23 +30,33 @@ export default function FinishedResignations({ finishedExitProcesses }: { finish
     /** Anonymizes the member right away, independent of the anonymization mode of the organisation. */
     const deleteMember = useCallback((member: CadetWithResignationProcess) => {
         const cadet = member.fullname;
-        modal.dangerConfirmationModal({
-            header: t('delete.header', { cadet }),
-            message: t('delete.message', { cadet }),
-            confirmationText: t('delete.confirmationText', { cadet }),
-            dangerOption: {
-                option: tCommon('actions.delete'),
-                function: () => anonymizeCadet({ cadetId: member.id })
-                    .then(() => {
-                        toast.success(t('delete.success', { cadet }));
-                        router.refresh();
-                    })
-                    .catch((e) => {
-                        console.error(e);
-                        toast.error(t('delete.error'));
-                    }),
-            },
-        });
+        modal.showMessageModal(
+            t('delete.header', { cadet }),
+            t('delete.message', { cadet }),
+            [
+                {
+                    type: "outline-secondary",
+                    option: tCommon('actions.cancel'),
+                    function: () => { },
+                    testId: "btn_cancel",
+                },
+                {
+                    type: "danger",
+                    option: tCommon('actions.delete'),
+                    function: () => anonymizeCadet({ cadetId: member.id })
+                        .then(() => {
+                            toast.success(t('delete.success', { cadet }));
+                            router.refresh();
+                        })
+                        .catch((e) => {
+                            console.error(e);
+                            toast.error(t('delete.error'));
+                        }),
+                    testId: "btn_delete",
+                },
+            ],
+            "danger",
+        );
     }, [modal, router, t, tCommon]);
 
     const tableColumns: TableColumns<CadetWithResignationProcess>[] = useMemo(() => [

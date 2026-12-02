@@ -1001,7 +1001,6 @@ export default {
             delete: {
                 header: "Delete {cadet}",
                 message: "All personal data of {cadet} (first name, last name, comment and resignation notes) will be removed permanently. The uniform and material history, deficiencies and inspections are kept without any personal reference.",
-                confirmationText: "Person-{cadet}",
                 success: "{cadet} has been deleted",
                 error: "The person could not be deleted",
             },

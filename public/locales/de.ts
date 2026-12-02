@@ -1001,7 +1001,6 @@ export default {
             delete: {
                 header: "{cadet} löschen",
                 message: "Alle personenbezogenen Daten von {cadet} (Vorname, Nachname, Bemerkung und Notizen zum Austritt) werden unwiderruflich entfernt. Die Uniform- und Materialhistorie, Mängel und Kontrollen bleiben ohne Personenbezug erhalten.",
-                confirmationText: "Person-{cadet}",
                 success: "{cadet} wurde gelöscht",
                 error: "Die Person konnte nicht gelöscht werden",
             },
