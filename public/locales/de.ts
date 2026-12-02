@@ -743,6 +743,17 @@ export default {
                 },
                 success: "Einstellungen erfolgreich gespeichert",
                 error: "Beim Speichern ist ein Fehler aufgetreten",
+                explanation: {
+                    toggle: "Was bedeutet Anonymisierung?",
+                    description: "Bei der Anonymisierung werden die personenbezogenen Daten eines VKs unwiderruflich entfernt: Vor- und Nachname werden überschrieben und der Kommentar gelöscht. Danach wird der VK nicht mehr angezeigt. Ausgegebene Uniformteile, Materialien und Kontrollen bleiben ohne Personenbezug erhalten, damit Bestände und Auswertungen korrekt bleiben.",
+                    deletionNote: "Das Löschen eines VKs ist genau diese Anonymisierung. Es gibt keine separate Löschfunktion.",
+                    modesIntro: "Der Anonymisierungsmodus legt fest, wann ein VK nach Abschluss der Rückgabe anonymisiert wird:",
+                    modes: {
+                        MANUAL: "Manuell: Ein Admin anonymisiert den VK selbst.",
+                        AFTER_DAYS: "Nach Tagen: Der VK wird automatisch nach der eingestellten Anzahl an Tagen anonymisiert.",
+                        IMMEDIATELY: "Sofort: Der VK wird direkt nach Abschluss der Rückgabe anonymisiert.",
+                    },
+                },
             },
             resignationProcess: {
                 header: "Rückgabeprozess",

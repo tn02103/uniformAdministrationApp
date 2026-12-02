@@ -743,6 +743,17 @@ export default {
                 },
                 success: "Settings saved successfully",
                 error: "An error occurred while saving",
+                explanation: {
+                    toggle: "What does anonymisation mean?",
+                    description: "Anonymisation permanently removes a cadet's personal data: first and last name are overwritten and the comment is deleted. Afterwards the cadet is no longer shown. Issued uniform items, materials and inspections are kept without any personal reference, so that stock and statistics stay correct.",
+                    deletionNote: "Deleting a cadet is exactly this anonymisation. There is no separate delete function.",
+                    modesIntro: "The anonymisation mode defines when a cadet is anonymised after the return has been completed:",
+                    modes: {
+                        MANUAL: "Manual: an admin anonymises the cadet themselves.",
+                        AFTER_DAYS: "After days: the cadet is anonymised automatically after the configured number of days.",
+                        IMMEDIATELY: "Immediately: the cadet is anonymised right after the return has been completed.",
+                    },
+                },
             },
             resignationProcess: {
                 header: "Return Process",

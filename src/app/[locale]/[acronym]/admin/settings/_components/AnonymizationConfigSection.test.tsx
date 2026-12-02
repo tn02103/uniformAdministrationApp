@@ -1,5 +1,5 @@
 import { updateAssosiationAnonymizationConfig } from "@/dal";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { AnonymizationConfigSection } from "./AnonymizationConfigSection";
@@ -78,6 +78,48 @@ describe("<AnonymizationConfigSection />", () => {
             "MANUAL"
         );
         expect(screen.queryByRole("spinbutton", { name: /anonymizationDelayDays/i })).not.toBeInTheDocument();
+    });
+
+    describe("anonymization explanation", () => {
+        const toggleName = /anonymization.explanation.toggle/i;
+
+        it("renders the explanation collapsed by default", () => {
+            render(<AnonymizationConfigSection initialConfig={defaultConfig} />);
+            expect(screen.getByRole("button", { name: toggleName })).toHaveAttribute("aria-expanded", "false");
+            expect(screen.queryByText("admin.settings.anonymization.explanation.description")).not.toBeInTheDocument();
+        });
+
+        it("shows the explanation including deletion note and all modes when expanded", async () => {
+            render(<AnonymizationConfigSection initialConfig={defaultConfig} />);
+            await user.click(screen.getByRole("button", { name: toggleName }));
+
+            expect(screen.getByRole("button", { name: toggleName })).toHaveAttribute("aria-expanded", "true");
+            expect(screen.getByText("admin.settings.anonymization.explanation.description")).toBeInTheDocument();
+            expect(screen.getByText("admin.settings.anonymization.explanation.deletionNote")).toBeInTheDocument();
+            expect(screen.getByText("admin.settings.anonymization.explanation.modesIntro")).toBeInTheDocument();
+            expect(screen.getByText("admin.settings.anonymization.explanation.modes.MANUAL")).toBeInTheDocument();
+            expect(screen.getByText("admin.settings.anonymization.explanation.modes.AFTER_DAYS")).toBeInTheDocument();
+            expect(screen.getByText("admin.settings.anonymization.explanation.modes.IMMEDIATELY")).toBeInTheDocument();
+        });
+
+        it("hides the explanation again when toggled twice", async () => {
+            render(<AnonymizationConfigSection initialConfig={defaultConfig} />);
+            const toggle = screen.getByRole("button", { name: toggleName });
+            await user.click(toggle);
+            await user.click(toggle);
+
+            expect(toggle).toHaveAttribute("aria-expanded", "false");
+            await waitFor(() =>
+                expect(screen.queryByText("admin.settings.anonymization.explanation.description")).not.toBeInTheDocument()
+            );
+        });
+
+        it("does not mark the form dirty when toggling the explanation", async () => {
+            render(<AnonymizationConfigSection initialConfig={defaultConfig} />);
+            await user.click(screen.getByRole("button", { name: toggleName }));
+            expect(screen.getByRole("button", { name: /actions.save/i })).toBeDisabled();
+            expect(updateAssosiationAnonymizationConfig).not.toHaveBeenCalled();
+        });
     });
 
     describe("onSubmit", () => {
