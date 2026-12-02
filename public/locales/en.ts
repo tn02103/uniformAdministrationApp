@@ -733,7 +733,7 @@ export default {
             header: "Settings",
             anonymization: {
                 header: "Anonymisation Policy",
-                resignationProcessEnabled: "Return process enabled",
+                resignationProcessEnabled: "Resignation process enabled",
                 anonymizationMode: "Anonymisation mode",
                 anonymizationDelayDays: "Delay in days",
                 modes: {
@@ -747,16 +747,16 @@ export default {
                     toggle: "What does anonymisation mean?",
                     description: "Anonymisation permanently removes a cadet's personal data: first and last name are overwritten and the comment is deleted. Afterwards the cadet is no longer shown. Issued uniform items, materials and inspections are kept without any personal reference, so that stock and statistics stay correct.",
                     deletionNote: "Deleting a cadet is exactly this anonymisation. There is no separate delete function.",
-                    modesIntro: "The anonymisation mode defines when a cadet is anonymised after the return has been completed:",
+                    modesIntro: "The anonymisation mode defines when a cadet is anonymised after the resignation has been completed:",
                     modes: {
                         MANUAL: "Manual: an admin anonymises the cadet themselves.",
                         AFTER_DAYS: "After days: the cadet is anonymised automatically after the configured number of days.",
-                        IMMEDIATELY: "Immediately: the cadet is anonymised right after the return has been completed.",
+                        IMMEDIATELY: "Immediately: the cadet is anonymised right after the resignation has been completed.",
                     },
                 },
             },
             resignationProcess: {
-                header: "Return Process",
+                header: "Resignation",
                 addTemplate: "Add template",
                 templateName: "Template name",
                 defaultProcess: "Default process",
@@ -775,8 +775,8 @@ export default {
                 },
                 delete: {
                     header: 'Delete template "{name}"',
-                    message: "Should the template really be deleted? Existing return processes remain unchanged. This action cannot be undone.",
-                    activeProcessError: "The template cannot be deleted because there are active return processes.",
+                    message: "Should the template really be deleted? Existing resignation processes remain unchanged. This action cannot be undone.",
+                    activeProcessError: "The template cannot be deleted because there are active resignation processes.",
                     error: "An error occurred while deleting",
                 },
                 checklist: {
@@ -789,7 +789,7 @@ export default {
                     },
                     delete: {
                         header: 'Delete checklist item "{label}"',
-                        message: "Should the checklist item really be deleted? It is only removed from the template, existing return processes remain unchanged.",
+                        message: "Should the checklist item really be deleted? It is only removed from the template, existing resignation processes remain unchanged.",
                         error: "An error occurred while deleting the checklist item",
                     },
                     sortOrder: {
