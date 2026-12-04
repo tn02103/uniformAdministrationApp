@@ -79,7 +79,9 @@ ingress:
   annotations: {}
 
 probes:
-  # Both probes call GET /api/version, which needs no database and no auth.
+  # Liveness calls GET /api/version: no database, no auth. A database outage therefore never restarts the pod.
+  # Readiness calls GET /api/health/ready: only ready while the database answers (within 2 s), so a pod without
+  # database gets no traffic. Keep readiness.timeoutSeconds above 2.
   liveness:
     # -- Seconds before the first liveness check.
     initialDelaySeconds: 10

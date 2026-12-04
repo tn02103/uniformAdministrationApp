@@ -71,7 +71,7 @@ spec:
             {{- toYaml .Values.probes.liveness | nindent 12 }}
           readinessProbe:
             httpGet:
-              path: /api/version
+              path: /api/health/ready
               port: http
             {{- toYaml .Values.probes.readiness | nindent 12 }}
           securityContext:

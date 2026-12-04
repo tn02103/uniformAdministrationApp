@@ -48,6 +48,7 @@ Build:
 ```
 docker build --platform linux/amd64 -t uniform-administration .
 ```
+CI passes the published version as `--build-arg APP_VERSION=<version>`. It is written into the image's `package.json` before the build, so `/api/version` shows the full version, including the sha of a Dev snapshot. Without it, the version from `package.json` is used.
 
 The image contains:
 - `/app`: the Next.js standalone server, started by default (`node server.js`) on port `3000`. It runs as user `node` and logs to stdout/stderr only.
@@ -74,6 +75,7 @@ The chart in `charts/uniform-administration` deploys the image with a Deployment
 - The database is migrated by an initContainer before the app starts. If it fails, the app does not start:
   - `migration.mode: deploy` runs `prisma migrate deploy` (Beta, Pro).
   - `migration.mode: reset` resets the database and seeds it on every pod start (Dev only; requires `replicaCount: 1`).
+- Probes: liveness uses `/api/version` (no database), so a database outage never restarts the pod. Readiness uses `/api/health/ready`: it answers `200` only while the database responds within 2 seconds, otherwise `503`, and the pod gets no traffic.
 - `strategy` defaults to `Recreate`. Set it to `RollingUpdate` for zero-downtime updates; migrations must then be compatible with the version still running.
 - `version` and `appVersion` in `Chart.yaml` are placeholders: CI sets both to the app version when it publishes the chart.
 
