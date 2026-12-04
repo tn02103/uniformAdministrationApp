@@ -1,9 +1,11 @@
 # Dev deployment: every push to the dev branch publishes the image and chart as a snapshot version
 # `<package.json version>-<short sha>-snapshot` (e.g. 2.8.0-a1b2c3d-snapshot) and commits that version to the Dev app
 # in the ArgoCD repo. ArgoCD then deploys it.
+# The deploy step is off until the repo variable DEV_AUTO_DEPLOY is set to `true`; until then only image and chart are published.
 #
 # This workflow must never run for pull requests: the deploy job uses the ARGOCD_TOKEN secret.
 # Configuration (README "Dev snapshots"):
+#   vars.DEV_AUTO_DEPLOY          `true` = commit the version to the ArgoCD repo; anything else = publish only
 #   vars.ARGOCD_REPO              ArgoCD repo, owner/name
 #   vars.ARGOCD_DEV_FILE          file in that repo that holds the Dev version
 #   vars.ARGOCD_DEV_VERSION_PATH  optional, yq path of the version in that file (default .spec.source.targetRevision)
@@ -58,6 +60,7 @@ jobs:
   deploy:
     name: Deploy to Dev
     needs: [version, publish]
+    if: vars.DEV_AUTO_DEPLOY == 'true'
     runs-on: ubuntu-latest
     permissions: {}
     env:
@@ -127,7 +130,7 @@ jobs:
 
   cleanup:
     name: Clean up old snapshots
-    needs: deploy
+    needs: publish
     permissions:
       packages: write
     uses: ./.github/workflows/snapshot-cleanup.yml
