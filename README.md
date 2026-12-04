@@ -38,7 +38,32 @@ Do not add `NEXT_PUBLIC_*` variables: they are inlined at build time. The only e
 ### Migrations
 - run `npx prisma migrate deploy` for migrations in production server
 - run `npx prisma migrate dev` to generate new migration on dev Server
-- run `npx prisma migrate reset` to reset the database. Runs the seed scritp after migrations.
+- run `npx prisma migrate reset` to reset the database. Since Prisma 7 it no longer runs the seed: run `npx prisma db seed` afterwards (or use `npm run db:reset`).
+
+
+## Docker
+One image serves every stage (Dev, Beta, Pro). It contains no secrets and no configuration: everything comes from the runtime env vars listed above. The cluster nodes are amd64.
+
+Build:
+```
+docker build --platform linux/amd64 -t uniform-administration .
+```
+
+The image contains:
+- `/app`: the Next.js standalone server, started by default (`node server.js`) on port `3000`. It runs as user `node` and logs to stdout/stderr only.
+- `/app/migrate`: the Prisma CLI, `schema.prisma`, the migrations and the seed bundled into one JS file (`prisma/seed.mjs`). Run migration commands from this directory.
+
+Commands (`$DATABASE_URL` must be reachable from the container):
+```
+# start the app; /api/version needs no database and no auth
+docker run -p 3000:3000 -e DATABASE_URL -e SITE_URL -e IRON_SESSION_COOKIE_NAME -e IRON_SESSION_KEY -e REFRESH_TOKEN_KEY uniform-administration
+
+# apply migrations (Beta, Pro)
+docker run --rm -w /app/migrate -e DATABASE_URL uniform-administration prisma migrate deploy
+
+# reset the database and seed it with DEV data (Dev only: deletes all data)
+docker run --rm -w /app/migrate -e DATABASE_URL -e USER_PASSWORD uniform-administration sh -c "prisma migrate reset --force && prisma db seed"
+```
 
 
 ## Playwright
