@@ -1,0 +1,33 @@
+# The image is public: never send secrets into the build context.
+**/.env*
+**/*.env
+**/*.pem
+.agent.env
+
+# Build output and dependencies (rebuilt inside the image)
+build/
+.next/
+out/
+node_modules/
+prisma/generated/
+*.tsbuildinfo
+next-env.d.ts
+
+# Test output
+coverage/
+test-results/
+test-results.json
+test-report.html
+playwright-report/
+blob-report/
+playwright/
+.playwright-mcp/
+tests/_playwrightConfig/testData/staticDataIds.json
+
+# Tooling and VCS
+.git/
+.github/
+.vscode/
+.claude/
+Dockerfile
+.dockerignore
