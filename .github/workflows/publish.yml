@@ -1,0 +1,166 @@
+# Shared build logic: builds the Docker image and packages the Helm chart under one version and pushes both to GHCR.
+#   image: ghcr.io/<owner>/uniform-administration:<version>
+#   chart: oci://ghcr.io/<owner>/charts/uniform-administration, version = appVersion = <version>
+# Called by the Dev snapshot workflow (dev-snapshot.yml) and the release workflow. Not triggered on its own.
+# The caller job must grant `contents: read` and `packages: write`.
+name: Publish image and chart
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: SemVer version for image tag, chart version and chart appVersion.
+        required: true
+        type: string
+      if-exists:
+        description: >-
+          What to do if the version already exists on GHCR. `fail` (releases): fail before anything is published.
+          `skip` (snapshots, e.g. a re-run): leave the existing image/chart as it is and publish only what is missing.
+          An existing version is never overwritten.
+        required: false
+        type: string
+        default: fail
+    outputs:
+      version:
+        description: The published version.
+        value: ${{ jobs.publish.outputs.version }}
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish ${{ inputs.version }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ inputs.version }}
+    env:
+      VERSION: ${{ inputs.version }}
+      IF_EXISTS: ${{ inputs.if-exists }}
+      CHART_DIR: charts/uniform-administration
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+
+      - name: Validate inputs
+        id: names
+        run: |
+          # Official SemVer 2.0.0 regex (semver.org). Helm also rejects chart versions that are not SemVer.
+          semver='^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'
+          if ! grep -qP "$semver" <<< "$VERSION"; then
+            echo "::error::'$VERSION' is not a valid SemVer version"
+            exit 1
+          fi
+          # '+' is not allowed in OCI tags (Helm would rewrite it to '_'), so build metadata is not supported.
+          if [[ "$VERSION" == *+* ]]; then
+            echo "::error::'$VERSION' contains build metadata (+...), which is not allowed in image tags"
+            exit 1
+          fi
+          if [[ "$IF_EXISTS" != fail && "$IF_EXISTS" != skip ]]; then
+            echo "::error::if-exists must be 'fail' or 'skip', got '$IF_EXISTS'"
+            exit 1
+          fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            echo "owner=$owner"
+            echo "image=ghcr.io/$owner/uniform-administration"
+            echo "chart_repo=oci://ghcr.io/$owner/charts"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check whether the version already exists
+        id: exists
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OWNER: ${{ steps.names.outputs.owner }}
+        run: |
+          # Prints true/false for an existing tag in a GHCR repository. Any answer other than 200/404 fails the job,
+          # so a registry error can never lead to an overwrite.
+          manifest_exists() {
+            local repository="$1" token code
+            token=$(curl -fsS -u "token:$GITHUB_TOKEN" "https://ghcr.io/token?scope=repository:$repository:pull" | jq -r .token)
+            code=$(curl -sS -o manifest.json -w '%{http_code}' \
+              -H "Authorization: Bearer $token" \
+              -H "Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json" \
+              "https://ghcr.io/v2/$repository/manifests/$VERSION")
+            case "$code" in
+              200) echo true ;;
+              404) echo false ;;
+              *) echo "::error::Unexpected HTTP $code from GHCR for $repository:$VERSION" >&2; cat manifest.json >&2; return 1 ;;
+            esac
+          }
+          image=$(manifest_exists "$OWNER/uniform-administration")
+          chart=$(manifest_exists "$OWNER/charts/uniform-administration")
+          echo "image exists: $image, chart exists: $chart"
+          if [[ "$IF_EXISTS" == fail && ( "$image" == true || "$chart" == true ) ]]; then
+            echo "::error::Version $VERSION already exists on GHCR (image: $image, chart: $chart). Nothing was published."
+            exit 1
+          fi
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "chart=$chart" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v4.2.3
+
+      # Lint and package before anything is pushed, so a broken chart publishes nothing.
+      - name: Lint and package chart
+        run: |
+          helm lint "$CHART_DIR" -f "$CHART_DIR/ci/dev-values.yaml"
+          helm lint "$CHART_DIR" -f "$CHART_DIR/ci/pro-values.yaml"
+          helm package "$CHART_DIR" --version "$VERSION" --app-version "$VERSION" --destination dist
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Set up Docker Buildx
+        if: steps.exists.outputs.image == 'false'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image
+        if: steps.exists.outputs.image == 'false'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.names.outputs.image }}:${{ inputs.version }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.title=uniform-administration
+          # One manifest per tag: attestations would add untagged versions to the GHCR package.
+          provenance: false
+          sbom: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Push chart
+        if: steps.exists.outputs.chart == 'false'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHART_REPO: ${{ steps.names.outputs.chart_repo }}
+        run: |
+          echo "$GITHUB_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm push "dist/uniform-administration-$VERSION.tgz" "$CHART_REPO"
+
+      - name: Summary
+        env:
+          IMAGE: ${{ steps.names.outputs.image }}
+          CHART_REPO: ${{ steps.names.outputs.chart_repo }}
+          IMAGE_EXISTED: ${{ steps.exists.outputs.image }}
+          CHART_EXISTED: ${{ steps.exists.outputs.chart }}
+        run: |
+          state() { [[ "$1" == true ]] && echo "already existed, not changed" || echo "published"; }
+          {
+            echo "### Version \`$VERSION\`"
+            echo "- Image \`$IMAGE:$VERSION\`: $(state "$IMAGE_EXISTED")"
+            echo "- Chart \`$CHART_REPO/uniform-administration\` \`$VERSION\`: $(state "$CHART_EXISTED")"
+          } >> "$GITHUB_STEP_SUMMARY"

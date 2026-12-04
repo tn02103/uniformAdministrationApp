@@ -85,6 +85,26 @@ helm template pro charts/uniform-administration -f charts/uniform-administration
 ```
 
 
+## Dev snapshots
+Every push to `develop` runs the workflow [Dev snapshot](.github/workflows/dev-snapshot.yml). It can also be started by hand (`workflow_dispatch`). It never runs for pull requests.
+1. It publishes the image and the chart as a snapshot version. `package.json` holds the next version as `X.Y.Z-snapshot` (e.g. `2.8.2-snapshot`); the workflow inserts the short commit sha: `2.8.2-a1b2c3d-snapshot`. The source is not changed. The build is done by the shared workflow [publish.yml](.github/workflows/publish.yml), which the release workflow uses too. If you re-run the workflow for the same commit, the published snapshot is reused. An existing version is never overwritten.
+2. **Only if the repo variable `DEV_AUTO_DEPLOY` is `true`** (currently off): it commits the new version to the Dev app in the ArgoCD repo. The chart's image tag defaults to its `appVersion`, so this one value updates both the chart and the image. ArgoCD then syncs Dev (auto-sync must be on for the Dev app).
+3. It deletes snapshot versions older than 30 days from GHCR ([snapshot-cleanup.yml](.github/workflows/snapshot-cleanup.yml), also runs daily). It always keeps the newest 5 snapshots. It never deletes release versions or untagged versions. To see what it would delete, start the workflow by hand with `dry-run` enabled.
+
+One-time setup for the automatic deployment (Settings → Secrets and variables → Actions). Publishing needs none of it:
+
+| Name | Type | Value |
+|---|---|---|
+| `DEV_AUTO_DEPLOY` | variable | `true` turns the automatic deployment on. Without it, the workflow only publishes. |
+| `ARGOCD_REPO` | variable | ArgoCD repo as `owner/name` |
+| `ARGOCD_DEV_FILE` | variable | Path of the file in that repo that holds the Dev version, e.g. `apps/dev/uniform-administration.yaml` |
+| `ARGOCD_DEV_VERSION_PATH` | variable, optional | [yq](https://mikefarah.gitbook.io/yq) path of the version in that file. Default: `.spec.source.targetRevision`. The path must already exist. |
+| `ARGOCD_BRANCH` | variable, optional | Branch of the ArgoCD repo. Default: the repo's default branch. |
+| `ARGOCD_TOKEN` | secret | Fine-grained personal access token. Repository access: **only** the ArgoCD repo. Permissions: **Contents: Read and write** (Metadata: read-only is added automatically). |
+
+After the first publish, set the visibility of both GHCR packages (`uniform-administration` and `charts/uniform-administration`) to **public** in the package settings. New packages start as private.
+
+
 ## Playwright
 To initialize:
 - run command `npx playwright install`
