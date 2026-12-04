@@ -341,6 +341,19 @@ describe('UniformCounts DAL - Integration Tests', () => {
             });
         });
 
+        describe('Member status', () => {
+            it('should only list ACTIVE members as missing', async () => {
+                const result = await getUniformCountByType();
+                const missingCadetIds = result.flatMap(type => type.missingCadets.map(c => c.id));
+
+                expect(missingCadetIds.length).toBeGreaterThan(0);
+                // DELETED cadet[8], RESIGNING cadet[10], RESIGNED cadet[11]
+                [8, 10, 11].forEach(index =>
+                    expect(missingCadetIds).not.toContain(staticData.ids.cadetIds[index])
+                );
+            });
+        });
+
         describe('Complex Cadet Scenarios', () => {
             it('should handle cadets with multiple uniforms correctly', async () => {
                 const result = await getUniformCountByType();

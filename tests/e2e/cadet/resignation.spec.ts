@@ -41,6 +41,7 @@ test.describe("Cadet Resignation", () => {
             await page.goto(`/de/app/cadet/${returningCadetId}`);
 
             await expect(cadetDetailPage.btn_menu).toBeHidden();
+            await expect(page.getByTestId("div_active")).toHaveText(german.common.cadet.statusValues.RESIGNING);
         });
 
         test("inspector does NOT see return menu item for resigned cadet", async ({ page, staticData, cadetDetailPage }) => {
@@ -48,6 +49,7 @@ test.describe("Cadet Resignation", () => {
             await page.goto(`/de/app/cadet/${returnedCadetId}`);
 
             await expect(cadetDetailPage.btn_menu).toBeHidden();
+            await expect(page.getByTestId("div_active")).toHaveText(german.common.cadet.statusValues.RESIGNED);
         });
 
         userTest("user role cannot see cadet menu at all", async ({ page, staticData }) => {

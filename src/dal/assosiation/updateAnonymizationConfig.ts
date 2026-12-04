@@ -16,7 +16,7 @@ export const updateAnonymizationConfig = async (data: UpdateAnonymizationConfigI
     ).then(async ([{ assosiation }, cleanedData]) => {
         if (cleanedData.resignationProcessEnabled) {
             const templateCount = await prisma.resignationProcessTemplate.count({
-                where: { fk_assosiation: assosiation },
+                where: { fk_assosiation: assosiation, deletedAt: null },
             });
             if (templateCount === 0) {
                 throw new Error("Resignation process can not be enabled without any process template");

@@ -1,6 +1,8 @@
+import { returnMaterial } from "@/actions/controllers/CadetMaterialController";
 import { completeResignationChecklistItem, completeResignationProcess } from "@/dal/cadet/resignation/process";
+import { returnUniformItem } from "@/dal/uniform/item/_index";
 import { CadetWithNonNullResignationProcess } from "@/types/resignationProcessTypes";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
@@ -48,6 +50,8 @@ describe("<ResignationProcessOffcanvas />", () => {
         vi.mocked(useRouter).mockReturnValue({ refresh } as unknown as ReturnType<typeof useRouter>);
         vi.mocked(completeResignationChecklistItem).mockResolvedValue(undefined);
         vi.mocked(completeResignationProcess).mockResolvedValue(undefined);
+        vi.mocked(returnUniformItem).mockResolvedValue(undefined as never);
+        vi.mocked(returnMaterial).mockResolvedValue(undefined as never);
     });
 
     afterEach(() => vi.clearAllMocks());
@@ -118,5 +122,99 @@ describe("<ResignationProcessOffcanvas />", () => {
 
         const itemButtons = screen.getAllByRole("button", { name: /^Return / });
         expect(itemButtons.map((button) => button.getAttribute("aria-label"))).toEqual(["Return trousers", "Return jacket"]);
+    });
+
+    it("shows the process as in progress with the completed todo count and the comment fallback", () => {
+        render(<ResignationProcessOffcanvas member={member} onClose={vi.fn()} />);
+
+        expect(screen.getByText("resignation.managementOverview.offcanvas.processDetails.inProgress")).toBeInTheDocument();
+        expect(screen.getByText("1 / 2")).toBeInTheDocument();
+        expect(screen.getByText("--")).toBeInTheDocument();
+        expect(screen.queryByText("resignation.managementOverview.offcanvas.processDetails.finishedAt")).not.toBeInTheDocument();
+        expect(screen.getByText("resignation.managementOverview.offcanvas.missingReturns.uniformComplete")).toBeInTheDocument();
+        expect(screen.getByText("resignation.managementOverview.offcanvas.missingReturns.materialComplete")).toBeInTheDocument();
+    });
+
+    it("shows a finished process as completed with its finish date and comment", () => {
+        const finishedMember = {
+            ...member,
+            resignationProcess: {
+                ...member.resignationProcess,
+                finishedAt: new Date("2026-01-03T10:00:00.000Z"),
+                inspectorComment: "ID card missing",
+            },
+        } as CadetWithNonNullResignationProcess;
+        render(<ResignationProcessOffcanvas member={finishedMember} onClose={vi.fn()} editable={false} />);
+
+        expect(screen.getByText("resignation.managementOverview.offcanvas.processDetails.completed")).toBeInTheDocument();
+        expect(screen.getByText("resignation.managementOverview.offcanvas.processDetails.finishedAt")).toBeInTheDocument();
+        expect(screen.getByText("ID card missing")).toBeInTheDocument();
+    });
+
+    it("shows an error toast and keeps the offcanvas open when completing the process fails", async () => {
+        vi.mocked(completeResignationProcess).mockRejectedValue(new Error("Cadet is not RESIGNING"));
+        const onClose = vi.fn();
+        render(<ResignationProcessOffcanvas member={member} onClose={onClose} />);
+
+        await user.click(screen.getByRole("button", { name: /completeProcess/i }));
+
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("resignation.managementOverview.offcanvas.errors.completeProcess"));
+        expect(onClose).not.toHaveBeenCalled();
+        expect(refresh).not.toHaveBeenCalled();
+    });
+
+    describe("with equipment that is not returned yet", () => {
+        const memberWithEquipment = {
+            ...member,
+            uniformIssued: [{ uniform: { id: "uniform-1", number: 1100, type: { name: "Cap" } } }],
+            materialIssued: [{ material: { id: "material-1", typename: "Shirt", materialGroup: { description: "Shirts" } } }],
+        } as unknown as CadetWithNonNullResignationProcess;
+
+        it("lists the missing uniform items and materials", () => {
+            render(<ResignationProcessOffcanvas member={memberWithEquipment} onClose={vi.fn()} />);
+
+            expect(screen.getByText("Cap-1100")).toBeInTheDocument();
+            expect(screen.getByText("Shirts - Shirt")).toBeInTheDocument();
+            expect(screen.getAllByText("common.no")).toHaveLength(2);
+        });
+
+        it("withdraws a uniform item of the member and refreshes the page", async () => {
+            render(<ResignationProcessOffcanvas member={memberWithEquipment} onClose={vi.fn()} />);
+
+            await user.click(screen.getAllByRole("button", { name: "withdraw item" })[0]);
+
+            expect(returnUniformItem).toHaveBeenCalledWith({ uniformId: "uniform-1", cadetId: "cadet-1" });
+            await waitFor(() => expect(refresh).toHaveBeenCalled());
+        });
+
+        it("withdraws a material of the member and refreshes the page", async () => {
+            render(<ResignationProcessOffcanvas member={memberWithEquipment} onClose={vi.fn()} />);
+
+            await user.click(screen.getAllByRole("button", { name: "withdraw item" })[1]);
+
+            expect(returnMaterial).toHaveBeenCalledWith("cadet-1", "material-1");
+            await waitFor(() => expect(refresh).toHaveBeenCalled());
+        });
+
+        it("shows error toasts when withdrawing fails", async () => {
+            vi.mocked(returnUniformItem).mockRejectedValue(new Error("failed"));
+            vi.mocked(returnMaterial).mockRejectedValue(new Error("failed"));
+            render(<ResignationProcessOffcanvas member={memberWithEquipment} onClose={vi.fn()} />);
+
+            const [withdrawUniform, withdrawMaterial] = screen.getAllByRole("button", { name: "withdraw item" });
+            await user.click(withdrawUniform);
+            await user.click(withdrawMaterial);
+
+            await waitFor(() => expect(toast.error).toHaveBeenCalledWith("resignation.managementOverview.offcanvas.errors.withdrawUniform"));
+            await waitFor(() => expect(toast.error).toHaveBeenCalledWith("resignation.managementOverview.offcanvas.errors.withdrawMaterial"));
+            expect(refresh).not.toHaveBeenCalled();
+        });
+
+        it("hides the withdraw buttons when not editable", () => {
+            render(<ResignationProcessOffcanvas member={memberWithEquipment} onClose={vi.fn()} editable={false} />);
+
+            expect(screen.getByText("Cap-1100")).toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: "withdraw item" })).not.toBeInTheDocument();
+        });
     });
 });

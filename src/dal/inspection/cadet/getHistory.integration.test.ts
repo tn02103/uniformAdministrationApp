@@ -140,6 +140,29 @@ describe('getInspectionsByCadet', () => {
         });
     });
 
+    describe('member status', () => {
+        afterEach(() => staticData.cleanup.cadet());
+
+        it('rejects the request when the member is DELETED (anonymized)', async () => {
+            // cadet[8] is DELETED in the static data
+            const { success } = await runServerActionTest(
+                getInspectionsByCadet({ cadetId: ids.cadetIds[8] })
+            );
+            expect(success).toBeFalsy();
+        });
+
+        it.each([
+            ['RESIGNING', 10],
+            ['RESIGNED', 11],
+        ])('returns the inspection history of a %s member', async (_status, cadetIndex) => {
+            const { success, result } = await runServerActionTest(
+                getInspectionsByCadet({ cadetId: ids.cadetIds[cadetIndex] })
+            );
+            expect(success).toBeTruthy();
+            expect((result as CadetInspectionHistoryRow[]).map(r => r.id)).toContain(ids.inspectionIds[0]);
+        });
+    });
+
     describe('dateCreated filter', () => {
         it('excludes inspections before the cadet dateCreated', async () => {
             // Update cadet[0].dateCreated to 2023-07-01

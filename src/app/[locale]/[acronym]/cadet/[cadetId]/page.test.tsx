@@ -115,4 +115,13 @@ describe("CadetDetailPage return config fail-closed wiring", () => {
             undefined
         );
     });
+
+    it("does not load the resignation config and hides the dropdown for a user without inspector rights", async () => {
+        vi.mocked(getIronSession).mockResolvedValue({ user: { role: AuthRole.user } } as never);
+
+        render(await CadetDetailPage({ params: Promise.resolve({ cadetId, locale: "de" }) }));
+
+        expect(getResignationProcessConfig).not.toHaveBeenCalled();
+        expect(screen.queryByTestId("cadet-dropdown")).not.toBeInTheDocument();
+    });
 });

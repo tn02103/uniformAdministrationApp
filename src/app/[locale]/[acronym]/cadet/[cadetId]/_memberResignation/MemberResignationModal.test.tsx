@@ -338,4 +338,71 @@ describe("<MemberResignationModal />", () => {
             expect(mockPush).not.toHaveBeenCalled();
         });
     });
+
+    describe("step 2 — template, checklist and notes", () => {
+        it("preselects the default template even when it is not the first one", async () => {
+            setup({ templates: [mockTemplateAlt, mockTemplate] });
+            await userEvent.click(screen.getByRole("button", { name: /actions\.next/i }));
+
+            expect(screen.getByRole("combobox")).toHaveValue(mockTemplate.id);
+            expect(screen.getByRole("checkbox", { name: /Ausweis abgeben/i })).toBeInTheDocument();
+            expect(screen.queryByRole("checkbox", { name: /Meldung abgeben/i })).not.toBeInTheDocument();
+        });
+
+        it("does not show the template selector when only one template exists", async () => {
+            setup();
+            await userEvent.click(screen.getByRole("button", { name: /actions\.next/i }));
+
+            expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+        });
+
+        it("shows the checklist of another template after switching and submits with that template", async () => {
+            setup({ templates: [mockTemplate, mockTemplateAlt] });
+            await userEvent.click(screen.getByRole("button", { name: /actions\.next/i }));
+
+            // check an item of the default template, then switch the template
+            await userEvent.click(screen.getByRole("checkbox", { name: /Ausweis abgeben/i }));
+            await userEvent.selectOptions(screen.getByRole("combobox"), mockTemplateAlt.id);
+
+            expect(screen.getByRole("checkbox", { name: /Meldung abgeben/i })).toBeInTheDocument();
+            expect(screen.queryByRole("checkbox", { name: /Ausweis abgeben/i })).not.toBeInTheDocument();
+
+            await userEvent.click(screen.getAllByText(/actions\.startProcess/i)[0]);
+
+            expect(vi.mocked(createResignationProcess)).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    resignationProcessTemplateId: mockTemplateAlt.id,
+                    // items of the previously selected template are not sent
+                    preCheckedItemIds: [],
+                })
+            );
+        });
+
+        it("passes the checked checklist items and the notes to createResignationProcess", async () => {
+            setup();
+            await userEvent.click(screen.getByRole("button", { name: /actions\.next/i }));
+
+            await userEvent.click(screen.getByRole("checkbox", { name: /Schlüssel abgeben/i }));
+            await userEvent.type(screen.getByRole("textbox"), "ID card still missing");
+            await userEvent.click(screen.getAllByText(/actions\.startProcess/i)[0]);
+
+            expect(vi.mocked(createResignationProcess)).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    preCheckedItemIds: ["99999999-9999-4999-8999-999999999999"],
+                    inspectorComment: "ID card still missing",
+                    finished: false,
+                })
+            );
+        });
+
+        it("does not send an empty notes field as inspectorComment", async () => {
+            setup();
+            await userEvent.click(screen.getByRole("button", { name: /actions\.next/i }));
+            await userEvent.click(screen.getAllByText(/actions\.startProcess/i)[0]);
+
+            expect(vi.mocked(createResignationProcess)).toHaveBeenCalledWith(
+                expect.objectContaining({ inspectorComment: undefined, preCheckedItemIds: [] })
+            );
+        });
+    });
 });

@@ -76,6 +76,29 @@ describe('<returnCadetDirectly> Integration Tests', () => {
         });
     });
 
+    describe('when resignation process is enabled but all templates are soft deleted', () => {
+        beforeEach(async () => {
+            await prisma.assosiationConfiguration.update({
+                where: { assosiationId: staticData.fk_assosiation },
+                data: { resignationProcessEnabled: true },
+            });
+            await prisma.resignationProcessTemplate.updateMany({
+                where: { fk_assosiation: staticData.fk_assosiation },
+                data: { deletedAt: new Date(), defaultProcess: false },
+            });
+        });
+        afterEach(async () => {
+            await staticData.cleanup.resignationProcessTemplate();
+        });
+
+        it('should allow a direct resignation because soft deleted templates can not start a process', async () => {
+            await resignMemberDirectly({ cadetId: ids.cadetIds[0] });
+
+            const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: ids.cadetIds[0] } });
+            expect(cadet.status).toBe(CadetStatus.RESIGNED);
+        });
+    });
+
     it('should throw if cadet is not ACTIVE', async () => {
         const cadetId = ids.cadetIds[10]; // RETURNING status
 
