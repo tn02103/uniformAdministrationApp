@@ -1,0 +1,7 @@
+apiVersion: v2
+name: uniform-administration
+description: Uniform Administration App (Next.js) with database migrations in an initContainer. Contains no database and no Secrets.
+type: application
+# Placeholders: CI sets both to the app version (package.json) when publishing the chart.
+version: 0.0.0
+appVersion: "0.0.0"

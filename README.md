@@ -66,6 +66,25 @@ docker run --rm -w /app/migrate -e DATABASE_URL -e USER_PASSWORD uniform-adminis
 ```
 
 
+## Helm
+The chart in `charts/uniform-administration` deploys the image with a Deployment, Service, Ingress (Traefik) and ConfigMap. It contains **no database and no Secrets**. All values are documented in [values.yaml](charts/uniform-administration/values.yaml).
+
+- Secret env vars (`DATABASE_URL`, session keys, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`, …) come from an existing Secret, referenced by `existingSecret`.
+- Non-secret env vars (`STAGE`, `SITE_URL`, …) go in `env` and are rendered into the ConfigMap.
+- The database is migrated by an initContainer before the app starts. If it fails, the app does not start:
+  - `migration.mode: deploy` runs `prisma migrate deploy` (Beta, Pro).
+  - `migration.mode: reset` resets the database and seeds it on every pod start (Dev only; requires `replicaCount: 1`).
+- `strategy` defaults to `Recreate`. Set it to `RollingUpdate` for zero-downtime updates; migrations must then be compatible with the version still running.
+- `version` and `appVersion` in `Chart.yaml` are placeholders: CI sets both to the app version when it publishes the chart.
+
+Check the chart with the example values for Dev and Pro:
+```
+helm lint charts/uniform-administration -f charts/uniform-administration/ci/dev-values.yaml
+helm lint charts/uniform-administration -f charts/uniform-administration/ci/pro-values.yaml
+helm template pro charts/uniform-administration -f charts/uniform-administration/ci/pro-values.yaml
+```
+
+
 ## Playwright
 To initialize:
 - run command `npx playwright install`
