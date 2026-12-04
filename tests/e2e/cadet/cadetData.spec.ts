@@ -1,12 +1,10 @@
 import { prisma } from "@/lib/db";
 import { Cadet } from "@/prisma/client";
 import { expect, } from "playwright/test";
-import t from "../../../public/locales/de";
-import { adminTest, inspectorTest, managerTest, userTest } from "../../_playwrightConfig/setup";
 import { CadetDataComponent } from "../../_playwrightConfig/pages/cadet/cadetData.component";
 import { CadetDetailPage } from "../../_playwrightConfig/pages/cadet/cadetDetail.page";
-import { CadetListPage } from "../../_playwrightConfig/pages/cadet/f";
 import { MessagePopupComponent } from "../../_playwrightConfig/pages/popups/MessagePopup.component";
+import { adminTest, inspectorTest, managerTest, userTest } from "../../_playwrightConfig/setup";
 
 
 type Fixture = {
@@ -97,7 +95,7 @@ test.describe(() => {
                 expect.soft(dataComponent.txt_lastname).toHaveValue(cadet.lastname),
                 expect.soft(dataComponent.txt_comment).toHaveValue(cadet.comment),
                 expect.soft(dataComponent.div_lastInspection).toHaveText('13.08.2023'),
-                expect.soft(dataComponent.div_active).toHaveText(t.common.active.true),
+                expect.soft(dataComponent.div_active).toHaveText('Aktiv'),
             ]);
         });
 
@@ -106,45 +104,7 @@ test.describe(() => {
                 expect.soft(dataComponent.txt_firstname).toBeDisabled(),
                 expect.soft(dataComponent.txt_lastname).toBeDisabled(),
                 expect.soft(dataComponent.txt_comment).toBeDisabled(),
-                expect.soft(dataComponent.chk_active).toBeHidden(),
             ]);
-        });
-    });
-
-    test('delete', async ({ page, cadetDetailPage, messagePopup, staticData: { ids } }) => {
-        const listPage = new CadetListPage(page);
-
-        await test.step('validate popup and save', async () => {
-            await cadetDetailPage.btn_menu.click();
-            await expect(cadetDetailPage.btn_menu_delete).toBeVisible();
-            await cadetDetailPage.btn_menu_delete.click();
-            await expect(messagePopup.div_popup).toBeVisible();
-
-            await Promise.all([
-                expect.soft(messagePopup.div_header).toHaveText(t.cadetDetailPage.delete.header),
-                expect.soft(messagePopup.div_message).toContainText(/Marie Becker/),
-                expect.soft(messagePopup.div_header).toHaveAttribute("class", /bg-warning/),
-                expect.soft(messagePopup.div_icon.locator('svg[data-icon="triangle-exclamation"]')).toBeVisible(),
-                expect.soft(messagePopup.btn_save).toHaveText(t.common.actions.delete),
-            ]);
-            await messagePopup.btn_save.click();
-        });
-
-        await test.step('validate ui', async () => {
-            await expect.soft(messagePopup.div_popup).toBeHidden();
-            await page.waitForURL(/app\/cadet$/);
-            await expect.soft(listPage.div_cadet(ids.cadetIds[1])).toBeHidden();
-        });
-
-        await test.step('validate db', async () => {
-            const date = new Date();
-            date.setUTCHours(0, 0, 0, 0);
-            const cadet = await prisma.cadet.findUniqueOrThrow({
-                where: { id: ids.cadetIds[1] }
-            });
-
-            expect(cadet.recdelete).not.toBeNull();
-            expect(cadet.recdeleteUser).toBe('test4');
         });
     });
 
@@ -152,7 +112,6 @@ test.describe(() => {
         const testData = {
             firstname: 'firstname',
             lastname: 'lastname',
-            active: false,
             comment: 'comment for testing',
         }
 
@@ -164,25 +123,16 @@ test.describe(() => {
                 expect.soft(dataComponent.txt_firstname).toBeEnabled(),
                 expect.soft(dataComponent.txt_lastname).toBeEnabled(),
                 expect.soft(dataComponent.txt_comment).toBeEnabled(),
-                expect.soft(dataComponent.chk_active).toBeVisible(),
-                expect.soft(dataComponent.chk_active).toBeEnabled(),
                 expect.soft(dataComponent.btn_edit).toBeHidden(),
                 expect.soft(dataComponent.btn_save).toBeVisible(),
                 expect.soft(dataComponent.btn_cancel).toBeVisible(),
             ]);
         });
 
-        await test.step('validate lbl_active', async () => {
-            await expect.soft(dataComponent.lbl_active).toHaveText(t.common.active.true);
-            await dataComponent.chk_active.click();
-            await expect.soft(dataComponent.lbl_active).toHaveText(t.common.active.false);
-        })
-
         await test.step('change data & cancel', async () => {
             await dataComponent.txt_firstname.fill(testData.firstname);
             await dataComponent.txt_lastname.fill(testData.lastname);
             await dataComponent.txt_comment.fill(testData.comment);
-            await dataComponent.chk_active.click();
 
             await dataComponent.btn_cancel.click();
         });
@@ -192,7 +142,7 @@ test.describe(() => {
                 expect.soft(dataComponent.txt_firstname).toHaveValue(cadet.firstname),
                 expect.soft(dataComponent.txt_lastname).toHaveValue(cadet.lastname),
                 expect.soft(dataComponent.txt_comment).toHaveValue(cadet.comment),
-                expect.soft(dataComponent.div_active).toHaveText(t.common.active.true),
+                expect.soft(dataComponent.div_active).toHaveText('Aktiv'),
             ]);
         });
 
@@ -202,7 +152,6 @@ test.describe(() => {
             await dataComponent.txt_firstname.fill(testData.firstname);
             await dataComponent.txt_lastname.fill(testData.lastname);
             await dataComponent.txt_comment.fill(testData.comment);
-            await dataComponent.chk_active.click();
 
             await dataComponent.btn_save.click();
             await dataComponent.btn_edit.isEnabled();
@@ -213,7 +162,7 @@ test.describe(() => {
                 expect.soft(dataComponent.txt_firstname).toHaveValue(testData.firstname),
                 expect.soft(dataComponent.txt_lastname).toHaveValue(testData.lastname),
                 expect.soft(dataComponent.txt_comment).toHaveValue(testData.comment),
-                expect.soft(dataComponent.div_active).toHaveText(t.common.active.false),
+                expect.soft(dataComponent.div_active).toHaveText('Aktiv'),
             ]);
         });
 
@@ -224,8 +173,8 @@ test.describe(() => {
             
             expect(dbCadet).toMatchObject({
                 ...testData,
-                recdelete: null,
-                recdeleteUser: null,
+                status: 'ACTIVE',
+                deletedAt: null,
             });
         });
     });

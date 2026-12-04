@@ -6,10 +6,10 @@ import StaticDataGenerator, { getStaticDataIds } from '../tests/_playwrightConfi
 
 
 const adapter = new PrismaPg({ connectionString: `${process.env.DATABASE_URL}` });
-const prismaClient = new PrismaClient({adapter});
+const prismaClient = new PrismaClient({ adapter });
 
 async function main() {
-    
+
     const ids = getStaticDataIds()
     ids.fk_assosiation = process.env.ASSOSIATION_ID ?? ids.fk_assosiation;
     const generator = new StaticDataGenerator(ids);
@@ -42,6 +42,21 @@ async function main() {
             data: generator.cadet(),
         });
 
+        await prisma.resignationProcessTemplate.createMany({
+            data: generator.resignationProcessTemplates(),
+        });
+
+        await prisma.resignationProcess.createMany({
+            data: generator.resignationProcesses(),
+        });
+
+        await prisma.resignationChecklistItemTemplate.createMany({
+            data: generator.resignationChecklistItemTemplates(),
+        });
+
+        await prisma.resignationChecklistItem.createMany({
+            data: generator.resignationChecklistItems(),
+        });
 
         await prisma.uniformSize.createMany({
             data: generator.uniformSize()
