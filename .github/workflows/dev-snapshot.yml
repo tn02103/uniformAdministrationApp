@@ -1,5 +1,5 @@
 # Dev deployment: every push to the dev branch publishes the image and chart as a snapshot version
-# `<package.json version>-<short sha>-snapshot` (e.g. 2.8.0-a1b2c3d-snapshot) and commits that version to the Dev app
+# `X.Y.Z-<short sha>-snapshot` from package.json `X.Y.Z-snapshot` (e.g. 2.8.2-a1b2c3d-snapshot) and commits that version to the Dev app
 # in the ArgoCD repo. ArgoCD then deploys it.
 # The deploy step is off until the repo variable DEV_AUTO_DEPLOY is set to `true`; until then only image and chart are published.
 #
@@ -40,8 +40,9 @@ jobs:
       - name: Compute snapshot version
         id: version
         run: |
+          # package.json on a branch holds the next version as `X.Y.Z-snapshot`; the sha goes in the middle.
           base=$(jq -r .version package.json)
-          version="${base}-${GITHUB_SHA::7}-snapshot"
+          version="${base%-snapshot}-${GITHUB_SHA::7}-snapshot"
           echo "Snapshot version: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
