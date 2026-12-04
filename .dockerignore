@@ -29,5 +29,6 @@ tests/_playwrightConfig/testData/staticDataIds.json
 .github/
 .vscode/
 .claude/
+charts/
 Dockerfile
 .dockerignore
