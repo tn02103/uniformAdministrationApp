@@ -13,7 +13,7 @@ const nextConfig = {
         turbopackFileSystemCacheForDev: true,
     },
     reactCompiler: true,
-    allowedDevOrigins: JSON.parse(process.env.NEXT_PUBLIC_DEV_ORIGIN || "[]"),
+    allowedDevOrigins: JSON.parse(process.env.DEV_ORIGINS || "[]"),
 }
 
 export default nextConfig;
