@@ -117,6 +117,33 @@ describe("updateAnonymizationConfig", () => {
         });
     });
 
+    describe("with only soft deleted resignation process templates", () => {
+        beforeEach(async () => {
+            await prisma.assosiationConfiguration.update({
+                where: { assosiationId: staticData.fk_assosiation },
+                data: { resignationProcessEnabled: false },
+            });
+            await prisma.resignationProcessTemplate.updateMany({
+                where: { fk_assosiation: staticData.fk_assosiation },
+                data: { deletedAt: new Date(), defaultProcess: false },
+            });
+        });
+        afterEach(async () => {
+            await staticData.cleanup.resignationProcessTemplate();
+        });
+
+        it("should reject enabling the resignation process when soft deleted templates are counted as usable", async () => {
+            await expect(
+                updateAnonymizationConfig({ resignationProcessEnabled: true })
+            ).rejects.toThrow("Resignation process can not be enabled without any process template");
+
+            const dbRecord = await prisma.assosiationConfiguration.findUniqueOrThrow({
+                where: { assosiationId: staticData.fk_assosiation },
+            });
+            expect(dbRecord.resignationProcessEnabled).toBe(false);
+        });
+    });
+
     it("should update anonymizationMode to AFTER_DAYS with valid delay", async () => {
         const result = await updateAnonymizationConfig({
             anonymizationMode: "AFTER_DAYS",

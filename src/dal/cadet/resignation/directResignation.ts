@@ -30,7 +30,7 @@ export const resignMemberDirectly = async (data: ReturnCadetDirectlyInput) =>
         if (config.resignationProcessEnabled) {
             // Without any template a process can not be started, so a direct resignation is the only option.
             const templateCount = await prisma.resignationProcessTemplate.count({
-                where: { fk_assosiation: assosiation },
+                where: { fk_assosiation: assosiation, deletedAt: null },
             });
             if (templateCount > 0) {
                 throw new Error("Direct cadet return is disabled when resignation process is enabled");

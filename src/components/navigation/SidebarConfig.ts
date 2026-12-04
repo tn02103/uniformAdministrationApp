@@ -48,7 +48,7 @@ export const NavbarLinkConfig: (NavbarLink | NavbarGroup)[] = [
             {
                 key: "storage",
                 href: "/uniform/storage",
-                requiredRole: AuthRole.inspector,
+                requiredRole: AuthRole.user,
                 isRoute: (pathname) => (/^\/\w{2}\/app\/uniform\/storage/.test(pathname)),
             },
         ]
@@ -67,7 +67,7 @@ export const NavbarLinkConfig: (NavbarLink | NavbarGroup)[] = [
             {
                 key: "deficiencyType",
                 href: "/inspection/deficiencyType",
-                requiredRole: AuthRole.inspector,
+                requiredRole: AuthRole.materialManager,
                 isRoute: (pathname) => (/^\/\w{2}\/app\/inspection\/deficiencyType/.test(pathname)),
             },
         ]
@@ -81,7 +81,7 @@ export const NavbarLinkConfig: (NavbarLink | NavbarGroup)[] = [
                 key: "uniform",
                 href: "/admin/uniform",
                 requiredRole: AuthRole.materialManager,
-                isRoute: (pathname) => (/^\/\w{2}\/app\/admin\/uniform/.test(pathname)),
+                isRoute: (pathname) => (/^\/\w{2}\/app\/admin\/uniform\/?$/.test(pathname)),
             },
             {
                 key: "uniformSizes",
@@ -98,13 +98,13 @@ export const NavbarLinkConfig: (NavbarLink | NavbarGroup)[] = [
             {
                 key: "user",
                 href: "/admin/user",
-                requiredRole: AuthRole.materialManager,
+                requiredRole: AuthRole.admin,
                 isRoute: (pathname) => (/^\/\w{2}\/app\/admin\/user/.test(pathname)),
             },
             {
                 key: "orgSettings",
                 href: "/admin/settings",
-                requiredRole: AuthRole.materialManager,
+                requiredRole: AuthRole.admin,
                 isRoute: (pathname) => (/^\/\w{2}\/app\/admin\/settings/.test(pathname)),
             }
         ]
@@ -120,7 +120,7 @@ export const NavbarLinkConfig: (NavbarLink | NavbarGroup)[] = [
         key: "redirects",
         icon: faLink,
         href: "/redirects",
-        requiredRole: AuthRole.materialManager,
+        requiredRole: AuthRole.admin,
         isRoute: (pathname) => (/^\/\w{2}\/app\/redirects/.test(pathname)),
     }
 ];

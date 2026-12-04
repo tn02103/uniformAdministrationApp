@@ -33,7 +33,11 @@ export const getClosedInspectionList = async (): Promise<ClosedInspectionSummary
                        (SELECT COUNT(c.id)
                           FROM base.cadet c
                          WHERE c.fk_assosiation = i.fk_assosiation
-                           AND (c.deleted_at IS NULL OR to_char(c.deleted_at, 'YYYY-MM-DD') > i.date)) AS "activeCadets",
+                           AND c.date_created <= i.date::date
+                           AND (c.resigned_at IS NULL
+                             OR c.resigned_at > (i.date || ' ' || COALESCE(i.time_end, '23:59'))::timestamp)
+                           AND (c.deleted_at IS NULL
+                             OR c.deleted_at > (i.date || ' ' || COALESCE(i.time_end, '23:59'))::timestamp)) AS "activeCadets",
                        (SELECT COUNT(ic2.id)
                           FROM inspection.cadet_inspection ic2
                          WHERE ic2.fk_inspection = i.id

@@ -172,4 +172,22 @@ describe('InlineEditInputFormField', () => {
         
         expect(onSaveMock).toHaveBeenCalledWith('Updated Value');
     });
+
+    it('can not enter the editable state when disabled', async () => {
+        const user = userEvent.setup();
+        render(
+            <InlineEditInputFormField
+                value="Test Value"
+                onValueChange={vi.fn()}
+                label="Test Label"
+                name="testName"
+                disabled
+            />
+        );
+
+        const editButton = screen.getByRole('button', { name: /edit/i });
+        expect(editButton).toBeDisabled();
+        await user.click(editButton);
+        expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    });
 });

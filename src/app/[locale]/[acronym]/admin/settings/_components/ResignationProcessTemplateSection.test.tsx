@@ -1,12 +1,18 @@
 import { updateAssosiationAnonymizationConfig } from "@/dal/assosiation";
-import { deleteResignationChecklistItemTemplate } from "@/dal/cadet/resignation/checklistTemplate";
+import {
+    changeResignationChecklistItemTemplateSortOrder,
+    createResignationChecklistItemTemplate,
+    deleteResignationChecklistItemTemplate,
+    updateResignationChecklistItemTemplate,
+} from "@/dal/cadet/resignation/checklistTemplate";
 import {
     createResignationProcessTemplate,
     deleteResignationProcessTemplate,
     updateResignationProcessTemplate,
 } from "@/dal/cadet/resignation/processTemplate";
 import { ResignationChecklistItemTemplate, ResignationProcessTemplate } from "@/prisma/client";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { toast } from "react-toastify";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { ResignationProcessTemplateSection } from "./ResignationProcessTemplateSection";
@@ -28,7 +34,7 @@ vi.mock("@/dal/cadet/resignation/checklistTemplate", () => ({
 
 // Render TemplateCard as a simple stub so we can assert disabled/enabled state
 vi.mock("./TemplateCard", () => ({
-    TemplateCard: vi.fn(({ template, disabled, onDelete, onToggleDefault, onRename, onDeleteChecklistItem }) => (
+    TemplateCard: vi.fn(({ template, disabled, onDelete, onToggleDefault, onRename, onDeleteChecklistItem, onAddChecklistItem, onRenameChecklistItem, onChecklistSortOrder }) => (
         <div data-testid={`template-card-${template.id}`} data-disabled={String(disabled)}>
             <span>{template.name}</span>
             {!disabled && (
@@ -39,6 +45,11 @@ vi.mock("./TemplateCard", () => ({
                     {template.checklistItemTemplates.map((item: ResignationChecklistItemTemplate) => (
                         <button key={item.id} onClick={() => onDeleteChecklistItem(item.id)}>delete-item-{item.id}</button>
                     ))}
+                    <button onClick={() => onAddChecklistItem(template.id, "New item")}>add-item-{template.id}</button>
+                    {template.checklistItemTemplates.map((item: ResignationChecklistItemTemplate) => (
+                        <button key={item.id} onClick={() => onRenameChecklistItem(item.id, "Renamed item")}>rename-item-{item.id}</button>
+                    ))}
+                    <button onClick={() => onChecklistSortOrder([...template.checklistItemTemplates].reverse(), template.checklistItemTemplates[0]?.id)}>reorder-{template.id}</button>
                 </>
             )}
         </div>
@@ -276,5 +287,111 @@ describe("<ResignationProcessTemplateSection />", () => {
         render(<ResignationProcessTemplateSection {...defaultProps} />);
         await user.click(screen.getByRole("button", { name: /rename-tpl-1/i }));
         expect(updateResignationProcessTemplate).toHaveBeenCalledWith({ id: "tpl-1", name: "Renamed" });
+    });
+
+    describe("error handling and remaining handlers", () => {
+        const confirmDeleteTemplate = async () => {
+            const { useModal } = await import("@/components/modals/modalProvider");
+            await user.click(screen.getByRole("button", { name: /delete-tpl-1/i }));
+            const { simpleWarningModal } = vi.mocked(useModal)();
+            await act(async () => {
+                vi.mocked(simpleWarningModal).mock.calls[0][0].primaryFunction();
+            });
+        };
+
+        afterEach(() => vi.clearAllMocks());
+
+        it("shows a specific error and keeps the card when the template has active processes", async () => {
+            vi.mocked(deleteResignationProcessTemplate).mockRejectedValue(new Error("Cannot delete template with active return processes"));
+            render(<ResignationProcessTemplateSection {...defaultProps} />);
+
+            await confirmDeleteTemplate();
+
+            await waitFor(() => expect(toast.error).toHaveBeenCalledWith("admin.settings.resignationProcess.delete.activeProcessError"));
+            expect(screen.getByTestId("template-card-tpl-1")).toBeInTheDocument();
+        });
+
+        it("shows a generic error when deleting the template fails for another reason", async () => {
+            vi.mocked(deleteResignationProcessTemplate).mockRejectedValue(new Error("unknown"));
+            render(<ResignationProcessTemplateSection {...defaultProps} />);
+
+            await confirmDeleteTemplate();
+
+            await waitFor(() => expect(toast.error).toHaveBeenCalledWith("admin.settings.resignationProcess.delete.error"));
+        });
+
+        it("toggles the default flag of a template", async () => {
+            render(<ResignationProcessTemplateSection {...defaultProps} />);
+
+            await user.click(screen.getByRole("button", { name: /toggle-default-tpl-1/i }));
+            expect(updateResignationProcessTemplate).toHaveBeenCalledWith({ id: "tpl-1", defaultProcess: true });
+
+            await user.click(screen.getByRole("button", { name: /toggle-default-tpl-2/i }));
+            expect(updateResignationProcessTemplate).toHaveBeenCalledWith({ id: "tpl-2", defaultProcess: false });
+        });
+
+        it("shows an error toast when updating a template fails", async () => {
+            vi.mocked(updateResignationProcessTemplate).mockRejectedValue(new Error("failed"));
+            render(<ResignationProcessTemplateSection {...defaultProps} />);
+
+            await user.click(screen.getByRole("button", { name: /toggle-default-tpl-1/i }));
+
+            await waitFor(() => expect(toast.error).toHaveBeenCalledWith("admin.settings.resignationProcess.update.error"));
+        });
+
+        it("shows an error toast and no form change when creating a template fails", async () => {
+            vi.mocked(createResignationProcessTemplate).mockRejectedValue(new Error("failed"));
+            render(<ResignationProcessTemplateSection {...defaultProps} />);
+
+            await user.click(screen.getByRole("button", { name: /addTemplate/i }));
+            await user.click(screen.getByRole("button", { name: /submit-create/i }));
+
+            await waitFor(() => expect(toast.error).toHaveBeenCalledWith("admin.settings.resignationProcess.create.error"));
+            expect(screen.getAllByTestId(/template-card-/)).toHaveLength(2);
+        });
+
+        it("adds a checklist item and shows the returned templates", async () => {
+            vi.mocked(createResignationChecklistItemTemplate).mockResolvedValue([tpl1, { ...tpl2, name: "Beta updated" }] as never);
+            render(<ResignationProcessTemplateSection {...defaultProps} />);
+
+            await user.click(screen.getByRole("button", { name: /add-item-tpl-2/i }));
+
+            expect(createResignationChecklistItemTemplate).toHaveBeenCalledWith({ resignationProcessTemplateId: "tpl-2", label: "New item" });
+            expect(await screen.findByText("Beta updated")).toBeInTheDocument();
+        });
+
+        it("renames a checklist item", async () => {
+            vi.mocked(updateResignationChecklistItemTemplate).mockResolvedValue([tpl1, tpl2] as never);
+            render(<ResignationProcessTemplateSection {...defaultProps} />);
+
+            await user.click(screen.getByRole("button", { name: /rename-item-ci-1/i }));
+
+            expect(updateResignationChecklistItemTemplate).toHaveBeenCalledWith({ id: "ci-1", label: "Renamed item" });
+        });
+
+        it("changes the sort order with the new index of the moved item", async () => {
+            const checklistItem2 = { ...checklistItem1, id: "ci-2", label: "Return jacket", sortOrder: 1 };
+            const tplWithTwoItems = { ...tpl1, checklistItemTemplates: [checklistItem1, checklistItem2] };
+            vi.mocked(changeResignationChecklistItemTemplateSortOrder).mockResolvedValue([tplWithTwoItems, tpl2] as never);
+            render(<ResignationProcessTemplateSection initialTemplates={[tplWithTwoItems, tpl2]} resignationProcessEnabled={true} />);
+
+            // moves ci-1 behind ci-2
+            await user.click(screen.getByRole("button", { name: /reorder-tpl-1/i }));
+
+            expect(changeResignationChecklistItemTemplateSortOrder).toHaveBeenCalledWith({ checklistItemId: "ci-1", newPosition: 1 });
+        });
+
+        it.each([
+            ["adding", /add-item-tpl-1/i, createResignationChecklistItemTemplate, "admin.settings.resignationProcess.checklist.create.error"],
+            ["renaming", /rename-item-ci-1/i, updateResignationChecklistItemTemplate, "admin.settings.resignationProcess.checklist.update.error"],
+            ["reordering", /reorder-tpl-1/i, changeResignationChecklistItemTemplateSortOrder, "admin.settings.resignationProcess.checklist.sortOrder.error"],
+        ] as const)("shows an error toast when %s a checklist item fails", async (_action, buttonName, dalFunction, errorKey) => {
+            vi.mocked(dalFunction).mockRejectedValue(new Error("failed"));
+            render(<ResignationProcessTemplateSection {...defaultProps} />);
+
+            await user.click(screen.getByRole("button", { name: buttonName }));
+
+            await waitFor(() => expect(toast.error).toHaveBeenCalledWith(errorKey));
+        });
     });
 });
