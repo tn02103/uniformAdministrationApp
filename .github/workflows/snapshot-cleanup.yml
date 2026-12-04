@@ -1,0 +1,82 @@
+# Deletes Dev snapshot versions (tags ending in `-snapshot`) older than RETENTION_DAYS from the image and chart
+# packages on GHCR. Release versions are never deleted: a version is only deleted if it has tags and ALL of them are
+# snapshot tags, so untagged versions (e.g. parts of a multi-platform image) are kept as well.
+# The newest KEEP_LATEST snapshots are always kept, so the version running on Dev never disappears.
+# Runs after every Dev snapshot (dev-snapshot.yml) and daily (schedules only run on the default branch).
+name: Clean up snapshots
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only list what would be deleted.
+        type: boolean
+        default: true
+  schedule:
+    - cron: '23 3 * * *'
+
+permissions: {}
+
+concurrency:
+  group: snapshot-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Clean up ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - uniform-administration
+          - charts/uniform-administration
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PACKAGE: ${{ matrix.package }}
+      RETENTION_DAYS: 30
+      KEEP_LATEST: 5
+      DRY_RUN: ${{ inputs.dry-run == true }}
+    steps:
+      - name: Delete old snapshots
+        run: |
+          owner="$GITHUB_REPOSITORY_OWNER"
+          case "$(gh api "/users/$owner" --jq .type)" in
+            Organization) base="/orgs/$owner" ;;
+            *) base="/users/$owner" ;;
+          esac
+          package=$(jq -rn --arg p "$PACKAGE" '$p | @uri')
+          url="$base/packages/container/$package/versions"
+
+          if ! gh api --paginate "$url" --jq '.[] | @json' > versions.jsonl 2> error.txt; then
+            if grep -q "HTTP 404" error.txt; then
+              echo "Package $PACKAGE does not exist yet, nothing to clean up."
+              exit 0
+            fi
+            cat error.txt
+            exit 1
+          fi
+
+          cutoff=$(date -u -d "-$RETENTION_DAYS days" +%Y-%m-%dT%H:%M:%SZ)
+          jq -r -s --arg cutoff "$cutoff" --argjson keep "$KEEP_LATEST" '
+            map(select(
+              (.metadata.container.tags | length) > 0
+              and all(.metadata.container.tags[]; endswith("-snapshot"))
+            ))
+            | sort_by(.created_at) | reverse | .[$keep:]
+            | map(select(.created_at < $cutoff))
+            | .[] | "\(.id) \(.created_at) \(.metadata.container.tags | join(","))"
+          ' versions.jsonl > delete.txt
+
+          echo "$(wc -l < versions.jsonl) versions in $PACKAGE; snapshots created before $cutoff (keeping the newest $KEEP_LATEST): $(wc -l < delete.txt)"
+          while read -r id created tags; do
+            if [[ "$DRY_RUN" == true ]]; then
+              echo "Would delete $tags ($created)"
+            else
+              echo "Deleting $tags ($created)"
+              gh api -X DELETE "$url/$id" --silent
+            fi
+          done < delete.txt
