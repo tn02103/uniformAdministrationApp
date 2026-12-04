@@ -59,6 +59,7 @@ export default function ActiveResignationProcesses({ membersWithActiveProcess }:
                 columns={tableColumns}
                 rowActions={rowActions}
                 getRowId={(row) => row.id}
+                noDataText={t('noDataActive')}
             />
             {openProcess && (
                 <ResignationProcessOffcanvas member={openProcess} onClose={() => setOpenProcessId(null)} />

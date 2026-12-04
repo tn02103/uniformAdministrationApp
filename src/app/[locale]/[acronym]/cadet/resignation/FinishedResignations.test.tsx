@@ -30,6 +30,19 @@ describe("<FinishedResignations />", () => {
         vi.mocked(anonymizeCadet).mockResolvedValue(undefined);
     });
 
+    it("shows a no-data row when there are no resigned members", () => {
+        render(<FinishedResignations finishedExitProcesses={[]} />);
+
+        expect(screen.getByTestId("div_noData")).toHaveTextContent("resignation.managementOverview.noDataFinished");
+    });
+
+    it("does not show the no-data row when there are resigned members", () => {
+        render(<FinishedResignations finishedExitProcesses={[member]} />);
+
+        expect(screen.getByText("Marie Becker")).toBeInTheDocument();
+        expect(screen.queryByTestId("div_noData")).not.toBeInTheDocument();
+    });
+
     const openDeleteModal = async () => {
         render(<FinishedResignations finishedExitProcesses={[member]} />);
         await userEvent.click(screen.getByRole("button", { name: "delete" }));

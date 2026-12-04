@@ -32,6 +32,8 @@ export type TableProps<T extends object> = {
     rowActions?: TableRowActions<T>;
     mobileActionBreakpoint?: "xs" | "sm" | "md" | "lg" | "xl" | "xxl";
     getRowId: (row: T) => string;
+    /** Text shown in a single full-width row when `data` is empty. No row is rendered if omitted. */
+    noDataText?: string;
 }
 export type TableRowProps<T extends object> = {
     row: T;

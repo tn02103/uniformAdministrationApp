@@ -996,6 +996,8 @@ export default {
             header: "Vereinsaustritte",
             headerActive: "Aktive Austrittsprozesse",
             headerFinished: "Abgeschlossene Austrittsprozesse",
+            noDataActive: "Derzeit befindet sich niemand im Austrittsprozess.",
+            noDataFinished: "Keine ausgetretenen Personen vorhanden. Gelöschte Personen werden hier nicht aufgeführt.",
             tableheaders:{
                 startDate: "Startdatum",
                 cadet: "Person",
