@@ -142,6 +142,7 @@ const prismaMock = {
         update: vi.fn(),
     },
     $executeRaw: vi.fn(),
+    $queryRaw: vi.fn(),
 };
 
 const prismaMockFull = {
