@@ -16,7 +16,7 @@ name: Dev snapshot
 on:
   push:
     branches:
-      - 'epic/#720-k3s-Deployment'
+      - 'develop'
   workflow_dispatch:
 
 permissions: {}
