@@ -8,7 +8,7 @@
 #
 # The image contains:
 #   /app          the prebuilt Next.js app (standalone output), started by the default CMD
-#   /app/migrate  Prisma CLI, schema, migrations and the bundled seed (see README "Docker")
+#   /app/migrate  Prisma CLI, schema, migrations and the bundled seed (see docs/image-and-chart.md)
 
 ARG NODE_IMAGE=node:24-bookworm-slim
 
