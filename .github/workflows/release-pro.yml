@@ -11,7 +11,7 @@
 #      snapshot if develop changed.
 # `dry-run` runs every step but tags, pushes, publishes and opens nothing.
 # If a job fails after the tag exists, use "Re-run failed jobs": a new run fails because vX.Y.Z exists.
-# See README, section "Releases".
+# How to release: docs/playbooks/release.md; failures: docs/playbooks/troubleshooting.md.
 name: Release Pro
 
 on:
