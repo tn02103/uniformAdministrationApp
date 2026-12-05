@@ -131,6 +131,9 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ steps.names.outputs.image }}:${{ inputs.version }}
+          # Written into package.json in the image, so /api/version shows the full version.
+          build-args: |
+            APP_VERSION=${{ inputs.version }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

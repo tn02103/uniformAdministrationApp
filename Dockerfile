@@ -4,6 +4,7 @@
 # all configuration comes from runtime env vars. The image is public, so it must never contain secrets.
 #
 #   docker build --platform linux/amd64 -t uniform-administration .
+#   docker build --platform linux/amd64 --build-arg APP_VERSION=2.8.2-a1b2c3d-snapshot -t uniform-administration .
 #
 # The image contains:
 #   /app          the prebuilt Next.js app (standalone output), started by the default CMD
@@ -31,7 +32,11 @@ RUN npm ci --no-audit --no-fund
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npx prisma generate \
+# Full published version (e.g. 2.8.2-a1b2c3d-snapshot), written into package.json before the build, so
+# /api/version shows exactly what runs. Empty (local builds) = package.json stays as it is.
+ARG APP_VERSION=""
+RUN if [ -n "$APP_VERSION" ]; then npm pkg set version="$APP_VERSION"; fi \
+    && npx prisma generate \
     && npm run build \
     # Seed as one plain ESM file, so the image needs neither tsx nor tests/.
     # bcrypt is native and stays external; it is installed with the migrate tools.
