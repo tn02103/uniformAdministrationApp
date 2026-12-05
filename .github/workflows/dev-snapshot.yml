@@ -133,5 +133,6 @@ jobs:
     name: Clean up old snapshots
     needs: publish
     permissions:
+      contents: read
       packages: write
     uses: ./.github/workflows/snapshot-cleanup.yml

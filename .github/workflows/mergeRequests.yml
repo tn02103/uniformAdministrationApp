@@ -7,6 +7,8 @@ permissions:
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # The Beta release (release-beta.yml) runs exactly these checks on the commit it tags.
+  workflow_call:
 
 jobs:
   # Stage 1: Testing and Linting
