@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "uniform-administration.fullname" . }}
+  labels:
+    {{- include "uniform-administration.labels" . | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.env }}
+  {{ $key }}: {{ toString $value | quote }}
+  {{- end }}
