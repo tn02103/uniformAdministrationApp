@@ -19,6 +19,7 @@ IRON_SESSION_COOKIE_NAME=name of the ironSession cookie
 IRON_SESSION_KEY=complex password at least 32 characters long
 REFRESH_TOKEN_KEY=secret to generate refreshtoken at least 32 characters long
 DEFAULT_REDIRECT_URL=optional fallback target of /api/redirects
+CRON_SECRET=bearer token of the cron routes (/api/cron/*), at least 32 characters: `openssl rand -hex 32`. Without it the cron routes answer 503 and do nothing
 EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASSWORD=SMTP server for outgoing mails
 USER_PASSWORD=password used in db Seed
 TEST_USER_PASSWORD=password used by tests
@@ -76,6 +77,8 @@ The chart in `charts/uniform-administration` deploys the image with a Deployment
   - `migration.mode: reset` resets the database and seeds it on every pod start (Dev only; requires `replicaCount: 1`).
 - Probes: liveness uses `/api/version` (no database), so a database outage never restarts the pod. Readiness uses `/api/health/ready`: it answers `200` only while the database responds within 2 seconds, otherwise `503`, and the pod gets no traffic.
 - `strategy` defaults to `Recreate`. Set it to `RollingUpdate` for zero-downtime updates; migrations must then be compatible with the version still running.
+- CronJob `<release>-anonymize` (`cronJobs.anonymization`, on by default): once a day it sends `POST /api/cron/anonymize` to the Service (cluster-internal) with `Authorization: Bearer $CRON_SECRET`. The route anonymizes resigned members of organisations with anonymization mode `AFTER_DAYS` once their waiting period has passed. **`existingSecret` must contain the key `CRON_SECRET`**, otherwise the job's pod does not start. The job fails on any non-2xx answer; its log shows the counts of the run. To trigger a run by hand: `kubectl create job --from=cronjob/<release>-anonymize anonymize-manual`.
+- `ingress.blockCronRoutes` (on by default) blocks `/api/cron/*` at the Ingress with a Traefik Middleware: requests from outside get `404`, only the CronJobs inside the cluster reach the cron routes. It needs Traefik with the `kubernetescrd` provider; the chart refuses to render it with another `ingress.className`. `CRON_SECRET` stays the primary protection.
 - `version` and `appVersion` in `Chart.yaml` are placeholders: CI sets both to the app version when it publishes the chart.
 - The chart sets the env var `APP_VERSION` to the image tag. The app shows it (and `/api/version` returns it); without it, the app falls back to `package.json`. A Pro release reuses the beta image, so this is how it shows `2.9.0` instead of `2.9.0-beta.2`.
 

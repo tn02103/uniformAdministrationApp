@@ -25,6 +25,9 @@ fullnameOverride: ""
 #   REFRESH_TOKEN_KEY                   at least 32 characters
 #   NEXT_SERVER_ACTIONS_ENCRYPTION_KEY  one per stage: `openssl rand -base64 32`
 #   EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASSWORD (if mails are sent)
+#   CRON_SECRET                         bearer token of the cron routes, at least 32 characters:
+#                                       `openssl rand -hex 32`. Required if cronJobs.anonymization.enabled;
+#                                       without it the app disables the cron routes.
 #   USER_PASSWORD                       only for migration.mode=reset: password of the seeded users
 existingSecret: ""
 
@@ -52,6 +55,31 @@ strategy: Recreate
 # Empty = Kubernetes defaults (25% / 25%).
 rollingUpdate: {}
 
+cronJobs:
+  anonymization:
+    # -- Create the CronJob that anonymizes resigned members after the waiting period of their organisation
+    # (anonymizationMode AFTER_DAYS). It calls POST /api/cron/anonymize through the Service with the key
+    # CRON_SECRET of existingSecret, which must exist.
+    enabled: true
+    # -- Cron schedule. Once a day is enough: the waiting period is counted in days.
+    schedule: "0 3 * * *"
+    # -- Time zone of the schedule. Empty = time zone of the kube-controller-manager (usually UTC).
+    timeZone: Europe/Berlin
+    # -- Seconds a missed run may still start late (e.g. after a cluster outage). Later, it is skipped until the next day.
+    startingDeadlineSeconds: 3600
+    # -- Retries of a failed run. The job is idempotent, so a retry only picks up what is left.
+    backoffLimit: 2
+    # -- Seconds until a run is stopped. Keep it above 900: the app allows one run 15 minutes.
+    activeDeadlineSeconds: 1200
+    # -- Finished jobs that are kept, to read their logs.
+    successfulJobsHistoryLimit: 3
+    # -- Failed jobs that are kept, to read their logs.
+    failedJobsHistoryLimit: 3
+    # -- Resources of the job container. It only sends one HTTP request.
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 128Mi }
+
 # -- Number of app pods. Must be 1 with migration.mode=reset, because every pod resets the database.
 replicaCount: 1
 
@@ -77,6 +105,11 @@ ingress:
   tlsSecretName: ""
   # -- Extra annotations, e.g. traefik.ingress.kubernetes.io/router.middlewares.
   annotations: {}
+  # -- Block /api/cron/* at the Ingress (404), so the cron routes can only be called from inside the cluster.
+  # The CronJobs call the Service directly and are not affected. Needs Traefik with the kubernetescrd provider:
+  # it creates a Traefik Middleware and a second Ingress for /api/cron. Middlewares from `annotations` are kept.
+  # The bearer token CRON_SECRET stays the primary protection of the cron routes.
+  blockCronRoutes: true
 
 probes:
   # Liveness calls GET /api/version: no database, no auth. A database outage therefore never restarts the pod.
