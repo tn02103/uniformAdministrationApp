@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db";
 import { AnonymizationMode, CadetStatus } from "@/prisma/client";
 import dayjs from "@/lib/dayjs";
 import { StaticData } from "../../../../tests/_playwrightConfig/testData/staticDataLoader";
+import { SCHEDULED_ANONYMIZATION_SECOND_ORG_INDEX } from "../../../../vitest/dal-integration-constants";
+import { staticData } from "../../../../vitest/setup-dal-integration";
 import { ANONYMIZED_CADET_NAME, __unsecuredAnonymizeCadet } from "./anonymize";
 import { __unsecuredRunScheduledAnonymization } from "./scheduledAnonymization";
 
@@ -10,8 +12,8 @@ vi.mock("./anonymize", async (importOriginal) => {
     return { ...actual, __unsecuredAnonymizeCadet: vi.fn(actual.__unsecuredAnonymizeCadet) };
 });
 
-const staticData = new StaticData(0);
-const wrongOrg = new StaticData(1);
+// The job changes a second org, so it gets its own one instead of the shared (read-only) wrong org.
+const wrongOrg = new StaticData(SCHEDULED_ANONYMIZATION_SECOND_ORG_INDEX);
 const { ids } = staticData;
 
 const delayDays = 30;
@@ -51,6 +53,18 @@ const expectNotAnonymized = async (data: StaticData, cadetId: string) => {
 };
 
 describe("<__unsecuredRunScheduledAnonymization> Integration Tests", () => {
+    beforeAll(async () => {
+        await wrongOrg.resetData();
+
+        // The job handles every org in the database. Other test files run in parallel and may set
+        // their own org to AFTER_DAYS, so the job is restricted to the two orgs of this file.
+        const findMany = prisma.assosiationConfiguration.findMany.bind(prisma.assosiationConfiguration);
+        vi.spyOn(prisma.assosiationConfiguration, "findMany").mockImplementation(((args: Parameters<typeof findMany>[0]) =>
+            findMany({
+                ...args,
+                where: { ...args?.where, assosiationId: { in: [staticData.fk_assosiation, wrongOrg.fk_assosiation] } },
+            })) as typeof findMany);
+    });
     beforeEach(async () => {
         vi.clearAllMocks();
         await staticData.cleanup.cadet();
@@ -64,9 +78,9 @@ describe("<__unsecuredRunScheduledAnonymization> Integration Tests", () => {
     });
     afterAll(async () => {
         await staticData.cleanup.cadet();
-        await wrongOrg.cleanup.cadet();
         await setConfig(staticData, staticData.data.assosiationConfiguration.anonymizationMode, staticData.data.assosiationConfiguration.anonymizationDelayDays);
-        await setConfig(wrongOrg, wrongOrg.data.assosiationConfiguration.anonymizationMode, wrongOrg.data.assosiationConfiguration.anonymizationDelayDays);
+        await wrongOrg.cleanup.removeAssosiation();
+        vi.restoreAllMocks();
     });
 
     it("anonymizes a member once the waiting period after the process was finished has passed", async () => {

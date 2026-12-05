@@ -19,12 +19,19 @@ export default defineConfig({
     /* amount of allowed failures */
     maxFailures: process.env.CI ? 5: undefined,
     fullyParallel: process.env.CI ? false : true,
-    /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-    reporter: [
-        ['dot'],
-        ['html'],
-        ['json', { outputFile: 'playwright-report/json/report.json' }],
-    ],
+    /* Reporter to use. See https://playwright.dev/docs/test-reporters
+     * On CI the tests run in shards: each shard writes a blob report, which the
+     * workflow merges into one html + json report afterwards. */
+    reporter: process.env.CI
+        ? [
+            ['dot'],
+            ['blob'],
+        ]
+        : [
+            ['dot'],
+            ['html'],
+            ['json', { outputFile: 'playwright-report/json/report.json' }],
+        ],
     /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
     use: {
         /* Base URL to use in actions like `await page.goto('/')`. */

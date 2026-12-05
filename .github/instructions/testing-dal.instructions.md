@@ -10,7 +10,7 @@ applyTo: src/dal/**/*.test.ts, src/dal/**/*.integration.test.ts
 |---|---|---|
 | DB | Mocked (prisma-mock) | Real PostgreSQL |
 | Speed | ~1000× faster | Slower |
-| Parallelism | `fileParallelism: true` | `fileParallelism: false` (sequential) |
+| Parallelism | `fileParallelism: true` | Parallel forks, one org per worker (`MAX_FORKS`) |
 | Command | `npm run test:dal:unit` | `npm run test:dal:integration` |
 | Config | `vitest.dal-unit.config.ts` | `vitest.dal-integration.config.ts` |
 | Setup file | `vitest/setup-dal-unit.ts` | `vitest/setup-dal-integration.ts` |
@@ -66,20 +66,35 @@ test('returns uniform by id', async () => {
 Use `afterEach(() => vi.clearAllMocks())` to reset call counts between tests.
 
 ## Integration Test Setup
-Use the `StaticData` system (see `database.instructions.md` for full details).
+Integration test files run in parallel. Like the e2e workers, every Vitest worker gets its own
+organisation, so tests must take their data from `vitest/setup-dal-integration.ts`
+(see `database.instructions.md` for the `StaticData` system):
+
+- `staticData` — the worker's own org (index `VITEST_POOL_ID`, 1..`MAX_FORKS`). It is reset
+  before every test file and removed afterwards by the setup file; the session mock uses it.
+- `wrongAssosiation` — a second org (index 0) shared by all workers for cross-org checks.
+  It is created once in `vitest/setup-dal-integration-global.ts`. **Read-only**: never modify,
+  reset or remove it in a test.
+
 ```typescript
-import { StaticData } from 'tests/_playwrightConfig/testData/staticDataLoader';
+import { staticData, wrongAssosiation } from '../../../vitest/setup-dal-integration';
 
-const staticData = new StaticData(0);
-
-beforeAll(async () => { await staticData.resetData(); });
-afterAll(async () => { await staticData.cleanup.removeOrganisation(); });
+afterEach(() => staticData.cleanup.inspection()); // restore what the tests changed
 
 test('returns only own org data', async () => {
     const result = await getUniformItem({ uniformId: staticData.ids.uniformIds[0][0] });
     expect(result?.id).toBe(staticData.ids.uniformIds[0][0]);
 });
 ```
+
+Never create `new StaticData(<index>)` in an integration test and never hardcode an index or
+values derived from it (ids, `homepage0`, …) — they differ per worker. Pass `staticData.index`
+to helpers that take an index, and strip index-dependent values before snapshots.
+
+Only org indices 0..9 exist (acronym `test${index}`, max. 5 characters): 0 is the wrong org,
+1..8 the workers, 9 is reserved for `scheduledAnonymization.integration.test.ts` (it changes a
+second org). Queries in tests must be scoped to the worker's orgs — never compare data of the
+whole table, other workers change their orgs at the same time.
 
 ## File Placement
 Tests live alongside the function file:
@@ -92,9 +107,9 @@ src/dal/uniform/item/
 
 ## Key Rules
 - Use `vi.fn()`, `vi.mock()`, `vi.clearAllMocks()` — **never** `jest.*` equivalents
-- Every integration test must call `staticData.resetData()` in `beforeAll` — never assume DB state
-- Integration tests run sequentially (`fileParallelism: false`) — do NOT add parallelism
-- Always assert that queries scoped to org A do NOT return records from org B (use a second `StaticData` instance with a different index)
+- The worker's data is reset before every test file — restore anything a test changes (`afterEach` cleanup/reset) so later tests in the same file start clean
+- Never touch data of other orgs than the worker's `staticData`: other workers run at the same time
+- Always assert that queries scoped to org A do NOT return records from org B (use `wrongAssosiation`)
 - Session is mocked in unit and integration tests. Default role is `materialManager`, but can be overwritten via `global.__ROLE__`
 - New feature: every acceptance criterion must have at least one test
 - Changed requirement: update existing tests so they reflect the new expected behaviour

@@ -1,25 +1,21 @@
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
-import { StaticData } from "../../../../tests/_playwrightConfig/testData/staticDataLoader";
+import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
 import { updateDeficiency } from "./update";
 
-const staticData = new StaticData(0);
-const otherOrg = new StaticData(1);
+const otherOrg = wrongAssosiation;
 
 describe('updateDeficiency Integration Tests', () => {
     beforeAll(async () => {
         global.__ROLE__ = AuthRole.inspector;
         await staticData.resetData();
-        await otherOrg.resetData();
     });
     afterAll(async () => {
         global.__ROLE__ = undefined;
         await staticData.cleanup.removeAssosiation();
-        await otherOrg.cleanup.removeAssosiation();
     });
     afterEach(async () => {
         await staticData.resetData();
-        await otherOrg.resetData();
     });
 
     it('updates comment and description on a deficiency', async () => {

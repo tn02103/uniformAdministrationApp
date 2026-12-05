@@ -9,7 +9,6 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     "number": 1100,
     "owner": {
       "firstname": "Maik",
-      "id": "0081c5d0-713b-4c4f-a2c3-81ec497acb29",
       "lastname": "Finkel",
     },
     "storageUnit": null,
@@ -25,7 +24,6 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     "number": 1101,
     "owner": {
       "firstname": "Maik",
-      "id": "0081c5d0-713b-4c4f-a2c3-81ec497acb29",
       "lastname": "Finkel",
     },
     "storageUnit": null,
@@ -41,7 +39,6 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     "number": 1102,
     "owner": {
       "firstname": "Maik",
-      "id": "0081c5d0-713b-4c4f-a2c3-81ec497acb29",
       "lastname": "Finkel",
     },
     "storageUnit": null,
@@ -117,7 +114,6 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     "number": 1108,
     "owner": null,
     "storageUnit": {
-      "id": "003984d9-17ac-423d-b5d9-8f9473c225d5",
       "name": "Kiste 01",
     },
     "type": {
@@ -132,7 +128,6 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     "number": 1109,
     "owner": null,
     "storageUnit": {
-      "id": "003984d9-17ac-423d-b5d9-8f9473c225d5",
       "name": "Kiste 01",
     },
     "type": {

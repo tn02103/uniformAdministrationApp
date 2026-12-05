@@ -1,11 +1,10 @@
 import { prisma } from "@/lib/db";
 import { AuthRole } from "@/lib/AuthRoles";
-import { StaticData } from "../../../../../tests/_playwrightConfig/testData/staticDataLoader";
+import { staticData, wrongAssosiation } from "../../../../../vitest/setup-dal-integration";
 import { createResignationProcessTemplate, getResignationProcessTemplateList, updateResignationProcessTemplate, deleteResignationProcessTemplate } from "./index";
 
-const staticData = new StaticData(0);
 const { ids } = staticData;
-const wrongOrg = new StaticData(1);
+const wrongOrg = wrongAssosiation;
 
 /** Finishes the only active process of template[0], so template[0] is only used by finished processes. */
 const finishActiveProcess = () => prisma.resignationProcess.update({
