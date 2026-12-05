@@ -1,0 +1,117 @@
+# Opens a PR in the ArgoCD repo that sets the version of the Beta or Pro app. Called by release-beta.yml and
+# release-pro.yml after publishing. Not triggered on its own.
+# The job runs in the GitHub Environment `beta` or `pro` (optional required reviewers or branch rules go there).
+# Configuration: README "Deployment" → "Configuration".
+#   vars.ARGOCD_REPO              ArgoCD repo, owner/name (shared with Dev)
+#   vars.ARGOCD_BETA_FILE         file in that repo that holds the Beta version
+#   vars.ARGOCD_PRO_FILE          file in that repo that holds the Pro version
+#   vars.ARGOCD_DEV_VERSION_PATH  optional, yq path of the version in those files (default .spec.source.targetRevision)
+#   vars.ARGOCD_BRANCH            optional, base branch of the PR (default: the repo's default branch)
+#   secrets.ARGOCD_TOKEN          fine-grained token, Contents and Pull requests read/write on the ArgoCD repo only
+#                                 (the same secret as for Dev)
+name: ArgoCD PR
+
+on:
+  workflow_call:
+    inputs:
+      stage:
+        description: beta or pro
+        required: true
+        type: string
+      version:
+        description: Version to set, e.g. 2.9.0-beta.1 or 2.9.0
+        required: true
+        type: string
+      dry-run:
+        description: Change and show the file, but push nothing and open no PR.
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  pr:
+    name: ArgoCD PR (${{ inputs.stage }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.stage }}
+    permissions: {}
+    env:
+      STAGE: ${{ inputs.stage }}
+      VERSION: ${{ inputs.version }}
+      DRY_RUN: ${{ inputs.dry-run }}
+      ARGOCD_REPO: ${{ vars.ARGOCD_REPO }}
+      ARGOCD_FILE: ${{ inputs.stage == 'pro' && vars.ARGOCD_PRO_FILE || vars.ARGOCD_BETA_FILE }}
+      ARGOCD_VERSION_PATH: ${{ vars.ARGOCD_DEV_VERSION_PATH || '.spec.source.targetRevision' }}
+      ARGOCD_BRANCH: ${{ vars.ARGOCD_BRANCH }}
+      HAS_TOKEN: ${{ secrets.ARGOCD_TOKEN != '' }}
+    steps:
+      - name: Check configuration
+        run: |
+          missing=()
+          [[ "$STAGE" == beta || "$STAGE" == pro ]] || { echo "::error::stage must be beta or pro, got '$STAGE'"; exit 1; }
+          [[ -n "$ARGOCD_REPO" ]] || missing+=("variable ARGOCD_REPO")
+          [[ -n "$ARGOCD_FILE" ]] || missing+=("variable ARGOCD_${STAGE^^}_FILE")
+          [[ "$HAS_TOKEN" == true ]] || missing+=("secret ARGOCD_TOKEN")
+          if (( ${#missing[@]} )); then
+            echo "::error::Missing configuration: ${missing[*]}. See README, section 'Deployment'."
+            exit 1
+          fi
+
+      - name: Check out ArgoCD repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.ARGOCD_REPO }}
+          ref: ${{ vars.ARGOCD_BRANCH }}
+          token: ${{ secrets.ARGOCD_TOKEN }}
+          path: argocd
+
+      - name: Open PR
+        working-directory: argocd
+        env:
+          GH_TOKEN: ${{ secrets.ARGOCD_TOKEN }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}/tree/v${{ inputs.version }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          label="${STAGE^}"
+          if [[ ! -f "$ARGOCD_FILE" ]]; then
+            echo "::error::$ARGOCD_FILE does not exist in $ARGOCD_REPO"
+            exit 1
+          fi
+          current=$(yq "$ARGOCD_VERSION_PATH" "$ARGOCD_FILE")
+          # The path must already exist: never add a new key somewhere ArgoCD does not read it.
+          if [[ "$current" == null ]]; then
+            echo "::error::$ARGOCD_VERSION_PATH not found in $ARGOCD_FILE"
+            exit 1
+          fi
+          if [[ "$current" == "$VERSION" ]]; then
+            echo "$label is already on $VERSION, no PR needed."
+            echo "$label already on \`$VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          base=$(git rev-parse --abbrev-ref HEAD)
+          branch="uniform-administration/$STAGE-$VERSION"
+          title="$label: uniform-administration $VERSION"
+          git switch -c "$branch"
+          yq -i "$ARGOCD_VERSION_PATH = strenv(VERSION)" "$ARGOCD_FILE"
+          git diff
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$ARGOCD_FILE"
+          git commit -m "$title" -m "Release: $SOURCE"
+
+          if [[ "$DRY_RUN" == true ]]; then
+            echo "[dry-run] would push $branch and open PR '$title' against $base"
+            echo "$label: **dry-run**, would open a PR \`$current\` → \`$VERSION\` ($ARGOCD_REPO, \`$ARGOCD_FILE\`)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # The branch only ever holds this one commit; a re-run replaces it.
+          git push --force origin "$branch"
+          url=$(gh pr list --repo "$ARGOCD_REPO" --head "$branch" --state open --json url --jq '.[0].url')
+          if [[ -z "$url" ]]; then
+            url=$(gh pr create --repo "$ARGOCD_REPO" --base "$base" --head "$branch" --title "$title" \
+              --body "Sets $label to \`$VERSION\` (was \`$current\`)."$'\n\n'"Release: $SOURCE"$'\n'"Workflow run: $RUN")
+          fi
+          echo "$label: PR \`$current\` → \`$VERSION\`: $url" >> "$GITHUB_STEP_SUMMARY"
