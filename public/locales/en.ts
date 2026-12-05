@@ -1006,7 +1006,8 @@ export default {
                 todos: "Checklist items",
                 uniformAndMaterialReturned: "Uniform/ Material returned",
                 exitDate: "Exit date",
-                exitStartDate: "Exit start date"
+                exitStartDate: "Exit start date",
+                expectedAnonymization: "Expected deletion",
             },
             finished: {
                 header: "Completed exit processes",

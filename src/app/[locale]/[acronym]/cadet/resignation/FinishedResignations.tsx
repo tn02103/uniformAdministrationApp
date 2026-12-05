@@ -3,6 +3,7 @@ import { useModal } from "@/components/modals/modalProvider";
 import { Table } from "@/components/Tables/Table";
 import { anonymizeCadet } from "@/dal";
 import { TableColumns, TableRowActions } from "@/components/Tables/TableTypes";
+import { getAnonymizationDueDate, getResignationExitDate } from "@/lib/anonymization";
 import dayjs from "@/lib/dayjs";
 import { useScopedI18n } from "@/lib/locales/client";
 import { CadetWithNonNullResignationProcess, CadetWithResignationProcess } from "@/types/resignationProcessTypes";
@@ -11,7 +12,13 @@ import { useCallback, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import ResignationProcessOffcanvas from "./ResignationProcessOffcanvas";
 
-export default function FinishedResignations({ finishedExitProcesses }: { finishedExitProcesses: CadetWithResignationProcess[] }) {
+type FinishedResignationsProps = {
+    finishedExitProcesses: CadetWithResignationProcess[];
+    /** Waiting period of the scheduled anonymization. Null or omitted when the organisation does not use anonymizationMode AFTER_DAYS. */
+    anonymizationDelayDays?: number | null;
+};
+
+export default function FinishedResignations({ finishedExitProcesses, anonymizationDelayDays = null }: FinishedResignationsProps) {
     const t = useScopedI18n("resignation.managementOverview");
     const tCommon = useScopedI18n("common");
 
@@ -68,8 +75,8 @@ export default function FinishedResignations({ finishedExitProcesses }: { finish
             key: "resignedAt",
             label: t('tableheaders.exitDate'),
             // For members with a process the exit date is when the process was finished
-            render: (resignedAt, row) => {
-                const exitDate = row.resignationProcess?.finishedAt ?? resignedAt;
+            render: (_, row) => {
+                const exitDate = getResignationExitDate(row);
                 return exitDate ? dayjs(exitDate).format("DD.MM.YYYY HH:mm") : "";
             },
         },
@@ -107,7 +114,17 @@ export default function FinishedResignations({ finishedExitProcesses }: { finish
             label: t('tableheaders.template'),
             visibleBreakpoint: "md"
         },
-    ], [t, tCommon]);
+        ...(anonymizationDelayDays === null ? [] : [{
+            // deletedAt is set by the anonymization, so the column shows when it is expected to happen
+            key: "deletedAt",
+            label: t('tableheaders.expectedAnonymization'),
+            visibleBreakpoint: "md",
+            render: (_, row) => {
+                const exitDate = getResignationExitDate(row);
+                return exitDate ? dayjs(getAnonymizationDueDate(exitDate, anonymizationDelayDays)).format("DD.MM.YYYY") : "";
+            },
+        } satisfies TableColumns<CadetWithResignationProcess>]),
+    ], [t, tCommon, anonymizationDelayDays]);
 
     const tableRowActions: TableRowActions<CadetWithResignationProcess> = useMemo(() => [
         { actionKey: "delete", onClick: (row) => deleteMember(row), label: tCommon('actions.delete') },
