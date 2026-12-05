@@ -1,9 +1,13 @@
-# Deletes Dev snapshot versions (tags ending in `-snapshot`) older than RETENTION_DAYS from the image and chart
-# packages on GHCR. Release versions are never deleted: a version is only deleted if it has tags and ALL of them are
-# snapshot tags, so untagged versions (e.g. parts of a multi-platform image) are kept as well.
-# The newest KEEP_LATEST snapshots are always kept, so the version running on Dev never disappears.
+# Deletes old Dev snapshots and old betas from the image and chart packages on GHCR
+# (selection: scripts/ghcr-cleanup-select.mjs):
+#   - snapshots (tags ending in `-snapshot`) created more than RETENTION_DAYS ago; the newest KEEP_LATEST snapshots
+#     are always kept, so the version running on Dev never disappears.
+#   - betas (`X.Y.Z-beta.N`) whose Pro release vX.Y.Z was published more than RETENTION_DAYS ago.
+# Pro versions are never deleted: a version is only deleted if it has tags and ALL of them match one of the rules, so
+# untagged versions (e.g. parts of a multi-platform image) and the promoted beta image (it also carries the Pro tag)
+# are kept as well.
 # Runs after every Dev snapshot (dev-snapshot.yml) and daily (schedules only run on the default branch).
-name: Clean up snapshots
+name: Clean up GHCR
 
 on:
   workflow_call:
@@ -27,6 +31,7 @@ jobs:
     name: Clean up ${{ matrix.package }}
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       packages: write
     strategy:
       fail-fast: false
@@ -41,7 +46,12 @@ jobs:
       KEEP_LATEST: 5
       DRY_RUN: ${{ inputs.dry-run == true }}
     steps:
-      - name: Delete old snapshots
+      - name: Check out repository code
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Delete old snapshots and betas
         run: |
           owner="$GITHUB_REPOSITORY_OWNER"
           case "$(gh api "/users/$owner" --jq .type)" in
@@ -60,18 +70,15 @@ jobs:
             exit 1
           fi
 
-          cutoff=$(date -u -d "-$RETENTION_DAYS days" +%Y-%m-%dT%H:%M:%SZ)
-          jq -r -s --arg cutoff "$cutoff" --argjson keep "$KEEP_LATEST" '
-            map(select(
-              (.metadata.container.tags | length) > 0
-              and all(.metadata.container.tags[]; endswith("-snapshot"))
-            ))
-            | sort_by(.created_at) | reverse | .[$keep:]
-            | map(select(.created_at < $cutoff))
-            | .[] | "\(.id) \(.created_at) \(.metadata.container.tags | join(","))"
-          ' versions.jsonl > delete.txt
+          # Publish dates of the Pro releases, for the beta rule.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | select(.draft | not) | "\(.tag_name) \(.published_at)"' \
+            | node -e 'const lines = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
+                console.log(JSON.stringify(Object.fromEntries(lines.map((l) => l.split(" ")))));' > releases.json
 
-          echo "$(wc -l < versions.jsonl) versions in $PACKAGE; snapshots created before $cutoff (keeping the newest $KEEP_LATEST): $(wc -l < delete.txt)"
+          node .github/scripts/ghcr-cleanup-select.mjs versions.jsonl releases.json > delete.txt
+
+          echo "$(wc -l < versions.jsonl) versions in $PACKAGE; to delete (snapshots older than $RETENTION_DAYS days, keeping the newest $KEEP_LATEST; betas $RETENTION_DAYS days after their Pro release): $(wc -l < delete.txt)"
           while read -r id created tags; do
             if [[ "$DRY_RUN" == true ]]; then
               echo "Would delete $tags ($created)"

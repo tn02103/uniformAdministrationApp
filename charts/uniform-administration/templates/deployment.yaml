@@ -60,6 +60,10 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           envFrom:
             {{- include "uniform-administration.envFrom" . | nindent 12 }}
+          env:
+            # Shown by /api/version and the app. A Pro release reuses the beta image, so the version comes from the tag.
+            - name: APP_VERSION
+              value: {{ include "uniform-administration.imageTag" . | quote }}
           ports:
             - name: http
               containerPort: 3000
