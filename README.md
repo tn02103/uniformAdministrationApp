@@ -8,7 +8,6 @@
 - `npm run dev` to start in development mode
 - `npm run build` & `npm run start` to start project as Production build
 
-
 ## .env
 All configuration is read at runtime. `npm run build` needs no env vars and no database, so one build can serve every stage.
 ```
@@ -20,6 +19,7 @@ IRON_SESSION_COOKIE_NAME=name of the ironSession cookie
 IRON_SESSION_KEY=complex password at least 32 characters long
 REFRESH_TOKEN_KEY=secret to generate refreshtoken at least 32 characters long
 DEFAULT_REDIRECT_URL=optional fallback target of /api/redirects
+CRON_SECRET=bearer token of the cron routes (/api/cron/*), at least 32 characters: `openssl rand -hex 32`. Without it the cron routes answer 503 and do nothing
 EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASSWORD=SMTP server for outgoing mails
 USER_PASSWORD=password used in db Seed
 TEST_USER_PASSWORD=password used by tests
