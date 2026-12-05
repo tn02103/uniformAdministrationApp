@@ -6,7 +6,7 @@
 #   5. PR in the ArgoCD repo that sets the Beta version (argocd-pr.yml).
 # The Beta release never commits to the branch. `dry-run` runs every step but tags, pushes and opens nothing.
 # If a job fails after the tag exists (e.g. a registry error), use "Re-run failed jobs": a new run would create the
-# next beta instead. See README, section "Releases".
+# next beta instead. How to release: docs/playbooks/release.md; failures: docs/playbooks/troubleshooting.md.
 name: Release Beta
 
 on:

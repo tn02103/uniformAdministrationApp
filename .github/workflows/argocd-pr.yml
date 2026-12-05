@@ -1,15 +1,14 @@
 # Opens a PR in the ArgoCD repo that sets the version of the Beta or Pro app. Called by release-beta.yml and
 # release-pro.yml after publishing. Not triggered on its own.
-# The job runs in the GitHub Environment `beta` or `pro`; the token is an environment secret there, so it is never
-# available to pull request runs.
-# Configuration (README "Releases"):
+# The job runs in the GitHub Environment `beta` or `pro` (optional required reviewers or branch rules go there).
+# Configuration: README "Deployment" → "Configuration".
 #   vars.ARGOCD_REPO              ArgoCD repo, owner/name (shared with Dev)
 #   vars.ARGOCD_BETA_FILE         file in that repo that holds the Beta version
 #   vars.ARGOCD_PRO_FILE          file in that repo that holds the Pro version
 #   vars.ARGOCD_DEV_VERSION_PATH  optional, yq path of the version in those files (default .spec.source.targetRevision)
 #   vars.ARGOCD_BRANCH            optional, base branch of the PR (default: the repo's default branch)
-#   secrets.ARGOCD_RELEASE_TOKEN  environment secret of `beta` and `pro`: fine-grained token, Contents and
-#                                 Pull requests read/write on the ArgoCD repo only
+#   secrets.ARGOCD_TOKEN          fine-grained token, Contents and Pull requests read/write on the ArgoCD repo only
+#                                 (the same secret as for Dev)
 name: ArgoCD PR
 
 on:
@@ -45,7 +44,7 @@ jobs:
       ARGOCD_FILE: ${{ inputs.stage == 'pro' && vars.ARGOCD_PRO_FILE || vars.ARGOCD_BETA_FILE }}
       ARGOCD_VERSION_PATH: ${{ vars.ARGOCD_DEV_VERSION_PATH || '.spec.source.targetRevision' }}
       ARGOCD_BRANCH: ${{ vars.ARGOCD_BRANCH }}
-      HAS_TOKEN: ${{ secrets.ARGOCD_RELEASE_TOKEN != '' }}
+      HAS_TOKEN: ${{ secrets.ARGOCD_TOKEN != '' }}
     steps:
       - name: Check configuration
         run: |
@@ -53,9 +52,9 @@ jobs:
           [[ "$STAGE" == beta || "$STAGE" == pro ]] || { echo "::error::stage must be beta or pro, got '$STAGE'"; exit 1; }
           [[ -n "$ARGOCD_REPO" ]] || missing+=("variable ARGOCD_REPO")
           [[ -n "$ARGOCD_FILE" ]] || missing+=("variable ARGOCD_${STAGE^^}_FILE")
-          [[ "$HAS_TOKEN" == true ]] || missing+=("secret ARGOCD_RELEASE_TOKEN in environment '$STAGE'")
+          [[ "$HAS_TOKEN" == true ]] || missing+=("secret ARGOCD_TOKEN")
           if (( ${#missing[@]} )); then
-            echo "::error::Missing configuration: ${missing[*]}. See README, section 'Releases'."
+            echo "::error::Missing configuration: ${missing[*]}. See README, section 'Deployment'."
             exit 1
           fi
 
@@ -64,13 +63,13 @@ jobs:
         with:
           repository: ${{ vars.ARGOCD_REPO }}
           ref: ${{ vars.ARGOCD_BRANCH }}
-          token: ${{ secrets.ARGOCD_RELEASE_TOKEN }}
+          token: ${{ secrets.ARGOCD_TOKEN }}
           path: argocd
 
       - name: Open PR
         working-directory: argocd
         env:
-          GH_TOKEN: ${{ secrets.ARGOCD_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ secrets.ARGOCD_TOKEN }}
           SOURCE: ${{ github.server_url }}/${{ github.repository }}/tree/v${{ inputs.version }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
