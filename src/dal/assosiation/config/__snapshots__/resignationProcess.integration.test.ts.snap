@@ -2,6 +2,7 @@
 
 exports[`getResignationProcessConfig > should return resignationProcessEnabled, anonymizationMode and templates with checklistItems 1`] = `
 {
+  "anonymizationDelayDays": 30,
   "anonymizationMode": "MANUAL",
   "resignationProcessEnabled": true,
   "templates": [

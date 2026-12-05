@@ -99,6 +99,8 @@ export type CadetWithNonNullResignationProcess = Omit<CadetWithResignationProces
 export type ResignationProcessConfig = {
     resignationProcessEnabled: boolean;
     anonymizationMode: AnonymizationMode;
+    /** Days after the exit until a member is anonymized; only used with anonymizationMode AFTER_DAYS. */
+    anonymizationDelayDays: number;
     templates: ResignationProcessTemplateWithItems[];
 };
 

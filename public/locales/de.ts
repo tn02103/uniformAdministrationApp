@@ -1007,6 +1007,7 @@ export default {
                 uniformAndMaterialReturned: "Unif./ Mat. zurückgegeben",
                 exitDate: "Austrittsdatum",
                 exitStartDate: "Austrittsprozess gestartet",
+                expectedAnonymization: "Voraussichtliche Löschung",
             },
             finished: {
                 header: "Abgeschlossene Austrittsprozesse",

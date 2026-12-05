@@ -134,6 +134,22 @@ describe("<FinishedResignations />", () => {
         expect(directCells[4]).toHaveTextContent("");
     });
 
+    it("shows the expected anonymization date, counted from the exit date, when a waiting period is given", () => {
+        render(<FinishedResignations finishedExitProcesses={[memberWithProcess, member]} anonymizationDelayDays={30} />);
+
+        expect(screen.getByRole("columnheader", { name: "resignation.managementOverview.tableheaders.expectedAnonymization" })).toBeInTheDocument();
+        const processCells = within(screen.getByRole("row", { name: /Sven Keller/ })).getAllByRole("cell");
+        expect(processCells[7]).toHaveTextContent(dayjs(memberWithProcess.resignationProcess!.finishedAt).add(30, "day").format("DD.MM.YYYY"));
+        const directCells = within(screen.getByRole("row", { name: /Marie Becker/ })).getAllByRole("cell");
+        expect(directCells[7]).toHaveTextContent(dayjs(member.resignedAt).add(30, "day").format("DD.MM.YYYY"));
+    });
+
+    it("hides the expected anonymization date without a waiting period", () => {
+        render(<FinishedResignations finishedExitProcesses={[member]} anonymizationDelayDays={null} />);
+
+        expect(screen.queryByRole("columnheader", { name: "resignation.managementOverview.tableheaders.expectedAnonymization" })).not.toBeInTheDocument();
+    });
+
     it("only offers the open action for members with a resignation process", () => {
         render(<FinishedResignations finishedExitProcesses={[memberWithProcess, member]} />);
 

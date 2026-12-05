@@ -15,6 +15,7 @@ describe('getResignationProcessConfig', () => {
         expect(result).toBeDefined();
         expect(typeof result.resignationProcessEnabled).toBe('boolean');
         expect(result.anonymizationMode).toBeDefined();
+        expect(result.anonymizationDelayDays).toBe(staticData.data.assosiationConfiguration.anonymizationDelayDays);
         expect(Array.isArray(result.templates)).toBe(true);
         const template = result.templates.find((t) => t.id === ids.resignationProcessTemplateIds[0]);
         expect(template).toBeDefined();

@@ -1,3 +1,5 @@
+import { AnonymizationMode } from "@/prisma/client";
+import dayjs from "@/lib/dayjs";
 import { Page } from "playwright";
 import { expect } from "playwright/test";
 import { SidebarPage } from "../../_playwrightConfig/pages/global/Sidebar.component";
@@ -28,6 +30,7 @@ test.describe("Resignation management overview", () => {
     test.afterEach(async ({ staticData }) => {
         await staticData.cleanup.cadet();
         await staticData.cleanup.resignationProcess();
+        await staticData.setAnonymizationMode(staticData.data.assosiationConfiguration.anonymizationMode);
     });
 
     test("lists active processes and resigned members", async ({ page, staticData }) => {
@@ -81,6 +84,27 @@ test.describe("Resignation management overview", () => {
             await expect(offcanvas).toContainText(t.offcanvas.processDetails.completed);
             await expect(offcanvas.getByRole("button", { name: "Jacke abgeben" })).toBeDisabled();
             await expect(offcanvas.getByRole("button", { name: t.offcanvas.completeProcess })).toBeHidden();
+        });
+    });
+
+    test("shows the expected anonymization date only with anonymization mode AFTER_DAYS", async ({ page, staticData }) => {
+        const resigned = staticData.data.cadets[11];
+        const finishedAt = staticData.data.resignationProcesses.find((process) => process.cadetId === resigned.id)!.finishedAt!;
+        const delayDays = staticData.data.assosiationConfiguration.anonymizationDelayDays;
+        const header = page.getByRole("columnheader", { name: t.tableheaders.expectedAnonymization });
+
+        await test.step("hidden with anonymization mode MANUAL", async () => {
+            await page.goto(OVERVIEW_URL);
+            await expect(page.getByRole("heading", { name: t.headerFinished })).toBeVisible();
+            await expect(header).toBeHidden();
+        });
+
+        await test.step("exit date plus waiting period with anonymization mode AFTER_DAYS", async () => {
+            await staticData.setAnonymizationMode(AnonymizationMode.AFTER_DAYS);
+            await page.reload();
+            await expect(header).toBeVisible();
+            await expect(page.getByRole("row", { name: new RegExp(`${resigned.firstname} ${resigned.lastname}`) }))
+                .toContainText(dayjs(finishedAt).add(delayDays, "day").format("DD.MM.YYYY"));
         });
     });
 

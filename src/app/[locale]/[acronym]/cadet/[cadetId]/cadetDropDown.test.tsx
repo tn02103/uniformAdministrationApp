@@ -53,6 +53,7 @@ describe("CadetDropDown fail-closed return config behavior", () => {
                 resignationConfig={{
                     resignationProcessEnabled: false,
                     anonymizationMode: "MANUAL",
+                    anonymizationDelayDays: 30,
                     templates: [],
                 }}
                 resignationConfigLoadFailed={false}
@@ -76,6 +77,7 @@ describe("CadetDropDown fail-closed return config behavior", () => {
                 resignationConfig={{
                     resignationProcessEnabled: true,
                     anonymizationMode: "MANUAL",
+                    anonymizationDelayDays: 30,
                     templates: [],
                 }}
                 resignationConfigLoadFailed={false}
@@ -92,7 +94,7 @@ describe("CadetDropDown fail-closed return config behavior", () => {
     });
 
     describe("visibility", () => {
-        const resignationConfig = { resignationProcessEnabled: false, anonymizationMode: "MANUAL" as const, templates: [] };
+        const resignationConfig = { resignationProcessEnabled: false, anonymizationMode: "MANUAL" as const, anonymizationDelayDays: 30, templates: [] };
 
         it("shows the resignation action to an inspector for an ACTIVE member", async () => {
             const user = userEvent.setup();
