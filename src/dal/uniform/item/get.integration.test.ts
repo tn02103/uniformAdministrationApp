@@ -1,10 +1,9 @@
 import { cleanData, cleanDataV2 } from "@/dal/_helper/testHelper";
-import { StaticData } from "../../../../tests/_playwrightConfig/testData/staticDataLoader";
-import { wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
 import { getUniformItemCountByType, getUniformItemLabels, getUniformListWithOwner } from "./_index";
 import { getDeficiencies, getHistory } from "./get";
 
-const { ids, data } = new StaticData(0);
+const { ids, data } = staticData;
 
 it('should return a list of uniform history entries', async () => {
     const uniformId = ids.uniformIds[0][86];
@@ -69,9 +68,8 @@ describe('getItemLabels', () => {
         expect(firstItem.type).toHaveProperty('name');
         expect(firstItem.type).toHaveProperty('acronym');
 
-        // Clean sensitive data for snapshot
-        cleanData(result, ["id", "type.id", "owner?.id", "storageUnit?.id"]);
-        expect(result.slice(0, 10)).toMatchSnapshot(); // Take first 10 for manageable snapshots
+        // cleanDataV2 removes the worker-dependent prefix of all ids; take first 10 for manageable snapshots
+        expect(cleanDataV2(result.slice(0, 10))).toMatchSnapshot();
     });
 
     it('should include owner information when uniform is issued', async () => {

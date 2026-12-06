@@ -59,7 +59,7 @@ jobs:
           fi
 
       - name: Check out ArgoCD repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ vars.ARGOCD_REPO }}
           ref: ${{ vars.ARGOCD_BRANCH }}

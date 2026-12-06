@@ -1,18 +1,26 @@
 import 'dotenv/config';
 import { vi, beforeAll, afterAll } from 'vitest';
 import { AuthRole } from "@/lib/AuthRoles";
+import { prisma } from "@/lib/db";
 import { StaticData } from "../tests/_playwrightConfig/testData/staticDataLoader";
+import { WRONG_ORG_INDEX } from "./dal-integration-constants";
 
 // Mock server-only package to allow server components in test environment
 vi.mock('server-only', () => ({}));
 
-// Setup static data for integration tests with real database
-const staticData = new StaticData(0);
-const wrongAssosiation = new StaticData(1);
+// Each fork worker gets its own isolated assosiation, like the e2e workers do.
+// VITEST_POOL_ID is stable per pool slot (1 .. maxWorkers), so test files running in
+// parallel never share an assosiation. VITEST_WORKER_ID is an ever-increasing counter
+// and must NOT be used here.
+// The wrong assosiation lives at index 0 and is created once in setup-dal-integration-global.ts.
+const workerIndex = Number(process.env.VITEST_POOL_ID ?? '1');
 
+const staticData = new StaticData(workerIndex);
+const wrongAssosiation = new StaticData(WRONG_ORG_INDEX);
+
+// The data is reset before every test file, so a file never sees leftovers of another one.
 beforeAll(async () => {
     await staticData.resetData();
-    await wrongAssosiation.resetData();
 });
 
 afterAll(async () => {
@@ -21,11 +29,7 @@ afterAll(async () => {
     } catch {
         // Ignore cleanup errors
     }
-    try {
-        await wrongAssosiation.cleanup.removeAssosiation();
-    } catch {
-        // Ignore cleanup errors
-    }
+    await prisma.$disconnect();
 });
 
 // Mock authentication for DAL integration tests
@@ -51,19 +55,6 @@ vi.mock('next/cache', () => ({
     revalidateTag: vi.fn(),
     revalidatePath: vi.fn(),
 }));
-
-/*
-// Mock Redis with in-memory ioredis-mock
-vi.mock('@/dal/auth/redis', async () => {
-    const { default: IORedisMock } = await import('ioredis-mock');
-    const redisMock = new IORedisMock();
-    return {
-        redis: redisMock,
-        isRedisAvailable: () => true,
-        isRedisConfiguredButUnavailable: () => false,
-    };
-});
-*/
 
 // Export static data for use in tests
 export { staticData, wrongAssosiation };

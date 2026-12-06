@@ -1,12 +1,11 @@
 import { cleanDataV2 } from "@/dal/_helper/testHelper";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
-import { StaticData } from "../../../../tests/_playwrightConfig/testData/staticDataLoader";
+import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
 import { getResignationProcessConfig } from "./resignationProcess";
 
-const staticData = new StaticData(0);
 const { ids } = staticData;
-const wrongOrg = new StaticData(1);
+const wrongOrg = wrongAssosiation;
 
 describe('getResignationProcessConfig', () => {
     it('should return resignationProcessEnabled, anonymizationMode and templates with checklistItems', async () => {

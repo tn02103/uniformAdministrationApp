@@ -1,13 +1,12 @@
 import { prisma } from "@/lib/db";
 import { AuthRole } from "@/lib/AuthRoles";
 import { AnonymizationMode, CadetStatus } from "@/prisma/client";
-import { StaticData } from "../../../../tests/_playwrightConfig/testData/staticDataLoader";
+import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
 import { ANONYMIZED_CADET_NAME } from "../anonymization/anonymize";
 import { resignMemberDirectly } from "./directResignation";
 
-const staticData = new StaticData(0);
 const { ids } = staticData;
-const wrongOrg = new StaticData(1);
+const wrongOrg = wrongAssosiation;
 
 describe('<returnCadetDirectly> Integration Tests', () => {
     beforeEach(async () => {

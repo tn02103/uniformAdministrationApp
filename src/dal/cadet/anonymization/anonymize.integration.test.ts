@@ -1,13 +1,12 @@
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { CadetStatus } from "@/prisma/client";
-import { StaticData } from "../../../../tests/_playwrightConfig/testData/staticDataLoader";
+import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
 import { ANONYMIZED_CADET_NAME, __unsecuredAnonymizeCadet } from "./anonymize";
 import { anonymizeCadet } from "./index";
 
-const staticData = new StaticData(0);
 const { ids } = staticData;
-const wrongOrg = new StaticData(1);
+const wrongOrg = wrongAssosiation;
 
 /** Prisma results do not deep-equal each other across queries, so compare their serialized form. */
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
@@ -68,11 +67,13 @@ describe('<anonymizeCadet> Integration Tests', () => {
     });
 
     it('should not change other cadets', async () => {
-        const before = await prisma.cadet.findMany({ where: { id: { not: resignedCadetId } }, orderBy: { id: "asc" } });
+        // Only the orgs of this worker: other workers change their own cadets at the same time
+        const where = { id: { not: resignedCadetId }, fk_assosiation: { in: [staticData.fk_assosiation, wrongOrg.fk_assosiation] } };
+        const before = await prisma.cadet.findMany({ where, orderBy: { id: "asc" } });
 
         await anonymizeCadet({ cadetId: resignedCadetId });
 
-        const after = await prisma.cadet.findMany({ where: { id: { not: resignedCadetId } }, orderBy: { id: "asc" } });
+        const after = await prisma.cadet.findMany({ where, orderBy: { id: "asc" } });
         expect(plain(after)).toEqual(plain(before));
     });
 

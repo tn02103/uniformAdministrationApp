@@ -1,11 +1,10 @@
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
-import { StaticData } from "../../../../../tests/_playwrightConfig/testData/staticDataLoader";
+import { staticData, wrongAssosiation } from "../../../../../vitest/setup-dal-integration";
 import { changeResignationChecklistItemTemplateSortOrder, createResignationChecklistItemTemplate, deleteResignationChecklistItemTemplate, updateResignationChecklistItemTemplate } from "./index";
 
-const staticData = new StaticData(0);
 const { ids } = staticData;
-const wrongOrg = new StaticData(1);
+const wrongOrg = wrongAssosiation;
 
 /** Label, order and completion state of all checklist items of the org's processes (running and finished). */
 const getProcessChecklistItems = () => prisma.resignationChecklistItem.findMany({

@@ -36,7 +36,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Compute snapshot version
         id: version
         run: |
@@ -83,7 +83,7 @@ jobs:
           fi
 
       - name: Check out ArgoCD repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ vars.ARGOCD_REPO }}
           ref: ${{ vars.ARGOCD_BRANCH }}
