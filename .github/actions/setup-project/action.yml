@@ -7,7 +7,7 @@ runs:
   using: composite
   steps:
     - name: Use Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: 24
 
@@ -15,7 +15,7 @@ runs:
     # The key changes with the lockfile, the OS and the Node.js version.
     - name: Restore node_modules
       id: node-modules-cache
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: node_modules
         key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}

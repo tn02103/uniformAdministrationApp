@@ -41,8 +41,24 @@ updates:
       react-dnd:
         patterns:
           - "react-dnd"
-          - "react-dnd-html5-backend""
+          - "react-dnd-html5-backend"
       react-email:
         patterns:
           - "@react-email/*"
           - "react-email"
+
+  # Keeps the actions used in .github/workflows and .github/actions up to date
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "deps"
+    labels:
+      - "dependencies"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
