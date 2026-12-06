@@ -52,29 +52,47 @@ spec:
                 # The request may take until the job's deadline; the app aborts a run after 15 minutes.
                 - name: CRON_TIMEOUT_MS
                   value: {{ mul .activeDeadlineSeconds 1000 | quote }}
+                - name: CRON_CONNECT_RETRIES
+                  value: {{ .connectRetries | quote }}
+                - name: CRON_CONNECT_RETRY_DELAY_MS
+                  value: {{ mul .connectRetryDelaySeconds 1000 | quote }}
                 - name: CRON_SECRET
                   valueFrom:
                     secretKeyRef:
                       name: {{ required "existingSecret is required: name of the Secret with DATABASE_URL and the other secret env vars" $.Values.existingSecret }}
                       key: CRON_SECRET
               # Prints the HTTP status and the counts of the run (no personal data). Any non-2xx status fails the job.
+              # Errors while connecting are retried: the request never reached the app, e.g. because the network
+              # policy does not know the IP of this new pod yet. Errors after the connection was made are not retried,
+              # since the run may already be in progress.
               command:
                 - node
                 - -e
                 - |
-                  fetch(process.env.CRON_URL, {
-                    method: "POST",
-                    headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
-                    signal: AbortSignal.timeout(Number(process.env.CRON_TIMEOUT_MS)),
-                  })
-                    .then(async (response) => {
+                  const connectErrors = ["ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT"];
+                  const retries = Number(process.env.CRON_CONNECT_RETRIES);
+                  const delayMs = Number(process.env.CRON_CONNECT_RETRY_DELAY_MS);
+                  const run = async (attempt) => {
+                    try {
+                      const response = await fetch(process.env.CRON_URL, {
+                        method: "POST",
+                        headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+                        signal: AbortSignal.timeout(Number(process.env.CRON_TIMEOUT_MS)),
+                      });
                       console.log(response.status, await response.text());
                       process.exit(response.ok ? 0 : 1);
-                    })
-                    .catch((error) => {
+                    } catch (error) {
+                      const code = error.cause?.code;
+                      if (attempt <= retries && connectErrors.includes(code)) {
+                        console.error(`attempt ${attempt}: ${code}, retrying in ${delayMs} ms`);
+                        await new Promise((resolve) => setTimeout(resolve, delayMs));
+                        return run(attempt + 1);
+                      }
                       console.error(error);
                       process.exit(1);
-                    });
+                    }
+                  };
+                  run(1);
               securityContext:
                 {{- toYaml $.Values.securityContext | nindent 16 }}
               resources:
