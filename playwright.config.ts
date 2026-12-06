@@ -37,10 +37,10 @@ export default defineConfig({
         /* Base URL to use in actions like `await page.goto('/')`. */
         baseURL: 'http://localhost:3021',
 
-        /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-        trace: 'on',
-        screenshot: 'on',
-        video: "on",
+        /* Collect trace and video when retrying a failed test. See https://playwright.dev/docs/trace-viewer */
+        trace: 'on-first-retry',
+        screenshot: 'only-on-failure',
+        video: 'on-first-retry',
     },
     // globalTeardown: require.resolve('./tests/global-teardown'),
 

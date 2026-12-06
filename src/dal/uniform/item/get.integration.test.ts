@@ -68,9 +68,8 @@ describe('getItemLabels', () => {
         expect(firstItem.type).toHaveProperty('name');
         expect(firstItem.type).toHaveProperty('acronym');
 
-        // Clean sensitive data for snapshot
-        cleanData(result, ["id", "type.id", "owner.id", "storageUnit.id"]);
-        expect(result.slice(0, 10)).toMatchSnapshot(); // Take first 10 for manageable snapshots
+        // cleanDataV2 removes the worker-dependent prefix of all ids; take first 10 for manageable snapshots
+        expect(cleanDataV2(result.slice(0, 10))).toMatchSnapshot();
     });
 
     it('should include owner information when uniform is issued', async () => {
