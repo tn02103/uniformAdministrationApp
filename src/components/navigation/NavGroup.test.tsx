@@ -61,9 +61,6 @@ vi.mock('react-bootstrap', () => ({
     Tooltip: ({ children }: { children: React.ReactNode }) => <div data-testid="tooltip-content">{children}</div>,
 }));
 
-const mockUseSidebarContext = vi.mocked(useSidebarContext);
-const mockUseGlobalData = vi.mocked(useGlobalData);
-
 // Mock Data
 const defaultGroup = {
     key: 'test-group',

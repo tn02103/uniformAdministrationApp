@@ -1,5 +1,4 @@
 import { Page, test as setup, APIRequestContext } from 'playwright/test';
-import { v4 as uuid } from "uuid";
 import { StaticData } from './testData/staticDataLoader';
 import { LoginFormType } from '@/zod/auth';
 

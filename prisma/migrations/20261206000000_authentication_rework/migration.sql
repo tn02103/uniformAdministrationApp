@@ -173,6 +173,7 @@ ALTER TABLE "authentication"."user"
 RENAME COLUMN "fk_assosiation" TO "organisation_id";
 ALTER TABLE "authentication"."user"
 ALTER COLUMN "username" SET DATA TYPE VARCHAR(30),
+ALTER COLUMN "name" SET DATA TYPE VARCHAR(100),
 ALTER COLUMN "password" SET DATA TYPE VARCHAR(100);
 
 ALTER TABLE "authentication"."user" 

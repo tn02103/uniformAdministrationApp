@@ -11,8 +11,8 @@ vi.mock("@/dal/auth", () => ({
 const mockRequestPasswordReset = vi.mocked(requestPasswordReset);
 
 const mockOrganisations: Pick<Organisation, "id" | "name" | "acronym">[] = [
-    { id: "00000000-0000-0000-0000-000000000001", name: "Test Org", acronym: "TO" },
-    { id: "00000000-0000-0000-0000-000000000002", name: "Other Org", acronym: "OO" },
+    { id: "5c8b1f3e-2a4d-4e6f-9b7a-1c2d3e4f5a6b", name: "Test Org", acronym: "TO" },
+    { id: "7d9e2a4b-3c5e-4f70-8a1b-2d3e4f5a6b7c", name: "Other Org", acronym: "OO" },
 ];
 
 describe("ForgotPasswordForm", () => {
@@ -37,7 +37,7 @@ describe("ForgotPasswordForm", () => {
         const emailInput = screen.getByRole("textbox", { name: /forgotPassword.label.email/i });
         const submitButton = screen.getByRole("button", { name: /forgotPassword.label.submit/i });
 
-        await user.selectOptions(orgSelect, "00000000-0000-0000-0000-000000000001");
+        await user.selectOptions(orgSelect, "5c8b1f3e-2a4d-4e6f-9b7a-1c2d3e4f5a6b");
         await user.type(emailInput, "user@example.com");
         await user.click(submitButton);
 
@@ -60,7 +60,7 @@ describe("ForgotPasswordForm", () => {
         const emailInput = screen.getByRole("textbox", { name: /forgotPassword.label.email/i });
         const submitButton = screen.getByRole("button", { name: /forgotPassword.label.submit/i });
 
-        await user.selectOptions(orgSelect, "00000000-0000-0000-0000-000000000001");
+        await user.selectOptions(orgSelect, "5c8b1f3e-2a4d-4e6f-9b7a-1c2d3e4f5a6b");
         await user.type(emailInput, "user@example.com");
         await user.click(submitButton);
 
@@ -78,7 +78,7 @@ describe("ForgotPasswordForm", () => {
             const emailInput = screen.getByRole("textbox", { name: /forgotPassword.label.email/i });
             const submitButton = screen.getByRole("button", { name: /forgotPassword.label.submit/i });
 
-            await user.selectOptions(orgSelect, "00000000-0000-0000-0000-000000000001");
+            await user.selectOptions(orgSelect, "5c8b1f3e-2a4d-4e6f-9b7a-1c2d3e4f5a6b");
             await user.type(emailInput, "user@example.com");
             await user.click(submitButton);
 
@@ -98,7 +98,7 @@ describe("ForgotPasswordForm", () => {
             const emailInput = screen.getByRole("textbox", { name: /forgotPassword.label.email/i });
             const submitButton = screen.getByRole("button", { name: /forgotPassword.label.submit/i });
 
-            await user.selectOptions(orgSelect, "00000000-0000-0000-0000-000000000001");
+            await user.selectOptions(orgSelect, "5c8b1f3e-2a4d-4e6f-9b7a-1c2d3e4f5a6b");
             await user.type(emailInput, "user@example.com");
             await user.click(submitButton);
 
@@ -118,7 +118,7 @@ describe("ForgotPasswordForm", () => {
             const emailInput = screen.getByRole("textbox", { name: /forgotPassword.label.email/i });
             const submitButton = screen.getByRole("button", { name: /forgotPassword.label.submit/i });
 
-            await user.selectOptions(orgSelect, "00000000-0000-0000-0000-000000000001");
+            await user.selectOptions(orgSelect, "5c8b1f3e-2a4d-4e6f-9b7a-1c2d3e4f5a6b");
             await user.type(emailInput, "user@example.com");
             await user.click(submitButton);
 

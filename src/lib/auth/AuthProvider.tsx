@@ -233,7 +233,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 // Redirect to login
                 router.push(`/${params.locale}/login`);
             }
-        } catch (_) {
+        } catch {
             setAuthState(prev => ({
                 ...prev,
                 isRefreshing: false,

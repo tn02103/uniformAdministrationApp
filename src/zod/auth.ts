@@ -1,7 +1,5 @@
 import { passwordValidationPattern } from "@/lib/validations";
 import { z } from "zod";
-import { customErrorMap } from "./customZod/customErrorMap";
-z.setErrorMap(customErrorMap);
 
 // ####### BASE SCHEMAS #######
 const requiredString = z.string({ message: "string.required" }).trim().min(1, "string.required");

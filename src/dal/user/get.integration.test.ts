@@ -7,7 +7,6 @@ describe("<User> getUserList", () => {
     beforeAll(async () => {
         global.__ROLE__ = AuthRole.admin;
         await staticData.cleanup.user();
-        await wrongOrg.cleanup.user();
     });
 
     afterAll(() => {

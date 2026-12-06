@@ -51,7 +51,7 @@ const mockRandomBytes = vi.mocked(crypto.randomBytes);
 const mockLogAuditEntry = vi.mocked(logSecurityAuditEntry);
 
 const validInput = {
-    organisationId: "00000000-0000-0000-0000-000000000001",
+    organisationId: "5c8b1f3e-2a4d-4e6f-9b7a-1c2d3e4f5a6b",
     email: "test@example.com",
 };
 
@@ -59,7 +59,7 @@ const mockUser = {
     id: "user-123",
     email: "test@example.com",
     name: "Test User",
-    organisationId: "00000000-0000-0000-0000-000000000001",
+    organisationId: "5c8b1f3e-2a4d-4e6f-9b7a-1c2d3e4f5a6b",
 };
 
 describe("requestPasswordReset", () => {
@@ -127,7 +127,7 @@ describe("requestPasswordReset", () => {
 
     it("returns { success: false } for invalid email", async () => {
         const result = await requestPasswordReset({
-            organisationId: "00000000-0000-0000-0000-000000000001",
+            organisationId: "5c8b1f3e-2a4d-4e6f-9b7a-1c2d3e4f5a6b",
             email: "not-an-email",
         });
         expect(result).toEqual({ success: false });

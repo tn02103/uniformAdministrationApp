@@ -13,7 +13,6 @@ import { ReadonlyRequestCookies } from 'next/dist/server/web/spec-extension/adap
 import { AuthRole } from '@/lib/AuthRoles';
 import crypto from 'crypto';
 import { Mock } from 'vitest';
-import { changePassword } from './password/changePassword';
 
 // Mock AuthConfig
 vi.mock('./config', () => ({
