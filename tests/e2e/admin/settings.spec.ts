@@ -96,9 +96,14 @@ test.describe('Anonymization Config section', () => {
 
         await expect(ac.txt_success).toBeVisible();
 
-        // Reload and verify persistence
-        await page.reload();
-        await expect(ac.sel_anonymizationMode).toHaveValue('IMMEDIATELY');
+        // Verify persistence in a new tab: after saving, the section calls router.refresh() and Next.js
+        // keeps fetching in the background. Reloading this page while that runs aborts the reload in
+        // Firefox (NS_BINDING_ABORTED), a new tab of the same context (same session) is not affected.
+        const freshPage = await page.context().newPage();
+        const freshSettingsPage = new SettingsPage(freshPage);
+        await freshSettingsPage.goto();
+        await expect(freshSettingsPage.anonymizationConfig.sel_anonymizationMode).toHaveValue('IMMEDIATELY');
+        await freshPage.close();
 
         // Verify in DB
         const config = await prisma.assosiationConfiguration.findUnique({
