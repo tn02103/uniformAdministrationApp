@@ -71,6 +71,11 @@ cronJobs:
     backoffLimit: 2
     # -- Seconds until a run is stopped. Keep it above 900: the app allows one run 15 minutes.
     activeDeadlineSeconds: 1200
+    # -- Retries when the job cannot connect to the app. A new pod is reachable only once the network policy
+    # (e.g. kube-router on k3s) knows its IP, which can take a few seconds after the pod starts.
+    connectRetries: 10
+    # -- Seconds between two connection attempts.
+    connectRetryDelaySeconds: 10
     # -- Finished jobs that are kept, to read their logs.
     successfulJobsHistoryLimit: 3
     # -- Failed jobs that are kept, to read their logs.
