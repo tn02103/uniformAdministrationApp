@@ -58,6 +58,12 @@ export default {
             firstname: "Vorname",
             lastname: "Nachname",
             status: "Status",
+            statusValues: {
+                ACTIVE: "Aktiv",
+                RESIGNING: "Im Austritt",
+                RESIGNED: "Ausgetreten",
+                DELETED: "Gelöscht",
+            },
             lastInspection: "Letzte Kontrolle",
             notInspected: "Bisher noch nicht Kontrolliert",
             uniformComplete: {
@@ -345,10 +351,47 @@ export default {
             "tooltip.inspected": "Kadetten kontrolliert:\nInspektion des Kadetten aktualisieren",
             "tooltip.notInspected": "Kadetten unkontrolliert:\nInspektion des Kadetten starten",
             "message.saved": "Inspektion erfolgreich gespeichert",
+            "message.deficiencyUpdated": "Mangel erfolgreich aktualisiert",
+            "message.deficiencyCreated": "Mangel erfolgreich angelegt",
+            "message.deficiencyResolved": "Mangel erfolgreich behoben",
+            "button.newDeficiency": "Neuen Mangel anlegen",
             "error.startInspection": "Beim starten der Kontrolle für diese Person ist ein Fehler aufgetreten. Bitte laden Sie die Seite neu und versuchen es nocheinmal",
         },
         returnUniform: {
             error: "Beim Zurückziehen des Uniformteils ist ein Fehler aufgetreten. Bitte versuchen sie es noch einmal",
+        },
+        memberExit: {
+            dropdownLabel: "Vereinsaustritt",
+            modal: {
+                header: "Vereinsaustritt",
+                step1: {
+                    header: "Zurückgegebene Ausrüstung bestätigen",
+                    uniformItems: "Uniformteile",
+                    materialItems: "Materialien",
+                },
+                step2: {
+                    header: "Austrittsprozess",
+                    templateLabel: "Vorlage",
+                    notesLabel: "Bemerkungen",
+                },
+                actions: {
+                    next: "Weiter",
+                    back: "Zurück",
+                    save: "Speichern",
+                    startProcess: "Prozess starten",
+                    saveFinished: "Abgeschlossen speichern",
+                },
+                success: "Vereinsaustritt erfolgreich gestartet",
+                successFinished: "Vereinsaustritt erfolgreich abgeschlossen",
+                successDirect: "Vereinsaustritt erfolgreich gespeichert",
+                error: "Beim Speichern des Vereinsaustritts ist ein Fehler aufgetreten",
+            },
+            directReturn: {
+                header: "Vereinsaustritt",
+                message: "Möchten Sie den Vereinsaustritt von {firstname} {lastname} direkt bestätigen?",
+                confirm: "Bestätigen",
+                error: "Beim Speichern des Vereinsaustritts ist ein Fehler aufgetreten",
+            },
         },
         issueMaterial: {
             header: "{group} ausgeben",
@@ -365,6 +408,8 @@ export default {
             "alert.itemAlreadyOwned": "Das ausgewählte Uniformteil ist bereits an diese Person ausgegeben.",
             "alert.storageUnit": "Das ausgewählte Uniformteil ist der Lagereinheit \"{unit}\" zugeordnet.",
             "alert.isReserve": "Das ausgewählte Uniformteil ist als Reserve markiert.",
+            "alert.deficiency.header": "Offene Mängel",
+            "alert.deficiency.item": "{typeName}: {comment}",
             "button.changeOwner": "Besitzer ändern",
             "button.replace": "Ersetzen",
             "button.issue": "Ausgeben",
@@ -376,6 +421,33 @@ export default {
             "option.isReserve": "Reserve",
             "option.owner": "Besitzer: ",
             "option.storageUnit": "Lagereinheit: ",
+        },
+        extendedInformation: {
+            header: "Weitere Informationen",
+            tabs: {
+                inspectionHistory: "Kontrollen",
+            },
+            inspectionHistory: {
+                columns: {
+                    date: "Datum",
+                    attendanceState: "Anwesenheit",
+                    uniformComplete: "Uniform vollständig",
+                    unresolved: "Offen",
+                    resolved: "Behoben",
+                    newlyCreated: "Neu",
+                },
+                attendanceState: {
+                    inspected: "Kontrolliert",
+                    excused: "Entschuldigt",
+                    missing: "Fehlend",
+                },
+                empty: "Keine Kontrollen vorhanden",
+                loading: "Lädt...",
+                uniformComplete: {
+                    yes: "✓",
+                    no: "✗",
+                },
+            },
         },
     },
     storageUnit: {
@@ -461,7 +533,8 @@ export default {
             "label.dateIssued": "Ausgabe",
             "label.dateReturned": "Rückgabe",
             "label.cadet": "Person",
-            "title.deleted": "Person gelöscht",
+            "label.deletedCadet": "Gelöschte Person",
+            "title.deleted": "Personenbezogene Daten wurden entfernt",
             "noEntries": "Keine Einträge vorhanden",
         },
         storageUnit: {
@@ -531,13 +604,17 @@ export default {
             "activeInspection.collapsed": "{controlled} / {total}"
         },
         links: {
-            cadetOverview: "Personal",
-            uniformOverview: "Uniform",
-            storageUnit: "Lagereinheiten",
-            create: {
-                group: "Anlegen",
-                cadet: "Person",
-                uniform: "Uniform",
+            members: {
+                group: "Mitglieder",
+                overview: "Übersicht",
+                create: "Neu",
+                resignation: "Austritte",
+            },
+            uniform: {
+                group: "Uniform",
+                overview: "Übersicht",
+                create: "Neu",
+                storage: "Lager"
             },
             inspection: {
                 group: "Inspektion",
@@ -547,14 +624,15 @@ export default {
                 inspection: "Verwaltung",
                 deficiencyType: "Mangeltypen",
             },
-            administration: {
+            admin: {
                 group: "Administration",
                 uniform: "Uniform",
-                size: "Größen",
+                uniformSizes: "Größen",
                 material: "Materialien",
-                dashboard: "Dashboard"
+                user: "Nutzer",
+                orgSettings: "Org-Einstellungen"
             },
-            userOverview: "Zugänge",
+            dashboard: "Dashboard",
             redirects: "Weiterleitungen",
             profile: "Profil"
         },
@@ -746,6 +824,75 @@ export default {
                 'message#other': "Do you really want to delete the type? This will also delete all {count} existing defects. This action cannot be undone.",
             },
         },
+        settings: {
+            header: "Einstellungen",
+            anonymization: {
+                header: "Anonymisierungsrichtlinie",
+                resignationProcessEnabled: "Austrittsprozess aktiviert",
+                anonymizationMode: "Anonymisierungsmodus",
+                anonymizationDelayDays: "Verzögerung in Tagen",
+                modes: {
+                    MANUAL: "Manuell",
+                    AFTER_DAYS: "Nach Tagen",
+                    IMMEDIATELY: "Sofort",
+                },
+                success: "Einstellungen erfolgreich gespeichert",
+                error: "Beim Speichern ist ein Fehler aufgetreten",
+                explanation: {
+                    toggle: "Was bedeutet Anonymisierung?",
+                    description: "Bei der Anonymisierung werden die personenbezogenen Daten eines VKs unwiderruflich entfernt: Vor- und Nachname werden überschrieben und der Kommentar gelöscht. Danach wird der VK nicht mehr angezeigt. Ausgegebene Uniformteile, Materialien und Kontrollen bleiben ohne Personenbezug erhalten, damit Bestände und Auswertungen korrekt bleiben.",
+                    deletionNote: "Das Löschen eines VKs ist genau diese Anonymisierung. Es gibt keine separate Löschfunktion.",
+                    modesIntro: "Der Anonymisierungsmodus legt fest, wann ein VK nach Abschluss des Austritts anonymisiert wird:",
+                    modes: {
+                        MANUAL: "Manuell: Ein Admin anonymisiert den VK selbst.",
+                        AFTER_DAYS: "Nach Tagen: Der VK wird automatisch nach der eingestellten Anzahl an Tagen anonymisiert.",
+                        IMMEDIATELY: "Sofort: Der VK wird direkt nach Abschluss des Austritts anonymisiert.",
+                    },
+                },
+            },
+            resignationProcess: {
+                header: "Vereinsaustritt",
+                addTemplate: "Vorlage hinzufügen",
+                templateName: "Vorlagenname",
+                defaultProcess: "Standardprozess",
+                noTemplates: "Keine Vorlagen vorhanden",
+                addChecklistItem: "Prüfpunkt hinzufügen",
+                addItemLabel: "Prüfpunkt",
+                checklistItemLabel: "Bezeichnung",
+                noChecklistItems: "Keine Prüfpunkte vorhanden",
+                create: {
+                    success: "Vorlage erfolgreich erstellt",
+                    error: "Beim Erstellen der Vorlage ist ein Fehler aufgetreten",
+                },
+                update: {
+                    success: "Vorlage erfolgreich aktualisiert",
+                    error: "Beim Aktualisieren der Vorlage ist ein Fehler aufgetreten",
+                },
+                delete: {
+                    header: 'Vorlage "{name}" löschen',
+                    message: "Soll die Vorlage wirklich gelöscht werden? Bestehende Austrittsprozesse bleiben unverändert erhalten. Diese Aktion ist nicht wieder umkehrbar.",
+                    activeProcessError: "Die Vorlage kann nicht gelöscht werden, da noch aktive Austrittsprozesse vorhanden sind.",
+                    error: "Beim Löschen ist ein Fehler aufgetreten",
+                },
+                checklist: {
+                    create: {
+                        success: "Prüfpunkt erfolgreich erstellt",
+                        error: "Beim Erstellen des Prüfpunkts ist ein Fehler aufgetreten",
+                    },
+                    update: {
+                        error: "Beim Aktualisieren des Prüfpunkts ist ein Fehler aufgetreten",
+                    },
+                    delete: {
+                        header: 'Prüfpunkt "{label}" löschen',
+                        message: "Soll der Prüfpunkt wirklich gelöscht werden? Er wird nur aus der Vorlage entfernt, bestehende Austrittsprozesse bleiben unverändert.",
+                        error: "Beim Löschen des Prüfpunkts ist ein Fehler aufgetreten",
+                    },
+                    sortOrder: {
+                        error: "Beim Ändern der Reihenfolge ist ein Fehler aufgetreten",
+                    },
+                },
+            },
+        },
         dashboard: {
             "header.page": "Dashboard",
             "header.uniformCounts": "Anzahlen der Uniformteile",
@@ -783,6 +930,34 @@ export default {
     inspection: {
         header: {
             planned: 'Geplannte Kontrollen',
+        },
+        closed: {
+            title: 'Abgeschlossene Kontrollen',
+            columns: {
+                name: 'Name',
+                date: 'Datum',
+                duration: 'Dauer',
+                activeCadets: 'Aktive VKs',
+                cadetsInspected: 'Kontrolliert',
+                deregisteredCadets: 'Abgemeldet',
+                missingCadets: 'Fehlend',
+                uniformComplete: 'Uniform vollst. %',
+            },
+            actions: {
+                showReport: 'Bericht anzeigen',
+                downloadXlsx: 'XLSX herunterladen',
+            },
+            report: {
+                title: 'Inspektionsbericht',
+                cadetList: 'Kadettenliste',
+                attendance: 'Anwesenheit',
+                activeDeficiencies: 'Aktive Mängel',
+                attendanceStatus: {
+                    inspected: 'Kontrolliert',
+                    excused: 'Entschuldigt',
+                    missing: 'Fehlend',
+                },
+            },
         },
         planned: {
             deregistration: {
@@ -844,7 +1019,8 @@ export default {
         "admin.uniform": "Uniform Konfiguration - Uniformadmin",
         "admin.uniform.size": "Unifromgrößen Konfiguration - Uniformadmin",
         "admin.material": "Material Konfiguration - Uniformadmin",
-        "admin.deficiency": "Mängel Konfiguration - Uniformadmin"
+        "admin.deficiency": "Mängel Konfiguration - Uniformadmin",
+        "admin.settings": "Einstellungen - Uniformadmin"
     },
     modals: {
         ariaLabel: {
@@ -1019,6 +1195,69 @@ export default {
                     lowercase: "Mindestens ein Kleinbuchstabe",
                     number: "Mindestens eine Ziffer",
                 },
+            },
+        },
+    },
+    resignation: {
+        managementOverview: {
+            header: "Vereinsaustritte",
+            headerActive: "Aktive Austrittsprozesse",
+            headerFinished: "Abgeschlossene Austrittsprozesse",
+            noDataActive: "Derzeit befindet sich niemand im Austrittsprozess.",
+            noDataFinished: "Keine ausgetretenen Personen vorhanden. Gelöschte Personen werden hier nicht aufgeführt.",
+            tableheaders:{
+                startDate: "Startdatum",
+                cadet: "Person",
+                template: "Vorlage",
+                hasProcess: "Mit Prozess",
+                todos: "Prüfpunkte",
+                uniformAndMaterialReturned: "Unif./ Mat. zurückgegeben",
+                exitDate: "Austrittsdatum",
+                exitStartDate: "Austrittsprozess gestartet",
+                expectedAnonymization: "Voraussichtliche Löschung",
+            },
+            finished: {
+                header: "Abgeschlossene Austrittsprozesse",
+            },
+            delete: {
+                header: "{cadet} löschen",
+                message: "Alle personenbezogenen Daten von {cadet} (Vorname, Nachname, Bemerkung und Notizen zum Austritt) werden unwiderruflich entfernt. Die Uniform- und Materialhistorie, Mängel und Kontrollen bleiben ohne Personenbezug erhalten.",
+                success: "{cadet} wurde gelöscht",
+                error: "Die Person konnte nicht gelöscht werden",
+            },
+            offcanvas: {
+                header: "Vereinsaustritt von {cadet}",
+                processDetails: {
+                    header: "Prozessdetails",
+                    status: "Status",
+                    completed: "Abgeschlossen",
+                    inProgress: "In Bearbeitung",
+                    todos: "Prüfpunkte",
+                    uniformReturned: "Uniform zurückgegeben",
+                    materialReturned: "Material zurückgegeben",
+                    template: "Vorlage",
+                    startedAt: "Gestartet am",
+                    finishedAt: "Abgeschlossen am",
+                    lastUpdatedAt: "Zuletzt aktualisiert am",
+                    comment: "Bemerkungen",
+                },
+                todos: {
+                    header: "Prüfpunkte",
+                },
+                missingReturns: {
+                    header: "Nicht zurückgegeben",
+                    uniform: "Uniformteile",
+                    uniformComplete: "Uniformteile vollständig zurückgegeben",
+                    material: "Materialien",
+                    materialComplete: "Materialien vollständig zurückgegeben",
+                },
+                completeProcess: "Vereinsaustritt abschließen",
+                errors: {
+                    toggleTask: "Beim Ändern des Prüfpunkts ist ein Fehler aufgetreten",
+                    completeProcess: "Beim Abschließen des Austrittsprozesses ist ein Fehler aufgetreten",
+                    withdrawMaterial: "Beim Zurückziehen des Materials ist ein Fehler aufgetreten",
+                    withdrawUniform: "Beim Zurückziehen der Uniform ist ein Fehler aufgetreten",
+                }
             },
         },
     },

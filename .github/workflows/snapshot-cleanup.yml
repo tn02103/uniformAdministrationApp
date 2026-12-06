@@ -1,0 +1,89 @@
+# Deletes old Dev snapshots and old betas from the image and chart packages on GHCR
+# (selection: scripts/ghcr-cleanup-select.mjs):
+#   - snapshots (tags ending in `-snapshot`) created more than RETENTION_DAYS ago; the newest KEEP_LATEST snapshots
+#     are always kept, so the version running on Dev never disappears.
+#   - betas (`X.Y.Z-beta.N`) whose Pro release vX.Y.Z was published more than RETENTION_DAYS ago.
+# Pro versions are never deleted: a version is only deleted if it has tags and ALL of them match one of the rules, so
+# untagged versions (e.g. parts of a multi-platform image) and the promoted beta image (it also carries the Pro tag)
+# are kept as well.
+# Runs after every Dev snapshot (dev-snapshot.yml) and daily (schedules only run on the default branch).
+name: Clean up GHCR
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only list what would be deleted.
+        type: boolean
+        default: true
+  schedule:
+    - cron: '23 3 * * *'
+
+permissions: {}
+
+concurrency:
+  group: snapshot-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Clean up ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - uniform-administration
+          - charts/uniform-administration
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PACKAGE: ${{ matrix.package }}
+      RETENTION_DAYS: 30
+      KEEP_LATEST: 5
+      DRY_RUN: ${{ inputs.dry-run == true }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Delete old snapshots and betas
+        run: |
+          owner="$GITHUB_REPOSITORY_OWNER"
+          case "$(gh api "/users/$owner" --jq .type)" in
+            Organization) base="/orgs/$owner" ;;
+            *) base="/users/$owner" ;;
+          esac
+          package=$(jq -rn --arg p "$PACKAGE" '$p | @uri')
+          url="$base/packages/container/$package/versions"
+
+          if ! gh api --paginate "$url" --jq '.[] | @json' > versions.jsonl 2> error.txt; then
+            if grep -q "HTTP 404" error.txt; then
+              echo "Package $PACKAGE does not exist yet, nothing to clean up."
+              exit 0
+            fi
+            cat error.txt
+            exit 1
+          fi
+
+          # Publish dates of the Pro releases, for the beta rule.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | select(.draft | not) | "\(.tag_name) \(.published_at)"' \
+            | node -e 'const lines = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
+                console.log(JSON.stringify(Object.fromEntries(lines.map((l) => l.split(" ")))));' > releases.json
+
+          node .github/scripts/ghcr-cleanup-select.mjs versions.jsonl releases.json > delete.txt
+
+          echo "$(wc -l < versions.jsonl) versions in $PACKAGE; to delete (snapshots older than $RETENTION_DAYS days, keeping the newest $KEEP_LATEST; betas $RETENTION_DAYS days after their Pro release): $(wc -l < delete.txt)"
+          while read -r id created tags; do
+            if [[ "$DRY_RUN" == true ]]; then
+              echo "Would delete $tags ($created)"
+            else
+              echo "Deleting $tags ($created)"
+              gh api -X DELETE "$url/$id" --silent
+            fi
+          done < delete.txt

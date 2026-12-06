@@ -1,5 +1,5 @@
 import { cleanData, cleanDataV2 } from "@/dal/_helper/testHelper";
-import { staticData } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { getUniformItemCountByType, getUniformItemLabels, getUniformListWithOwner } from "./_index";
 import { getDeficiencies, getHistory } from "./get";
 
@@ -10,12 +10,12 @@ it('should return a list of uniform history entries', async () => {
     const result = await getHistory(uniformId);
     expect(result).toBeDefined();
     expect(result.length).toBeGreaterThan(0);
-    cleanData(result, ["id", "cadet.id", "cadet.recdelete"]);
+    cleanData(result, ["id", "cadet.id", "cadet.deletedAt"]);
     expect(result).toMatchSnapshot();
-    expect(result[0].cadet.recdelete).toBeUndefined();
-    expect(result[1].cadet.recdelete).toBeUndefined();
-    expect(result[2].cadet.recdelete).toBeUndefined();
-    expect(result[3].cadet.recdelete).not.toBeNull();
+    expect(result[0].cadet.deletedAt).toBeUndefined();
+    expect(result[1].cadet.deletedAt).toBeUndefined();
+    expect(result[2].cadet.deletedAt).toBeUndefined();
+    expect(result[3].cadet.deletedAt).not.toBeNull();
 });
 it('should return a list of defficiencies', async () => {
     const result = await getDeficiencies({ uniformId: ids.uniformIds[0][46] });
@@ -68,9 +68,8 @@ describe('getItemLabels', () => {
         expect(firstItem.type).toHaveProperty('name');
         expect(firstItem.type).toHaveProperty('acronym');
 
-        // Clean sensitive data for snapshot
-        const cleanedResult = cleanDataV2(result);
-        expect(cleanedResult.slice(0, 10)).toMatchSnapshot(); // Take first 10 for manageable snapshots
+        // cleanDataV2 removes the worker-dependent prefix of all ids; take first 10 for manageable snapshots
+        expect(cleanDataV2(result.slice(0, 10))).toMatchSnapshot();
     });
 
     it('should include owner information when uniform is issued', async () => {
@@ -95,6 +94,43 @@ describe('getItemLabels', () => {
         storageItems.forEach(storageItem => {
             expect(storageItem.storageUnit).toHaveProperty('id');
             expect(storageItem.storageUnit).toHaveProperty('name');
+        });
+    });
+
+    it('should include activeDeficiencies for uniform with unresolved deficiencies', async () => {
+        const result = await getUniformItemLabels();
+        const itemWithDeficiencies = result.find(item => item.id === ids.uniformIds[0][46]);
+
+        expect(itemWithDeficiencies).toBeDefined();
+        expect(itemWithDeficiencies!.activeDeficiencies).toHaveLength(2);
+        expect(itemWithDeficiencies!.activeDeficiencies[0]).toHaveProperty('typeName');
+        expect(itemWithDeficiencies!.activeDeficiencies[0]).toHaveProperty('comment');
+    });
+
+    it('should return empty activeDeficiencies for uniform with no deficiencies', async () => {
+        const result = await getUniformItemLabels();
+        const itemWithoutDeficiencies = result.find(item => item.id === ids.uniformIds[0][0]);
+
+        expect(itemWithoutDeficiencies).toBeDefined();
+        expect(itemWithoutDeficiencies!.activeDeficiencies).toEqual([]);
+    });
+
+    it('should only include unresolved deficiencies in activeDeficiencies', async () => {
+        // uniformIds[0][46] has 2 unresolved and 2 resolved deficiencies - only unresolved should appear
+        const result = await getUniformItemLabels();
+        const item = result.find(i => i.id === ids.uniformIds[0][46]);
+
+        expect(item).toBeDefined();
+        expect(item!.activeDeficiencies).toHaveLength(2);
+    });
+
+    it('should not return uniform items from a different organisation', async () => {
+        const result = await getUniformItemLabels();
+        const resultIds = result.map(item => item.id);
+
+        const orgBUniformIds = wrongOrganisation.ids.uniformIds.flat();
+        orgBUniformIds.forEach(orgBId => {
+            expect(resultIds).not.toContain(orgBId);
         });
     });
 });

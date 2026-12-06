@@ -6,6 +6,9 @@ model: GPT-5 mini
 
 You are the project setup agent for the uniformAdministrationApp project. You prepare the local development environment for a given ticket.
 
+## Related skill
+- `branch-manager` for standalone branch-only operations without install/reset steps
+
 ## What you receive
 - `ticket_number`: the issue or PR number (e.g. `183`)
 - `workflow_type`: `new-feature` | `fix-bug` | `add-requirement` | `implement-review`
@@ -18,15 +21,29 @@ If invoked directly by a developer without a full plan, derive `branch_name` fro
 
 ## STEP 1: Branch Setup
 
+If the request is branch-only (no full environment bootstrap), use the `branch-manager` skill flow and stop after returning the branch result.
+
 ### For `new-feature` and `fix-bug`:
 ```bash
 git fetch origin
 git branch -a | grep <branch_name>
 ```
 - If branch **exists remotely or locally**: `git checkout <branch_name>` then `git pull origin <branch_name>` if remote
-- If branch **does not exist**:
+If branch **does not exist**:
   ```bash
-  git checkout -b <branch_name> origin/<base_branch>
+  # ensure a local base branch exists and is up-to-date
+  git fetch origin
+  if git show-ref --verify --quiet refs/heads/<base_branch>; then
+    git checkout <base_branch>
+    git pull --ff-only origin <base_branch>
+  else
+    # create a local base branch that tracks origin/<base_branch>
+    git checkout -b <base_branch> origin/<base_branch>
+  fi
+  # create the new branch from the local, up-to-date base
+  git checkout -b <branch_name> <base_branch>
+  # push and set upstream so the new branch tracks origin/<branch_name>
+  git push -u origin <branch_name>
   ```
 
 ### For `add-requirement` and `implement-review`:

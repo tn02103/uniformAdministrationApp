@@ -1,6 +1,6 @@
 import { isToday, runServerActionTest } from "@/dal/_helper/testHelper"
 import { markDeleted } from "./delete"
-import { staticData } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { prisma } from "@/lib/db";
 
 const {ids, cleanup} = staticData;
@@ -37,6 +37,23 @@ it('validate delete', async () => {
     expect(materialList[1].sortOrder).toBe(1);
     expect(materialList[2].sortOrder).toBe(1);
     expect(materialList[3].sortOrder).toBe(2);
+});
+it('should only change the sortOrder of materials in the same group', async () => {
+    const getOtherMaterials = () => prisma.material.findMany({
+        where: {
+            fk_materialGroup: { not: ids.materialGroupIds[1] },
+            materialGroup: { organisationId: { in: [staticData.organisationId, wrongOrganisation.organisationId] } },
+        },
+        select: { id: true, sortOrder: true },
+        orderBy: { id: "asc" },
+    });
+    const before = await getOtherMaterials();
+
+    const { success } = await runServerActionTest(markDeleted(materialId));
+    expect(success).toBeTruthy();
+
+    const after = await getOtherMaterials();
+    expect(after).toEqual(before);
 });
 it('schould prevent if type is allready marked as deleted', async () => {
     const {success} = await runServerActionTest(markDeleted(ids.materialIds[10]));

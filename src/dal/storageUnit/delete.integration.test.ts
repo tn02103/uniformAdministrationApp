@@ -3,7 +3,7 @@ import { staticData } from "../../../vitest/setup-dal-integration";
 import { runServerActionTest } from "../_helper/testHelper";
 import { deleteUnit } from "./delete";
 
-const {ids, cleanup} = staticData;
+const {ids, cleanup} = staticData; 
 
 afterEach(async () => cleanup.storageUnits());
 it('deletes a storage unit', async () => {

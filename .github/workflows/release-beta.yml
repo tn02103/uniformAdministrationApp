@@ -1,0 +1,125 @@
+# Beta release: tests, tags and publishes the code of a branch. Started by hand on `develop` or `releases/vX.Y.x`.
+#   1. Version from package.json (`X.Y.Z-snapshot`) and the `bump` input: vX.Y.Z-beta.N (scripts/beta-version.sh).
+#   2. All PR checks (mergeRequests.yml) on exactly the commit that gets tagged.
+#   3. Tag vX.Y.Z-beta.N on that commit.
+#   4. Image and chart X.Y.Z-beta.N built from the tag (publish.yml); an existing version fails the run.
+#   5. PR in the ArgoCD repo that sets the Beta version (argocd-pr.yml).
+# The Beta release never commits to the branch. `dry-run` runs every step but tags, pushes and opens nothing.
+# If a job fails after the tag exists (e.g. a registry error), use "Re-run failed jobs": a new run would create the
+# next beta instead. How to release: docs/playbooks/release.md; failures: docs/playbooks/troubleshooting.md.
+name: Release Beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'patch: X.Y.Z from package.json; minor: X.(Y+1).0; major: (X+1).0.0. Only patch on releases/vX.Y.x.'
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      dry-run:
+        description: Run every step, but tag, publish and open nothing.
+        type: boolean
+        default: false
+
+permissions: {}
+
+# Beta and Pro releases run one after another.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Beta version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7
+
+      - name: Compute version
+        id: version
+        env:
+          BRANCH: ${{ github.ref_name }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != branch ]]; then
+            echo "::error::Start the Beta release on a branch (develop or releases/vX.Y.x), not on a tag."
+            exit 1
+          fi
+          .github/scripts/beta-version.sh
+
+      - name: Check GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Fail before the checks run, not after the tag exists.
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          for package in uniform-administration charts/uniform-administration; do
+            if [[ -n "$(.github/scripts/ghcr-digest.sh "$owner/$package" "$VERSION")" ]]; then
+              echo "::error::$package:$VERSION already exists on GHCR."
+              exit 1
+            fi
+          done
+          echo "### Beta \`$VERSION\` from \`$GITHUB_REF_NAME\` (\`${GITHUB_SHA::7}\`)${{ inputs.dry-run && ' — dry-run' || '' }}" >> "$GITHUB_STEP_SUMMARY"
+
+  checks:
+    name: Checks
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mergeRequests.yml
+
+  tag:
+    name: Tag
+    needs: [version, checks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - name: Tag the tested commit
+        run: |
+          if [[ "${{ inputs.dry-run }}" == true ]]; then
+            echo "[dry-run] would tag $TAG on $GITHUB_SHA"
+            echo "- Tag \`$TAG\` on \`${GITHUB_SHA::7}\`: **dry-run**, not created" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Creating the ref fails if the tag exists, so an existing tag is never moved.
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" --silent \
+            || { echo "::error::Could not create tag $TAG (does it exist already?)"; exit 1; }
+          echo "- Tag \`$TAG\` on \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Publish
+    needs: [version, tag]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      # Built from the tag; in a dry-run the tag does not exist, so from the same commit.
+      ref: ${{ inputs.dry-run && github.sha || needs.version.outputs.tag }}
+      if-exists: fail
+      dry-run: ${{ inputs.dry-run }}
+
+  argocd:
+    name: ArgoCD
+    needs: [version, publish]
+    permissions: {}
+    uses: ./.github/workflows/argocd-pr.yml
+    with:
+      stage: beta
+      version: ${{ needs.version.outputs.version }}
+      dry-run: ${{ inputs.dry-run }}
+    secrets: inherit

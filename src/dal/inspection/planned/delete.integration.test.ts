@@ -1,6 +1,7 @@
 import { deleteInspection } from "@/dal/inspection/planned/delete";
 import { prisma } from "@/lib/db";
 import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
+
 afterEach(async () => {
     await staticData.cleanup.inspection();
 });

@@ -1,6 +1,6 @@
 "use server"
 
-import { genericSAValidatorV2 } from "@/actions/validations";
+import { genericSANoDataValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 
@@ -9,7 +9,7 @@ export const getPersonnelNameList = async () => genericSAValidatorV2(AuthRole.us
         select: { id: true, firstname: true, lastname: true },
         where: {
             organisationId,
-            recdelete: null
+            status: 'ACTIVE'
         },
         orderBy: [
             { lastname: "asc" },

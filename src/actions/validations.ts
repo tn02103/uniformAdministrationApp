@@ -20,6 +20,8 @@ type OrganisationValidationDataType = {
     deficiencyId?: string | string[],
     inspectionId?: string | string[],
     storageUnitId?: string | string[],
+    resignationProcessId?: string | string[],
+    resignationProcessTemplateId?: string | string[],
 }
 
 function organisationValidator(organisationValidations: OrganisationValidationDataType, organisationId: string) {
@@ -80,6 +82,12 @@ function organisationValidator(organisationValidations: OrganisationValidationDa
     if (organisationValidations.storageUnitId) {
         validate(organisationValidations.storageUnitId, validateStorageUnitOrganisation);
     }
+    if (organisationValidations.resignationProcessId) {
+        validate(organisationValidations.resignationProcessId, validateResignationProcessOrganisation);
+    }
+    if (organisationValidations.resignationProcessTemplateId) {
+        validate(organisationValidations.resignationProcessTemplateId, validateResignationProcessTemplateOrganisation);
+    }
     return Promise.all(validationPromises);
 }
 
@@ -87,11 +95,14 @@ function organisationValidator(organisationValidations: OrganisationValidationDa
 export const genericSAValidator = async <T>(
     requiredRole: AuthRole,
     data: T,
-    shema: z.ZodType<T>,
+    shema: z.ZodType<T> | ((user: IronSessionUser) => Promise<z.ZodType<T>>),
     organisationValidations?: OrganisationValidationDataType
 ): Promise<[IronSessionUser, T]> => {
     const [user] = await genericSANoDataValidator(requiredRole);
 
+    if (typeof shema === "function") {
+        shema = await shema(user);
+    }
     const zodResult = shema.safeParse(data);
     if (!zodResult.success) {
         throw zodResult.error;
@@ -120,7 +131,7 @@ export const genericSANoDataValidator = async (requiredRole: AuthRole): Promise<
  * @deprecated use genericSAValidator instead with a zod schema that only checks the typevalidation
  * @param requiredRole 
  * @param typeValidation 
- * @param assosiationValidations 
+ * @param organisationValidations 
  * @returns 
  */
 export const genericSAValidatorV2 = async (
@@ -143,11 +154,11 @@ export const genericSAValidatorV2 = async (
 export const validateUserOrganisation = async (id: string, organisationId: string) => prisma.user.findUniqueOrThrow({
     where: { id, organisationId }
 });
-export const validateCadetOrganisation = async (cadetId: string, organisationId: string) => prisma.cadet.findUniqueOrThrow({
+export const validateCadetOrganisation = async (cadetId: string, organisationId: string) => prisma.cadet.findFirstOrThrow({
     where: {
         id: cadetId,
         organisationId,
-        recdelete: null,
+        status: { not: 'DELETED' },
     }
 });
 
@@ -219,4 +230,14 @@ const validateInspectionOrganisation = async (id: string, organisationId: string
 const validateStorageUnitOrganisation = async (id: string, organisationId: string) =>
     prisma.storageUnit.findUniqueOrThrow({
         where: { id, organisationId }
+    });
+
+export const validateResignationProcessOrganisation = async (id: string, organisationId: string) =>
+    prisma.resignationProcess.findUniqueOrThrow({
+        where: { id, organisationId }
+    });
+
+export const validateResignationProcessTemplateOrganisation = async (id: string, organisationId: string) =>
+    prisma.resignationProcessTemplate.findUniqueOrThrow({
+        where: { id, organisationId, deletedAt: null }
     });

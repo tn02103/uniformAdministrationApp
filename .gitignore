@@ -53,3 +53,5 @@ prisma/generated/
 .agent-memory/
 .playwright-mcp/*
 test-results.json
+.github/session/*
+.agent.env

@@ -6,7 +6,7 @@ export class DBQuery {
   getInspectionReviewData = async (organisationId: string, id: string, client: Prisma.TransactionClient) => {
     const insp = await this.getInspectionInformation(id, client).then(d => d[0]);
     const activeDeficiencieList = await this.getActiveDeficiencyList(id, client);
-    const cadetList = await this.getInspectionReviewCadetList(organisationId, id, insp.date, client);
+    const cadetList = await this.getInspectionReviewCadetList(organisationId, id, insp.date, insp.time_start ?? '00:00', client);
     return {
       id: id,
       date: insp.date,
@@ -40,10 +40,10 @@ export class DBQuery {
     }[]>`
              SELECT i.id,
                     i.name,
-        	        i.date,
+        	          i.date,
                     i.time_start,
                     i.time_end,
-        	        (SELECT COUNT(ic.id)
+        	          (SELECT COUNT(ic.id)
                        FROM inspection.cadet_inspection ic
                       WHERE ic.fk_inspection = i.id) as "cadetsInspected",
                     (SELECT COUNT(dr.fk_inspection)
@@ -52,7 +52,11 @@ export class DBQuery {
                     (SELECT COUNT(c.id)
                        FROM base.cadet c
                       WHERE c.organisation_id = i.organisation_id
-                        AND c.recdelete IS NULL) as "activeCadets",
+                        AND c.date_created <= i.date::date
+                      AND (c.resigned_at IS NULL
+                        OR c.resigned_at > (i.date || ' ' || COALESCE(i.time_end, '23:59'))::timestamp)
+                      AND (c.deleted_at IS NULL
+                        OR c.deleted_at > (i.date || ' ' || COALESCE(i.time_end, '23:59'))::timestamp)) as "activeCadets",
          	        (SELECT COUNT(cd.id)
                        FROM inspection.deficiency cd
                       WHERE cd.fk_inspection_resolved = i.id) as "newlyResolvedDeficiencies",
@@ -75,7 +79,7 @@ export class DBQuery {
   getActiveDeficiencyList = (id: string, client: Prisma.TransactionClient): Promise<InspectionReviewDeficiency[]> =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     client.$queryRaw<any[]>`
-         SELECT v.*,
+       SELECT v.*,
 	            CASE
 		            WHEN v."fk_inspectionCreated" = ${id}
 		            THEN 1
@@ -107,7 +111,7 @@ export class DBQuery {
       } : undefined
     })));
 
-  getInspectionReviewCadetList = (organisationId: string, inspectionId: string, date: string, client: Prisma.TransactionClient): Promise<InspectionReviewCadet[]> =>
+  getInspectionReviewCadetList = (organisationId: string, inspectionId: string, date: string, timeStart: string, client: Prisma.TransactionClient): Promise<InspectionReviewCadet[]> =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     client.$queryRaw<any[]>`
          SELECT c."id" as "cadetId",
@@ -118,7 +122,12 @@ export class DBQuery {
                 lci."id" as "lastInspectionId",
                 counts."openDeficiencies",
                 counts."overalClosedDeficiencies",
-                counts."newlyClosedDeficiencies"
+                counts."newlyClosedDeficiencies",
+                CASE
+                    WHEN lci.id = ${inspectionId} THEN 'inspected'
+                    WHEN dr.fk_inspection IS NOT NULL THEN 'excused'
+                    ELSE 'missing'
+                END AS "attendanceStatus"
            FROM base.cadet c
       LEFT JOIN (SELECT i."date", i."id", ci.uniform_complete, ci.fk_cadet
                    FROM inspection.cadet_inspection ci
@@ -153,8 +162,12 @@ export class DBQuery {
 				  WHERE "dateCreated" <= ${dayjs(date).toDate()}
 			   GROUP BY "fk_cadet") as "counts"
 	         ON counts.fk_cadet = c.id
+      LEFT JOIN inspection.deregistration dr
+             ON dr.fk_cadet = c.id AND dr.fk_inspection = ${inspectionId}
           WHERE c.organisation_id= ${organisationId}
-            AND c.recdelete IS NULL
+            AND c.date_created <= ${date}::date
+            AND (c.resigned_at IS NULL OR c.resigned_at > (${date} || ' ' || ${timeStart})::timestamp)
+            AND (c.deleted_at IS NULL OR c.deleted_at > (${date} || ' ' || ${timeStart})::timestamp)
     `.then(list => list.map(d => ({
       cadet: {
         id: d.cadetId,
@@ -169,5 +182,6 @@ export class DBQuery {
       activeDeficiencyCount: Number(d.openDeficiencies),
       newlyClosedDeficiencyCount: Number(d.newlyClosedDeficiencies),
       overalClosedDeficiencyCount: Number(d.overalClosedDeficiencies),
+      attendanceStatus: d.attendanceStatus as 'inspected' | 'excused' | 'missing',
     })));
 }

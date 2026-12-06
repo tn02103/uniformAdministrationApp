@@ -1,0 +1,192 @@
+# Pro release: promotes a tested beta without rebuilding it. Started by hand on the branch of the beta
+# (`develop` or `releases/vX.Y.x`).
+#   1. Beta to promote (input `beta`, default: newest beta on the branch without Pro release) and its X.Y.Z
+#      (scripts/pro-version.sh). Fails if vX.Y.Z exists.
+#   2. Tag vX.Y.Z on the commit of the beta tag.
+#   3. Image X.Y.Z-beta.N copied to X.Y.Z (same digest); chart packaged from the tag as X.Y.Z (publish.yml).
+#   4. GitHub Release vX.Y.Z with generated notes, "Latest" only if it is the highest version.
+#   5. PR in the ArgoCD repo that sets the Pro version (argocd-pr.yml).
+#   6.-10. Branches (scripts/pro-branches.sh): next patch snapshot on the branch, merge a release branch into
+#      develop (or open a PR on conflicts), create/move releases/vX.Y.x, delete old release branches, start the Dev
+#      snapshot if develop changed.
+# `dry-run` runs every step but tags, pushes, publishes and opens nothing.
+# If a job fails after the tag exists, use "Re-run failed jobs": a new run fails because vX.Y.Z exists.
+# How to release: docs/playbooks/release.md; failures: docs/playbooks/troubleshooting.md.
+name: Release Pro
+
+on:
+  workflow_dispatch:
+    inputs:
+      beta:
+        description: 'Beta to promote, e.g. 2.9.0-beta.2. Empty: the newest beta on this branch that has no Pro release.'
+        type: string
+        default: ''
+      dry-run:
+        description: Run every step, but tag, publish, push and open nothing.
+        type: boolean
+        default: false
+
+permissions: {}
+
+# Beta and Pro releases run one after another.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: Pro version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      beta_version: ${{ steps.version.outputs.beta_version }}
+      beta_tag: ${{ steps.version.outputs.beta_tag }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      sha: ${{ steps.version.outputs.sha }}
+      latest: ${{ steps.version.outputs.latest }}
+      previous_tag: ${{ steps.version.outputs.previous_tag }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7
+        with:
+          # All history and tags: the beta must be on this branch.
+          fetch-depth: 0
+
+      - name: Determine beta and version
+        id: version
+        env:
+          BRANCH: ${{ github.ref_name }}
+          BETA: ${{ inputs.beta }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != branch ]]; then
+            echo "::error::Start the Pro release on the branch of the beta (develop or releases/vX.Y.x), not on a tag."
+            exit 1
+          fi
+          .github/scripts/pro-version.sh
+
+      - name: Check GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BETA_VERSION: ${{ steps.version.outputs.beta_version }}
+        run: |
+          # Fail before the tag exists.
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          if [[ -z "$(.github/scripts/ghcr-digest.sh "$owner/uniform-administration" "$BETA_VERSION")" ]]; then
+            echo "::error::Image $BETA_VERSION does not exist on GHCR, so it cannot be promoted."
+            exit 1
+          fi
+          for package in uniform-administration charts/uniform-administration; do
+            if [[ -n "$(.github/scripts/ghcr-digest.sh "$owner/$package" "$VERSION")" ]]; then
+              echo "::error::$package:$VERSION already exists on GHCR."
+              exit 1
+            fi
+          done
+          echo "### Pro \`$VERSION\` from \`$BETA_VERSION\` on \`$GITHUB_REF_NAME\`${{ inputs.dry-run && ' — dry-run' || '' }}" >> "$GITHUB_STEP_SUMMARY"
+
+  tag:
+    name: Tag
+    needs: resolve
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.resolve.outputs.tag }}
+      SHA: ${{ needs.resolve.outputs.sha }}
+      BETA_TAG: ${{ needs.resolve.outputs.beta_tag }}
+    steps:
+      - name: Tag the commit of the beta
+        run: |
+          if [[ "${{ inputs.dry-run }}" == true ]]; then
+            echo "[dry-run] would tag $TAG on $SHA ($BETA_TAG)"
+            echo "- Tag \`$TAG\` on \`${SHA::7}\` (\`$BETA_TAG\`): **dry-run**, not created" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Creating the ref fails if the tag exists, so an existing tag is never moved.
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$SHA" --silent \
+            || { echo "::error::Could not create tag $TAG (does it exist already?)"; exit 1; }
+          echo "- Tag \`$TAG\` on \`${SHA::7}\` (\`$BETA_TAG\`)" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Publish
+    needs: [resolve, tag]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      version: ${{ needs.resolve.outputs.version }}
+      promote-from: ${{ needs.resolve.outputs.beta_version }}
+      # The chart is packaged from the Pro tag; in a dry-run it does not exist, so from the beta tag (same commit).
+      ref: ${{ inputs.dry-run && needs.resolve.outputs.beta_tag || needs.resolve.outputs.tag }}
+      if-exists: fail
+      dry-run: ${{ inputs.dry-run }}
+
+  release:
+    name: GitHub Release
+    needs: [resolve, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.resolve.outputs.tag }}
+      SHA: ${{ needs.resolve.outputs.sha }}
+      LATEST: ${{ needs.resolve.outputs.latest }}
+      PREVIOUS_TAG: ${{ needs.resolve.outputs.previous_tag }}
+    steps:
+      - name: Create GitHub Release
+        run: |
+          if [[ "${{ inputs.dry-run }}" == true ]]; then
+            args=(-f "tag_name=$TAG" -f "target_commitish=$SHA")
+            [[ -z "$PREVIOUS_TAG" ]] || args+=(-f "previous_tag_name=$PREVIOUS_TAG")
+            {
+              echo "- GitHub Release \`$TAG\` (latest: $LATEST): **dry-run**, not created. Notes:"
+              echo
+              gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${args[@]}" --jq .body
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          args=(--verify-tag --title "$TAG" --generate-notes "--latest=$LATEST")
+          # Notes from the previous lower Pro release, also for a patch of an older minor version.
+          [[ -z "$PREVIOUS_TAG" ]] || args+=(--notes-start-tag "$PREVIOUS_TAG")
+          url=$(gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${args[@]}")
+          echo "- GitHub Release (latest: $LATEST): $url" >> "$GITHUB_STEP_SUMMARY"
+
+  argocd:
+    name: ArgoCD
+    needs: [resolve, publish]
+    permissions: {}
+    uses: ./.github/workflows/argocd-pr.yml
+    with:
+      stage: pro
+      version: ${{ needs.resolve.outputs.version }}
+      dry-run: ${{ inputs.dry-run }}
+    secrets: inherit
+
+  branches:
+    name: Branches
+    needs: [resolve, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Update branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+          BRANCH: ${{ github.ref_name }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: .github/scripts/pro-branches.sh

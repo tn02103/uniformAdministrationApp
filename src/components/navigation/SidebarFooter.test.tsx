@@ -5,6 +5,7 @@ import { useSessionStorage } from 'usehooks-ts';
 import { useModal } from '../modals/modalProvider';
 import { useSidebarContext } from './Sidebar';
 import { SidebarFooter } from './SidebarFooter';
+import { LOCAL_AUTH_KEY } from '@/lib/storageTypes';
 
 // Mock all dependencies
 vi.mock('./Sidebar', () => ({
