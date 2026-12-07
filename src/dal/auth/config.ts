@@ -3,6 +3,8 @@
 export const AuthConfig = {
     deviceCookie: process.env.AUTH_DEVICE_COOKIE_NAME ?? "deviceToken",
     refreshTokenCookie: process.env.AUTH_REFRESH_COOKIE_NAME ?? "refreshToken",
+    /** Max number of (organisation, user) entries kept in the device cookie */
+    maxDeviceCookieAccounts: 10,
     accessToken: {
         age: 15 * 60,
         refreshInterval: 5 * 60,

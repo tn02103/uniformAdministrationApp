@@ -41,6 +41,7 @@ const LoginPage = async ({ params }: { params: Promise<{ locale: string }> }) =>
     const tryRefreshToken = !!(lastUsedOrganisationId && await prisma.refreshToken.findFirst({
         where: {
             deviceId: accountCookie?.lastUsed.deviceId,
+            userId: accountCookie?.lastUsed.userId,
             status: "active",
             endOfLife: { gt: new Date() }
         }

@@ -118,6 +118,7 @@ export const refreshToken = async (): Promise<RefreshResponse> => {
         const dbToken = await prisma.refreshToken.findFirst({
             where: {
                 deviceId: account.deviceId,
+                userId: account.userId,
                 status: "active",
             },
             ...dbTokenInclude,
