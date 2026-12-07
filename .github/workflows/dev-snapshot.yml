@@ -135,4 +135,5 @@ jobs:
     permissions:
       contents: read
       packages: write
+      pull-requests: read
     uses: ./.github/workflows/snapshot-cleanup.yml
