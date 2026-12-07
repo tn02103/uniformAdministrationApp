@@ -7,6 +7,7 @@
  * - Session validity
  * - Token expiration (with inactive session handling)
  * - User status validation
+ * - Device binding (deviceId, userId, device secret)
  * - Organization ID matching
  * - Device fingerprint validation
  */
@@ -17,7 +18,7 @@ import { LogDebugLevel } from '../LogDebugLeve.enum';
 import { RiskLevel } from '../helper';
 import { sha256Hex } from '../helper.tokens';
 import { handleRefreshTokenReuse } from './handleReuse';
-import { validateDeviceFingerprint } from '../helper';
+import { deviceSecretMatches, validateDeviceFingerprint } from '../helper';
 import { isValid } from 'date-fns';
 import dayjs from 'dayjs';
 import { createMockAuthExceptionData } from '../__testHelpers__/mockFactories';
@@ -35,6 +36,7 @@ vi.mock('./handleReuse', () => ({
 
 vi.mock('../helper', () => ({
     validateDeviceFingerprint: vi.fn(),
+    deviceSecretMatches: vi.fn(),
     // Export RiskLevel enum so tests can use it
     RiskLevel: {
         LOW: 0,
@@ -51,6 +53,7 @@ vi.mock('date-fns', () => ({
 const mockSha256Hex = vi.mocked(sha256Hex);
 const mockHandleRefreshTokenReuse = vi.mocked(handleRefreshTokenReuse);
 const mockValidateDeviceFingerprint = vi.mocked(validateDeviceFingerprint);
+const mockDeviceSecretMatches = vi.mocked(deviceSecretMatches);
 const mockIsValid = vi.mocked(isValid);
 
 describe('verifyRefreshToken - Unit Tests', () => {
@@ -64,7 +67,9 @@ describe('verifyRefreshToken - Unit Tests', () => {
 
     const mockAccount = {
         deviceId: authMockData.deviceId,
+        deviceSecret: authMockData.deviceSecret,
         organisationId: authMockData.organisationId,
+        userId: authMockData.userId,
         lastUsedAt: dayjs().toISOString(),
     };
 
@@ -74,6 +79,7 @@ describe('verifyRefreshToken - Unit Tests', () => {
         // Default successful mocks
         mockSha256Hex.mockReturnValue(authMockData.refreshToken);
         mockIsValid.mockReturnValue(true);
+        mockDeviceSecretMatches.mockReturnValue(true);
         mockValidateDeviceFingerprint.mockResolvedValue({
             riskLevel: RiskLevel.LOW,
             reasons: [],
@@ -506,6 +512,46 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 exceptionType: 'AuthenticationFailed',
                 debugLevel: LogDebugLevel.INFO,
             });
+        });
+    });
+
+    describe('Device Binding Validation', () => {
+        const callVerify = (dbToken: ReturnType<typeof createMockDBToken>, account = mockAccount) => verifyRefreshToken({
+            dbToken,
+            agent: mockAgent,
+            ipAddress: authMockData.ipAddress,
+            sendToken: 'sent-token',
+            cookieList: mockCookies,
+            account,
+            logData: mockLogData,
+        });
+        const expectDeviceFailure = (promise: Promise<unknown>) => expect(promise).rejects.toMatchObject({
+            message: expect.stringContaining('Device validation failed'),
+            exceptionType: 'AuthenticationFailed',
+            debugLevel: LogDebugLevel.WARNING,
+        });
+
+        it('should compare the cookie device secret with the stored hash', async () => {
+            await callVerify(createMockDBToken());
+            expect(mockDeviceSecretMatches).toHaveBeenCalledWith(authMockData.deviceSecret, authMockData.deviceSecretHash);
+        });
+
+        it('should fail when the device secret does not match', async () => {
+            mockDeviceSecretMatches.mockReturnValue(false);
+            await expectDeviceFailure(callVerify(createMockDBToken()));
+            expect(mockValidateDeviceFingerprint).not.toHaveBeenCalled();
+        });
+
+        it('should fail when the cookie account belongs to another user', async () => {
+            await expectDeviceFailure(callVerify(createMockDBToken(), { ...mockAccount, userId: 'other-user-id' }));
+        });
+
+        it('should fail when the device belongs to another user', async () => {
+            await expectDeviceFailure(callVerify(createMockDBToken({ device: { userId: 'other-user-id' } })));
+        });
+
+        it('should fail when the device is no longer valid', async () => {
+            await expectDeviceFailure(callVerify(createMockDBToken({ device: { valid: false } })));
         });
     });
 

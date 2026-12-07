@@ -1,0 +1,251 @@
+/**
+ * Integration Tests: devices are bound to the tuple (browser, user) — ticket #752
+ *
+ * Runs the real Login / logout flow against the database.
+ *
+ * Mocked:
+ *  - next/headers (cookies, headers) — cookies are backed by an in-memory jar ("the browser")
+ *  - next/server (userAgent)
+ *  - @/lib/ironSession                — plain object with save/destroy spies
+ *  - @/lib/email/*                    — stubbed via resolve.alias in vitest.dal-integration.config.ts
+ */
+
+import { prisma } from '@/lib/db';
+import { getIronSession } from '@/lib/ironSession';
+import { randomUUID } from 'crypto';
+import { staticData } from '../../../../vitest/setup-dal-integration';
+import { getHeaderGetMockImplementation, getMockUserAgent } from '../__testHelpers__/mockData';
+import { AuthConfig } from '../config';
+import { DeviceIdsCookie, DeviceIdsCookieAccount, generateDeviceSecret, hashDeviceSecret } from '../helper';
+import { logout } from '../logout';
+import { Login } from './index';
+
+// ===== NEXT.JS MOCKS =====
+/** Cookie jar of the simulated browser */
+const cookieJar = new Map<string, string>();
+const mockHeadersGet = vi.fn();
+
+vi.mock('next/headers', () => ({
+    cookies: vi.fn(async () => ({
+        get: (name: string) => cookieJar.has(name) ? { name, value: cookieJar.get(name) } : undefined,
+        set: (name: string, value: string) => { cookieJar.set(name, value); },
+        delete: (opts: string | { name: string }) => { cookieJar.delete(typeof opts === 'string' ? opts : opts.name); },
+        getAll: vi.fn(() => []),
+        has: (name: string) => cookieJar.has(name),
+    })),
+    headers: vi.fn(async () => ({
+        get: mockHeadersGet,
+    })),
+}));
+
+vi.mock('next/server', () => ({
+    userAgent: vi.fn(() => getMockUserAgent()),
+}));
+
+// ===== IRON SESSION MOCK =====
+const mockGetIronSession = vi.mocked(getIronSession);
+type MockIronSession = { user?: { id: string }, sessionId?: string, deviceId?: string, save: () => Promise<void>, destroy: () => void };
+let ironSession: MockIronSession;
+
+const password = process.env.TEST_USER_PASSWORD ?? "Test!234";
+let ipCounter = 0;
+
+describe('Device binding to (browser, user)', () => {
+    const userA = { id: staticData.ids.userIds[1], identifier: 'test3@test.com' };
+    const userB = { id: staticData.ids.userIds[2], identifier: 'test2@test.com' };
+    const organisationId = staticData.organisationId;
+
+    const login = (identifier: string) => Login({ organisationId, identifier, password });
+
+    const getCookie = (): DeviceIdsCookie => JSON.parse(cookieJar.get(AuthConfig.deviceCookie)!);
+    const getAccount = (userId: string): DeviceIdsCookieAccount | undefined => {
+        const cookie = getCookie();
+        return [cookie.lastUsed, ...cookie.otherAccounts].find(a => a.userId === userId);
+    };
+    const setCookie = (cookie: DeviceIdsCookie) => cookieJar.set(AuthConfig.deviceCookie, JSON.stringify(cookie));
+    const countDevices = (userId: string) => prisma.device.count({ where: { userId } });
+
+    beforeAll(async () => {
+        await staticData.resetData();
+    });
+
+    afterAll(async () => {
+        await staticData.cleanup.removeOrganisation();
+    });
+
+    beforeEach(async () => {
+        vi.clearAllMocks();
+        cookieJar.clear();
+
+        // new IP per test: isolates the module-level login rate limiter
+        ipCounter++;
+        mockHeadersGet.mockImplementation(getHeaderGetMockImplementation({ ipAddress: `10.75.2.${ipCounter}` }));
+
+        ironSession = {
+            save: vi.fn().mockResolvedValue(undefined),
+            destroy: vi.fn(),
+        };
+        mockGetIronSession.mockImplementation(async () => ironSession as unknown as Awaited<ReturnType<typeof getIronSession>>);
+
+        await prisma.user.updateMany({
+            where: { id: { in: [userA.id, userB.id] } },
+            data: { twoFAEnabled: false, failedLoginCount: 0 },
+        });
+    });
+
+    it('registers a new device with a hashed device secret on the first login', async () => {
+        const devicesBefore = await countDevices(userA.id);
+
+        const result = await login(userA.identifier);
+        expect(result).toEqual({ loginSuccessful: true });
+
+        const account = getAccount(userA.id)!;
+        expect(account).toBeDefined();
+        expect(account.organisationId).toBe(organisationId);
+        expect(account.deviceSecret).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+        const device = await prisma.device.findUniqueOrThrow({ where: { id: account.deviceId } });
+        expect(device.userId).toBe(userA.id);
+        expect(device.secretHash).toBe(hashDeviceSecret(account.deviceSecret));
+        expect(device.secretHash).not.toContain(account.deviceSecret);
+        expect(await countDevices(userA.id)).toBe(devicesBefore + 1);
+
+        const session = await prisma.session.findUniqueOrThrow({ where: { id: ironSession.sessionId } });
+        expect(session.userId).toBe(userA.id);
+        expect(session.deviceId).toBe(device.id);
+    });
+
+    it('reuses the device when deviceId, userId and secret match', async () => {
+        await login(userA.identifier);
+        const first = getAccount(userA.id)!;
+        const devicesAfterFirst = await countDevices(userA.id);
+
+        await login(userA.identifier);
+        const second = getAccount(userA.id)!;
+
+        expect(second.deviceId).toBe(first.deviceId);
+        expect(second.deviceSecret).toBe(first.deviceSecret);
+        expect(await countDevices(userA.id)).toBe(devicesAfterFirst);
+    });
+
+    it('shared browser: user B gets an own device and user A keeps theirs', async () => {
+        await login(userA.identifier);
+        const accountA = getAccount(userA.id)!;
+
+        const result = await login(userB.identifier);
+        expect(result).toEqual({ loginSuccessful: true });
+
+        const accountB = getAccount(userB.id)!;
+        expect(accountB.deviceId).not.toBe(accountA.deviceId);
+        expect(getCookie().lastUsed.userId).toBe(userB.id);
+        // A's entry is still in the cookie and unchanged
+        expect(getAccount(userA.id)).toMatchObject({ deviceId: accountA.deviceId, deviceSecret: accountA.deviceSecret });
+
+        const deviceB = await prisma.device.findUniqueOrThrow({ where: { id: accountB.deviceId }, include: { sessions: true } });
+        expect(deviceB.userId).toBe(userB.id);
+        expect(deviceB.sessions.every(s => s.userId === userB.id)).toBe(true);
+
+        // no session or token of B ends up on A's device
+        expect(await prisma.session.count({ where: { deviceId: accountA.deviceId, userId: userB.id } })).toBe(0);
+        expect(await prisma.refreshToken.count({ where: { deviceId: accountA.deviceId, userId: userB.id } })).toBe(0);
+    });
+
+    it("user B does not inherit user A's MFA validation", async () => {
+        await login(userA.identifier);
+        const accountA = getAccount(userA.id)!;
+        // A validated MFA on this device just now
+        await prisma.device.update({ where: { id: accountA.deviceId }, data: { lastMFAAt: new Date(), lastUsedMFAType: 'email' } });
+        await prisma.user.update({ where: { id: userB.id }, data: { twoFAEnabled: true } });
+
+        const result = await login(userB.identifier);
+        expect(result).toEqual({ loginSuccessful: false, exceptionType: "TwoFactorRequired", method: "email" });
+
+        // the device is registered before the MFA challenge and the email code is bound to B's own device
+        const accountB = getAccount(userB.id)!;
+        expect(accountB.deviceId).not.toBe(accountA.deviceId);
+        const emailToken = await prisma.emailToken.findFirstOrThrow({ where: { userId: userB.id } });
+        expect(emailToken.deviceId).toBe(accountB.deviceId);
+    });
+
+    it('never skips MFA based on Device.lastMFAAt', async () => {
+        await login(userA.identifier);
+        const accountA = getAccount(userA.id)!;
+        await prisma.device.update({ where: { id: accountA.deviceId }, data: { lastMFAAt: new Date(), lastUsedMFAType: 'email' } });
+        await prisma.user.update({ where: { id: userA.id }, data: { twoFAEnabled: true } });
+
+        const result = await login(userA.identifier);
+        expect(result).toMatchObject({ loginSuccessful: false, exceptionType: "TwoFactorRequired" });
+        // known device is reused for the challenge
+        expect(getAccount(userA.id)!.deviceId).toBe(accountA.deviceId);
+    });
+
+    it.each([
+        ['forged deviceId (device of another user)', 'foreignDevice'],
+        ['correct deviceId but wrong secret', 'wrongSecret'],
+    ] as const)('treats a %s as unknown device', async (_, variant) => {
+        await login(userA.identifier);
+        const accountA = getAccount(userA.id)!;
+        await login(userB.identifier);
+        const accountB = getAccount(userB.id)!;
+
+        const forgedB: DeviceIdsCookieAccount = variant === 'foreignDevice'
+            ? { ...accountB, deviceId: accountA.deviceId, deviceSecret: accountA.deviceSecret }
+            : { ...accountB, deviceSecret: generateDeviceSecret() };
+        setCookie({ lastUsed: forgedB, otherAccounts: [accountA] });
+        const devicesOfA = await countDevices(userA.id);
+        const devicesOfB = await countDevices(userB.id);
+
+        const result = await login(userB.identifier);
+        expect(result).toEqual({ loginSuccessful: true });
+
+        const newAccountB = getAccount(userB.id)!;
+        expect(newAccountB.deviceId).not.toBe(accountA.deviceId);
+        expect(newAccountB.deviceId).not.toBe(accountB.deviceId);
+        expect(await countDevices(userB.id)).toBe(devicesOfB + 1);
+        expect(await countDevices(userA.id)).toBe(devicesOfA);
+
+        const deviceA = await prisma.device.findUniqueOrThrow({ where: { id: accountA.deviceId }, include: { sessions: true } });
+        expect(deviceA.sessions.every(s => s.userId === userA.id)).toBe(true);
+    });
+
+    it.each([
+        ['invalid json', '{not-json'],
+        ['legacy cookie format', JSON.stringify({
+            lastUsed: { deviceId: randomUUID(), organisationId: staticData.organisationId, lastUsedAt: new Date().toISOString() },
+            otherAccounts: [],
+        })],
+    ])('treats a malformed device cookie (%s) as no device', async (_, value) => {
+        cookieJar.set(AuthConfig.deviceCookie, value);
+        const devicesBefore = await countDevices(userA.id);
+
+        const result = await login(userA.identifier);
+        expect(result).toEqual({ loginSuccessful: true });
+        expect(await countDevices(userA.id)).toBe(devicesBefore + 1);
+        expect(getAccount(userA.id)).toBeDefined();
+    });
+
+    it('logout invalidates the current session and only affects the current user', async () => {
+        await login(userA.identifier);
+        const sessionA = ironSession.sessionId!;
+        await login(userB.identifier);
+        const { sessionId: sessionB, deviceId: deviceB } = ironSession;
+
+        ironSession = {
+            user: { id: userB.id },
+            sessionId: sessionB,
+            deviceId: deviceB,
+            save: vi.fn(),
+            destroy: vi.fn(),
+        };
+        await logout();
+
+        expect(ironSession.destroy).toHaveBeenCalled();
+        expect((await prisma.session.findUniqueOrThrow({ where: { id: sessionB } })).valid).toBe(false);
+        expect(await prisma.refreshToken.count({ where: { userId: userB.id, deviceId: deviceB, status: "active" } })).toBe(0);
+
+        expect((await prisma.session.findUniqueOrThrow({ where: { id: sessionA } })).valid).toBe(true);
+        expect(await prisma.refreshToken.count({ where: { userId: userA.id, sessionId: sessionA, status: "active" } })).toBe(1);
+        // the device stays known for the next login
+        expect(getAccount(userB.id)?.deviceId).toBe(deviceB);
+    });
+});
