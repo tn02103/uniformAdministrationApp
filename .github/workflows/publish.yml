@@ -1,10 +1,13 @@
 # Shared build logic: builds the Docker image and packages the Helm chart under one version and pushes both to GHCR.
 #   image: ghcr.io/<owner>/uniform-administration:<version>
 #   chart: oci://ghcr.io/<owner>/charts/uniform-administration, version = appVersion = <version>
-# Called by the Dev snapshot workflow (dev-snapshot.yml) and the release workflows (release-beta.yml, release-pro.yml).
+# Called by the Dev snapshot workflow (dev-snapshot.yml), the release workflows (release-beta.yml, release-pro.yml)
+# and the PR preview workflow (preview.yml).
 # Not triggered on its own.
 # With `promote-from` (Pro release) the image is not built: the existing image `<promote-from>` is copied to
 # `<version>` in the registry, so both tags have the same digest. The chart is always packaged from `ref`.
+# With `image-only` (PR previews, preview.yml) only the image is published: the version is a plain image tag such as
+# `pr-731-0f5935d4` instead of SemVer, and the chart is linted but neither packaged nor pushed.
 # The caller job must grant `contents: read` and `packages: write`.
 name: Publish image and chart
 
@@ -12,7 +15,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: SemVer version for image tag, chart version and chart appVersion.
+        description: "SemVer version for image tag, chart version and chart appVersion. With `image-only`: the image tag."
         required: true
         type: string
       if-exists:
@@ -35,6 +38,13 @@ on:
         required: false
         type: string
         default: ''
+      image-only:
+        description: >-
+          Publish only the image (PR previews). `version` may be any valid image tag; the chart is linted, but not
+          packaged or pushed. Cannot be combined with `promote-from`.
+        required: false
+        type: boolean
+        default: false
       dry-run:
         description: Build and check everything, but push nothing.
         required: false
@@ -60,6 +70,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       IF_EXISTS: ${{ inputs.if-exists }}
       PROMOTE_FROM: ${{ inputs.promote-from }}
+      IMAGE_ONLY: ${{ inputs.image-only }}
       DRY_RUN: ${{ inputs.dry-run }}
       CHART_DIR: charts/uniform-administration
     steps:
@@ -75,11 +86,23 @@ jobs:
       - name: Validate inputs
         id: names
         run: |
-          # Official SemVer 2.0.0 regex (semver.org). Helm also rejects chart versions that are not SemVer.
-          semver='^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'
-          if ! grep -qP "$semver" <<< "$VERSION"; then
-            echo "::error::'$VERSION' is not a valid SemVer version"
-            exit 1
+          if [[ "$IMAGE_ONLY" == true ]]; then
+            # Only an image tag: no chart is published, so SemVer is not needed (OCI tag grammar).
+            if ! grep -qP '^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$' <<< "$VERSION"; then
+              echo "::error::'$VERSION' is not a valid image tag"
+              exit 1
+            fi
+            if [[ -n "$PROMOTE_FROM" ]]; then
+              echo "::error::image-only cannot be combined with promote-from"
+              exit 1
+            fi
+          else
+            # Official SemVer 2.0.0 regex (semver.org). Helm also rejects chart versions that are not SemVer.
+            semver='^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'
+            if ! grep -qP "$semver" <<< "$VERSION"; then
+              echo "::error::'$VERSION' is not a valid SemVer version"
+              exit 1
+            fi
           fi
           # '+' is not allowed in OCI tags (Helm would rewrite it to '_'), so build metadata is not supported.
           if [[ "$VERSION" == *+* ]]; then
@@ -105,9 +128,13 @@ jobs:
         run: |
           # Any registry answer other than 200/404 fails the job, so a registry error can never lead to an overwrite.
           image_digest=$(.github/scripts/ghcr-digest.sh "$OWNER/uniform-administration" "$VERSION")
-          chart_digest=$(.github/scripts/ghcr-digest.sh "$OWNER/charts/uniform-administration" "$VERSION")
           image=$([[ -n "$image_digest" ]] && echo true || echo false)
-          chart=$([[ -n "$chart_digest" ]] && echo true || echo false)
+          if [[ "$IMAGE_ONLY" == true ]]; then
+            chart=skipped
+          else
+            chart_digest=$(.github/scripts/ghcr-digest.sh "$OWNER/charts/uniform-administration" "$VERSION")
+            chart=$([[ -n "$chart_digest" ]] && echo true || echo false)
+          fi
           echo "image exists: $image, chart exists: $chart"
 
           if [[ -n "$PROMOTE_FROM" ]]; then
@@ -141,6 +168,10 @@ jobs:
         run: |
           helm lint "$CHART_DIR" -f "$CHART_DIR/ci/dev-values.yaml"
           helm lint "$CHART_DIR" -f "$CHART_DIR/ci/pro-values.yaml"
+          if [[ "$IMAGE_ONLY" == true ]]; then
+            echo "image-only: chart linted, not packaged"
+            exit 0
+          fi
           helm package "$CHART_DIR" --version "$VERSION" --app-version "$VERSION" --destination dist
 
       - name: Log in to GHCR
@@ -220,6 +251,7 @@ jobs:
             case "$1" in
               true) echo "already existed, not changed" ;;
               promoted) echo "already promoted from \`$PROMOTE_FROM\`, not changed" ;;
+              skipped) echo "not published (image only)" ;;
               *) [[ "$DRY_RUN" == true ]] && echo "**dry-run**, not pushed" || echo "published" ;;
             esac
           }

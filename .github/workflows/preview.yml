@@ -1,0 +1,135 @@
+# PR preview, step 1 of 3 (docs/preview.md): a PR with the label `preview` gets its own instance on the cluster.
+# This workflow builds the image `pr-<number>-<sha8>` from the PR's head commit and publishes it. ArgoCD finds the PR
+# itself (ApplicationSet, Pull Request generator) and deploys the chart of the same commit with that image.
+# It also sets the commit status `preview` to pending and keeps the preview comment of the PR up to date.
+# Steps 2 and 3: ArgoCD reports the rollout as commit status, preview-status.yml turns it into a GitHub Deployment.
+#
+# Runs only for PRs from this repo, never from forks. Uses only GITHUB_TOKEN; never ARGOCD_TOKEN or another secret.
+#   vars.PREVIEW_DOMAIN   optional, the host is pr-<number>.<PREVIEW_DOMAIN> (default dev.uniformadmin.com)
+name: PR preview
+
+on:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+permissions: {}
+
+# A new push cancels the build of the previous one: only the newest commit is deployed. The group is shared with
+# preview-cleanup.yml. Runs that do nothing (no label `preview`, another label added) get their own group, so they
+# never cancel a running build or cleanup.
+concurrency:
+  group: >-
+    preview-${{ github.event.pull_request.number }}-${{
+    (contains(github.event.pull_request.labels.*.name, 'preview')
+    && (github.event.action != 'labeled' || github.event.label.name == 'preview')) && 'build' || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: Prepare preview
+    # `labeled` also fires for other labels; only adding `preview` starts a preview.
+    if: >-
+      contains(github.event.pull_request.labels.*.name, 'preview')
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && (github.event.action != 'labeled' || github.event.label.name == 'preview')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+      pull-requests: write
+    outputs:
+      tag: ${{ steps.names.outputs.tag }}
+      url: ${{ steps.names.outputs.url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      PREVIEW_DOMAIN: ${{ vars.PREVIEW_DOMAIN || 'dev.uniformadmin.com' }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Check out scripts
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      # Must match the ApplicationSet: image.tag = pr-{{.number}}-{{.head_short_sha}} (8 characters).
+      # github.sha is GitHub's merge commit, not the PR's head, so it is not used.
+      - name: Image tag and URL
+        id: names
+        run: |
+          tag="pr-$PR-${SHA::8}"
+          url="https://pr-$PR.$PREVIEW_DOMAIN"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview of PR #$PR: image \`$tag\`, $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit status and comment
+        env:
+          URL: ${{ steps.names.outputs.url }}
+          STATE: building
+        run: |
+          gh api "repos/$REPO/statuses/$SHA" --silent \
+            -f state=pending -f context=preview -f target_url="$RUN_URL" -f description="Building the image"
+          .github/scripts/preview-comment.sh
+
+  publish:
+    name: Publish
+    needs: prepare
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      version: ${{ needs.prepare.outputs.tag }}
+      ref: ${{ github.event.pull_request.head.sha }}
+      image-only: true
+      # Same commit again (re-run, label removed and added again): the image is already there.
+      if-exists: skip
+
+  announce:
+    name: Report state
+    needs: [prepare, publish]
+    # Also after a failed build, but not when a newer push cancelled this run.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      URL: ${{ needs.prepare.outputs.url }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PUBLISHED: ${{ needs.publish.result == 'success' }}
+      ACTION: ${{ github.event.action }}
+    steps:
+      - name: Check out scripts
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Commit status and comment
+        run: |
+          if [[ "$PUBLISHED" != true ]]; then
+            gh api "repos/$REPO/statuses/$SHA" --silent \
+              -f state=error -f context=preview -f target_url="$RUN_URL" -f description="The image could not be built"
+            STATE=build-failed .github/scripts/preview-comment.sh
+            exit 0
+          fi
+
+          # On a new commit, ArgoCD may already have reported this sha (e.g. a re-run of this workflow).
+          # Its result is newer than "rolling out", so it is kept. A new label always starts a new instance.
+          latest=$(gh api "repos/$REPO/commits/$SHA/statuses" \
+            --jq '[.[] | select(.context == "preview")][0].state // ""')
+          if [[ "$ACTION" == synchronize && ( "$latest" == success || "$latest" == failure ) ]]; then
+            echo "ArgoCD already reported '$latest' for $SHA, state kept."
+            exit 0
+          fi
+
+          gh api "repos/$REPO/statuses/$SHA" --silent \
+            -f state=pending -f context=preview -f target_url="$URL" -f description="Image built, ArgoCD is rolling it out"
+          STATE=rolling-out .github/scripts/preview-comment.sh

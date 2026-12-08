@@ -3,6 +3,8 @@
 #   - snapshots (tags ending in `-snapshot`) created more than RETENTION_DAYS ago; the newest KEEP_LATEST snapshots
 #     are always kept, so the version running on Dev never disappears.
 #   - betas (`X.Y.Z-beta.N`) whose Pro release vX.Y.Z was published more than RETENTION_DAYS ago.
+#   - PR preview images (`pr-<number>-<sha8>`, preview.yml) whose PR is no longer open with the label `preview`, and
+#     images of older commits of an open preview PR after one day. Normally preview-cleanup.yml deletes them already.
 # Pro versions are never deleted: a version is only deleted if it has tags and ALL of them match one of the rules, so
 # untagged versions (e.g. parts of a multi-platform image) and the promoted beta image (it also carries the Pro tag)
 # are kept as well.
@@ -33,6 +35,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      pull-requests: read
     strategy:
       fail-fast: false
       matrix:
@@ -76,9 +79,16 @@ jobs:
             | node -e 'const lines = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
                 console.log(JSON.stringify(Object.fromEntries(lines.map((l) => l.split(" ")))));' > releases.json
 
-          node .github/scripts/ghcr-cleanup-select.mjs versions.jsonl releases.json > delete.txt
+          # Open PRs with the label `preview` and their head commit, for the preview rule. Listed AFTER the versions:
+          # every preview image in versions.jsonl was built after its label was added, so it is never missed here.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open" \
+            --jq '.[] | select(any(.labels[]; .name == "preview")) | "\(.number) \(.head.sha)"' \
+            | node -e 'const lines = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
+                console.log(JSON.stringify(Object.fromEntries(lines.map((l) => l.split(" ")))));' > previews.json
 
-          echo "$(wc -l < versions.jsonl) versions in $PACKAGE; to delete (snapshots older than $RETENTION_DAYS days, keeping the newest $KEEP_LATEST; betas $RETENTION_DAYS days after their Pro release): $(wc -l < delete.txt)"
+          node .github/scripts/ghcr-cleanup-select.mjs versions.jsonl releases.json previews.json > delete.txt
+
+          echo "$(wc -l < versions.jsonl) versions in $PACKAGE; to delete (snapshots older than $RETENTION_DAYS days, keeping the newest $KEEP_LATEST; betas $RETENTION_DAYS days after their Pro release; previews of closed or unlabeled PRs): $(wc -l < delete.txt)"
           while read -r id created tags; do
             if [[ "$DRY_RUN" == true ]]; then
               echo "Would delete $tags ($created)"
