@@ -542,6 +542,7 @@ describe('issueNewAccessToken', () => {
         name: 'John Doe',
         username: 'johndoe',
         role: AuthRole.admin,
+        changePasswordOnLogin: false
         // ... other User fields not used by function
     };
 
@@ -574,6 +575,7 @@ describe('issueNewAccessToken', () => {
             role: AuthRole.admin,
             organisationId: 'org-456',
             acronym: 'ACME',
+            changePasswordOnLogin: false,
         });
     });
 

@@ -91,17 +91,20 @@ const Sidebar = ({ organisation, username, children }: SidebarPropType) => {
         }
     }
 
+    function isLeavingRef(e: React.MouseEvent, refObject: Node | null) {
+        const relatedTarget = e.relatedTarget;
+        if ((relatedTarget instanceof Node) && refObject && refObject.contains(relatedTarget)) {
+            return false;
+        }
+        
+        return true;
+    }
+
     function handleCollapseButtonMouseLeave(e: React.MouseEvent) {
         if (isMobile) return;
 
-        const relatedTarget = e.relatedTarget;
-        const isLeavingToSidebar = sidebarRef.current
-            && relatedTarget instanceof Node
-            && sidebarRef.current.contains(relatedTarget);
-
         setIsOverCollapseButton(false);
-
-        if (isLeavingToSidebar && !isSidebarFixed) {
+        if (!isSidebarFixed && !isLeavingRef(e, sidebarRef.current)) {
             setCollapsed(false);
         }
     }
@@ -110,12 +113,8 @@ const Sidebar = ({ organisation, username, children }: SidebarPropType) => {
         // Only for large screens
         if (isMobile) return;
 
-        const relatedTarget = e.relatedTarget;
-        const isLeavingToCollapseButton = collapseButtonRef.current
-            && relatedTarget instanceof Node
-            && collapseButtonRef.current.contains(relatedTarget);
 
-        if (isLeavingToCollapseButton) {
+        if (!isLeavingRef(e, collapseButtonRef.current)) {
             setIsOverCollapseButton(true);
             return;
         }
@@ -182,7 +181,7 @@ const Sidebar = ({ organisation, username, children }: SidebarPropType) => {
                         }
                     }}
                 >
-                    <div className={`container-lg px-3 px-lg-4 py-3 m-auto`}>
+                    <div className={`container-lg px-0 px-sm-3 px-lg-4 py-3 m-auto`}>
                         {children}
                     </div>
                 </div>

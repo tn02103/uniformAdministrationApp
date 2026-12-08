@@ -6,6 +6,17 @@ import { InspectionStatus } from "@/types/deficiencyTypes";
 import dayjs from "@/lib/dayjs";
 import { unstable_cache } from "next/cache";
 
+export const unsecuredGetActiveInspection = async ({ organisationId }: { organisationId: string }) => {
+    const activeInspection = await prisma.inspection.findFirst({
+        where: {
+            organisationId,
+            date: dayjs().format("YYYY-MM-DD"),
+            timeStart: { not: null },
+            timeEnd: null,
+        },
+    });
+    return activeInspection;
+};
 
 export const getCadetIdList = async () => genericSANoDataValidator(AuthRole.inspector)
     .then(async ([{ organisationId }]) =>
@@ -82,8 +93,7 @@ export const getInspectionState = async (): Promise<InspectionStatus | null> => 
             _count: true,
             where: {
                 organisationId,
-                active: true,
-                recdelete: null,
+                status: 'ACTIVE',
             },
         }),
         prisma.deregistration.aggregate({
@@ -91,8 +101,7 @@ export const getInspectionState = async (): Promise<InspectionStatus | null> => 
             where: {
                 fk_inspection: inspection.id,
                 cadet: {
-                    active: true,
-                    recdelete: null,
+                    status: 'ACTIVE',
                 }
             }
         }),

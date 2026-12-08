@@ -1,8 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createContext, useContext, useMemo } from "react";
 import { FieldErrors, FieldValues, FormProvider, useForm, UseFormProps, UseFormReturn } from "react-hook-form";
-import { ZodTypeAny } from "zod";
-
+import { ZodType } from "zod";
 
 type FormContextType = {
     disabled: boolean;
@@ -21,7 +20,8 @@ type FormProps<TFieldValue extends FieldValues> = {
     disabled?: boolean;
     plaintext?: boolean;
     formName?: string;
-    zodSchema?: ZodTypeAny;
+    zodSchema?: ZodType;
+    "aria-label"?: string;
 } & UseFormProps<TFieldValue>;
 
 export const Form = <TFieldValue extends FieldValues>({
@@ -33,13 +33,15 @@ export const Form = <TFieldValue extends FieldValues>({
     formName = 'unnamedForm',
     mode = 'onTouched',
     reValidateMode = 'onChange',
+    "aria-label": ariaLabel,
     children,
     ...props
 }: FormProps<TFieldValue>) => {
     const internalForm = useForm<TFieldValue>({
         mode,
         reValidateMode,
-        resolver: props.zodSchema ? zodResolver(props.zodSchema) : undefined,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        resolver: props.zodSchema ? zodResolver(props.zodSchema as any) : undefined,
         ...props,
     });
     const form = formReturn ?? internalForm;
@@ -53,13 +55,13 @@ export const Form = <TFieldValue extends FieldValues>({
     return (
         <form
             noValidate
+            name={formName}
+            aria-label={ariaLabel}
             autoComplete="off"
-            onSubmit={
-                form.handleSubmit(
-                    (data) => onSubmit(data, form),
-                    (errors) => onSubmitError?.(errors, form)
-                )
-            }
+            onSubmit={form.handleSubmit(
+                (d) => onSubmit(d, form),
+                onSubmitError ? (e) => onSubmitError?.(e, form) : undefined
+            )}
             className="form"
         >
             <FormContext.Provider value={formContextValue}>

@@ -1,7 +1,5 @@
 import { passwordValidationPattern } from "@/lib/validations";
 import { z } from "zod";
-import { customErrorMap } from "./customZod/customErrorMap";
-z.setErrorMap(customErrorMap);
 
 // ####### BASE SCHEMAS #######
 const requiredString = z.string({ message: "string.required" }).trim().min(1, "string.required");
@@ -68,6 +66,18 @@ export const ResetPasswordFormSchema = ResetPasswordDALSchema.extend({
     confirmPassword: requiredString,
 }).superRefine(passwordConfirmationRefine);
 export type ResetPasswordFormType = z.infer<typeof ResetPasswordFormSchema>;
+
+// FORCED PASSWORD CHANGE (after admin reset)
+export const ForcedChangePasswordFormSchema = z.object({
+    newPassword: newPasswordSchema,
+    confirmPassword: requiredString,
+}).superRefine(passwordConfirmationRefine);
+export type ForcedChangePasswordFormType = z.infer<typeof ForcedChangePasswordFormSchema>;
+
+export const ForcedChangePasswordDALSchema = z.object({
+    newPassword: newPasswordSchema,
+});
+export type ForcedChangePasswordDALType = z.infer<typeof ForcedChangePasswordDALSchema>;
 
 // TWO FACTOR AUTHENTICATION
 export const TwoFactorFormSchema = z.object({

@@ -52,7 +52,7 @@ const getRestrictedPersonnelList = (organisationId: string, orderBy: "lastname" 
         },
         where: {
             organisationId,
-            recdelete: null,
+            status: 'ACTIVE',
         },
         orderBy: (orderBy === "lastname")
             ? [{ lastname: asc }, { firstname: asc }]

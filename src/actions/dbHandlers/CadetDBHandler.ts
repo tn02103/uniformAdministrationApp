@@ -40,7 +40,7 @@ export class CadetDBHandler {
             },
             where: {
                 organisationId,
-                recdelete: null,
+                status: 'ACTIVE',
                 ...filter,
             },
             orderBy: (orderBy === "lastname")

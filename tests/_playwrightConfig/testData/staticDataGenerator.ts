@@ -1,4 +1,4 @@
-import { OrganisationConfiguration, Deregistration, Inspection, Prisma, Redirect, StorageUnit, Uniform } from "@/prisma/client";
+import { AnonymizationMode, OrganisationConfiguration, Cadet, CadetStatus, Deregistration, Prisma, Redirect, StorageUnit, Uniform } from "@/prisma/client";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat.js";
 import utc from "dayjs/plugin/utc.js";
@@ -26,6 +26,10 @@ export type StaticDataIdType = {
     redirectIds: string[];
     deviceIds: string[];
     sessionIds: string[];
+    resignationChecklistItemTemplateIds: string[];
+    resignationProcessTemplateIds: string[];
+    resignationProcessIds: string[];
+    resignationChecklistItemIds: string[];
     dynamic: {
         firstInspection: {
             id: string;
@@ -40,7 +44,7 @@ export function getStaticDataIds(): StaticDataIdType {
     return {
         organisationId: uuid(),
         userIds: uuidArray(5),
-        cadetIds: uuidArray(10),
+        cadetIds: uuidArray(12),
         sizeIds: uuidArray(21),
         sizelistIds: uuidArray(4),
         uniformTypeIds: uuidArray(5),
@@ -55,6 +59,10 @@ export function getStaticDataIds(): StaticDataIdType {
         redirectIds: uuidArray(4),
         deviceIds: uuidArray(6), // 2 devices per admin (id 0), manager (id 1), and inspector (id 2) 
         sessionIds: uuidArray(10), // Sessions for each device, including some expired/invalid ones
+        resignationChecklistItemTemplateIds: uuidArray(5),
+        resignationProcessTemplateIds: uuidArray(2),
+        resignationProcessIds: uuidArray(3),
+        resignationChecklistItemIds: uuidArray(4),
         dynamic: {
             firstInspection: {
                 id: uuid(),
@@ -76,26 +84,67 @@ export default class StaticDataGenerator {
     organisationConfiguration() {
         return {
             organisationId: this.ids.organisationId,
-            sendEmailAfterInspection: true,
+            sendEmailAfterInspection: true, // Updated to reflect new logic
             inspectionReportEmails: [process.env.EMAIL_ADRESS_TESTS ?? 'admin@example.com'],
+            resignationProcessEnabled: true,
+            anonymizationMode: AnonymizationMode.MANUAL,
+            anonymizationDelayDays: 30,
             twoFactorAuthRule: "optional",
         } satisfies OrganisationConfiguration
     }
 
     cadet() {
         const { cadetIds, organisationId } = this.ids
+        const defaultDate = new Date('2020-01-01');
         return [
-            { id: cadetIds[0], organisationId, firstname: 'Antje', lastname: 'Fried', active: true, comment: '', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[1], organisationId, firstname: 'Marie', lastname: 'Becker', active: true, comment: 'Bemerkung Test', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[2], organisationId, firstname: 'Sven', lastname: 'Keller', active: true, comment: '', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[3], organisationId, firstname: 'Lucas', lastname: 'Schwartz', active: true, comment: '', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[4], organisationId, firstname: 'Uwe', lastname: 'Luft', active: true, comment: 'initial-comment', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[5], organisationId, firstname: 'Maik', lastname: 'Finkel', active: true, comment: 'initial-comment', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[6], organisationId, firstname: 'Tim', lastname: 'Weissmuller', active: true, comment: '', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[7], organisationId, firstname: 'Juliane', lastname: 'Unger', active: true, comment: '', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[8], organisationId, firstname: 'Simone', lastname: 'Osterhagen', active: true, comment: '', recdelete: new Date('2023-08-16 09:45:25'), recdeleteUser: 'test4' },
-            { id: cadetIds[9], organisationId, firstname: 'Christina', lastname: 'Faber', active: true, comment: '', recdelete: null, recdeleteUser: null },
-        ]
+            { id: cadetIds[0], organisationId, firstname: 'Antje', lastname: 'Fried', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[1], organisationId, firstname: 'Marie', lastname: 'Becker', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: 'Bemerkung Test', deletedAt: null }, // Updated comment
+            { id: cadetIds[2], organisationId, firstname: 'Sven', lastname: 'Keller', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[3], organisationId, firstname: 'Lucas', lastname: 'Schwartz', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[4], organisationId, firstname: 'Uwe', lastname: 'Luft', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: 'initial-comment', deletedAt: null },
+            { id: cadetIds[5], organisationId, firstname: 'Maik', lastname: 'Finkel', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: 'initial-comment', deletedAt: null },
+            { id: cadetIds[6], organisationId, firstname: 'Tim', lastname: 'Weissmuller', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[7], organisationId, firstname: 'Juliane', lastname: 'Unger', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[8], organisationId, firstname: 'xxxx', lastname: 'xxxx', createdAt: defaultDate, resignedAt: new Date('2023-08-16T09:45:25.000Z'), status: CadetStatus.DELETED, comment: '', deletedAt: new Date('2023-08-16T09:45:25.000Z') },
+            { id: cadetIds[9], organisationId, firstname: 'Christina', lastname: 'Faber', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[10], organisationId, firstname: 'NewReturning', lastname: 'Cadet', createdAt: defaultDate, resignedAt: new Date('2023-08-11T09:45:25.000Z'), status: CadetStatus.RESIGNING, comment: '', deletedAt: null },
+            { id: cadetIds[11], organisationId, firstname: 'NewReturned', lastname: 'Cadet', createdAt: defaultDate, resignedAt: new Date('2023-11-16T09:45:25.000Z'), status: CadetStatus.RESIGNED, comment: '', deletedAt: null },
+        ] satisfies Cadet[];
+    }
+
+    resignationChecklistItemTemplates() {
+        const { resignationChecklistItemTemplateIds, resignationProcessTemplateIds, organisationId } = this.ids;
+        return [
+            { id: resignationChecklistItemTemplateIds[0], organisationId, processTemplateId: resignationProcessTemplateIds[0], label: 'Hose abgeben', sortOrder: 0 },
+            { id: resignationChecklistItemTemplateIds[1], organisationId, processTemplateId: resignationProcessTemplateIds[0], label: 'Jacke abgeben', sortOrder: 1 },
+            { id: resignationChecklistItemTemplateIds[2], organisationId, processTemplateId: resignationProcessTemplateIds[1], label: 'Schuhe abgeben', sortOrder: 0 },
+        ];
+    }
+
+    resignationProcessTemplates() {
+        const { resignationProcessTemplateIds, organisationId } = this.ids;
+        return [
+            { id: resignationProcessTemplateIds[0], organisationId, name: 'Standard Rückgabe', defaultProcess: true },
+            { id: resignationProcessTemplateIds[1], organisationId, name: 'Alternative Rückgabe', defaultProcess: false },
+        ];
+    }
+
+    resignationProcesses() {
+        const { resignationProcessIds, resignationProcessTemplateIds, cadetIds, organisationId } = this.ids;
+        return [
+            { id: resignationProcessIds[0], cadetId: cadetIds[10], templateId: resignationProcessTemplateIds[0], organisationId, inspectorComment: null, finishedAt: null },
+            { id: resignationProcessIds[1], cadetId: cadetIds[11], templateId: resignationProcessTemplateIds[0], organisationId, inspectorComment: null, finishedAt: new Date('2023-11-20T09:45:25.000Z') },
+        ];
+    }
+
+    resignationChecklistItems() {
+        const { resignationProcessIds, resignationChecklistItemTemplateIds, resignationChecklistItemIds } = this.ids;
+        return [
+            { id: resignationChecklistItemIds[0], processId: resignationProcessIds[0], checklistTemplateId: resignationChecklistItemTemplateIds[0], label: 'Hose abgeben', sortOrder: 0, completedAt: null, completedByUser: null },
+            { id: resignationChecklistItemIds[1], processId: resignationProcessIds[0], checklistTemplateId: resignationChecklistItemTemplateIds[1], label: 'Jacke abgeben', sortOrder: 1, completedAt: null, completedByUser: null },
+            { id: resignationChecklistItemIds[2], processId: resignationProcessIds[1], checklistTemplateId: resignationChecklistItemTemplateIds[0], label: 'Hose abgeben', sortOrder: 0, completedAt: new Date('2023-11-18T09:45:25.000Z'), completedByUser: 'test4' },
+            { id: resignationChecklistItemIds[3], processId: resignationProcessIds[1], checklistTemplateId: resignationChecklistItemTemplateIds[1], label: 'Jacke abgeben', sortOrder: 1, completedAt: new Date('2023-11-19T09:45:25.000Z'), completedByUser: 'test4' },
+        ] satisfies Prisma.ResignationChecklistItemCreateManyInput[];
     }
 
     uniformSize() {
@@ -352,6 +401,8 @@ export default class StaticDataGenerator {
             { fk_cadet: this.ids.cadetIds[8], fk_uniform: this.ids.uniformIds[0][55], dateIssued: new Date('2023-08-13T09:10:55.000Z'), dateReturned: new Date('2023-08-16T09:45:25.000Z') },
             { fk_cadet: this.ids.cadetIds[8], fk_uniform: this.ids.uniformIds[0][56], dateIssued: new Date('2023-08-13T09:11:00.000Z'), dateReturned: new Date('2023-08-16T09:45:25.000Z') },
             { fk_cadet: this.ids.cadetIds[8], fk_uniform: this.ids.uniformIds[0][57], dateIssued: new Date('2023-08-13T09:11:05.000Z'), dateReturned: new Date('2023-08-16T09:45:25.000Z') },
+            { fk_cadet: this.ids.cadetIds[10], fk_uniform: this.ids.uniformIds[0][57], dateIssued: new Date('2023-08-16T11:11:05.000Z'), dateReturned: new Date('2023-09-16T09:45:25.000Z') },
+            { fk_cadet: this.ids.cadetIds[11], fk_uniform: this.ids.uniformIds[0][57], dateIssued: new Date('2023-10-13T09:11:05.000Z'), dateReturned: new Date('2023-11-16T09:45:25.000Z') },
             { fk_cadet: this.ids.cadetIds[0], fk_uniform: this.ids.uniformIds[3][10], dateIssued: new Date('2023-08-13T09:19:32.000Z'), dateReturned: null },
             { fk_cadet: this.ids.cadetIds[0], fk_uniform: this.ids.uniformIds[3][1], dateIssued: new Date('2023-08-13T09:05:19.000Z'), dateReturned: null },
             { fk_cadet: this.ids.cadetIds[0], fk_uniform: this.ids.uniformIds[1][15], dateIssued: new Date('2023-08-13T09:29:50.000Z'), dateReturned: null },
@@ -512,125 +563,117 @@ export default class StaticDataGenerator {
                 id: this.ids.deficiencyIds[0], fk_deficiencyType: this.ids.deficiencyTypeIds[0], description: 'Typ1-1184', comment: 'Uniform Deficiency Sven Keller Resolved',
                 fk_inspection_created: this.ids.inspectionIds[0], fk_inspection_resolved: this.ids.inspectionIds[1],
                 dateCreated: new Date('2023-06-18T00:00:00.000Z'), dateUpdated: new Date('2023-06-18T00:00:00.000Z'), dateResolved: new Date('2023-08-13T00:00:00.000Z'),
-                userCreated: 'test4', userUpdated: 'test4', userResolved: 'test4'
+                userCreated: 'test4', userUpdated: 'test4', userResolved: 'test4',
+                fk_cadet: null, fk_uniform: this.ids.uniformIds[0][84], fk_material: null,
             },
             {
                 id: this.ids.deficiencyIds[1], fk_deficiencyType: this.ids.deficiencyTypeIds[0], description: 'Typ1-1146', comment: 'Uniform Deficiency Sven Keller Unresolved',
                 fk_inspection_created: this.ids.inspectionIds[0], fk_inspection_resolved: null,
                 dateCreated: new Date('2023-06-17T00:00:00.000Z'), dateUpdated: new Date('2023-06-17T00:00:00.000Z'), dateResolved: null,
-                userCreated: 'test2', userUpdated: 'test3', userResolved: null
+                userCreated: 'test2', userUpdated: 'test3', userResolved: null,
+                fk_cadet: null, fk_uniform: this.ids.uniformIds[0][46], fk_material: null,
             },
             {
                 id: this.ids.deficiencyIds[2], fk_deficiencyType: this.ids.deficiencyTypeIds[0], description: 'Typ1-1146', comment: 'Uniform Deficiency Sven Keller Resolved',
                 fk_inspection_created: this.ids.inspectionIds[0], fk_inspection_resolved: this.ids.inspectionIds[1],
                 dateCreated: new Date('2023-06-18T00:00:00.000Z'), dateUpdated: new Date('2023-06-18T00:00:00.000Z'), dateResolved: new Date('2023-08-13T00:00:00.000Z'),
-                userCreated: 'test4', userUpdated: 'test4', userResolved: 'test4'
+                userCreated: 'test4', userUpdated: 'test4', userResolved: 'test4',
+                fk_cadet: null, fk_uniform: this.ids.uniformIds[0][46], fk_material: null,
             },
             {
                 id: this.ids.deficiencyIds[3], fk_deficiencyType: this.ids.deficiencyTypeIds[0], description: 'Typ1-1168', comment: 'Uniform Deficiency Faber Christina Unresolved',
                 fk_inspection_created: this.ids.inspectionIds[1], fk_inspection_resolved: null,
                 dateCreated: new Date('2023-08-13T00:00:00.000Z'), dateUpdated: new Date('2023-08-13T00:00:00.000Z'), dateResolved: null,
-                userCreated: 'test4', userUpdated: 'test4', userResolved: null
+                userCreated: 'test4', userUpdated: 'test4', userResolved: null,
+                fk_cadet: null, fk_uniform: this.ids.uniformIds[0][68], fk_material: null,
             },
             {
                 id: this.ids.deficiencyIds[4], fk_deficiencyType: this.ids.deficiencyTypeIds[1], description: 'Ungewaschen', comment: 'Cadet Deficiency Marie Becker Resolved',
                 fk_inspection_created: this.ids.inspectionIds[0], fk_inspection_resolved: this.ids.inspectionIds[1],
                 dateCreated: new Date('2023-06-18T00:00:00.000Z'), dateUpdated: new Date('2023-06-18T00:00:00.000Z'), dateResolved: new Date('2023-08-13T00:00:00.000Z'),
-                userCreated: 'test4', userUpdated: 'test4', userResolved: 'test4'
+                userCreated: 'test4', userUpdated: 'test4', userResolved: 'test4',
+                fk_cadet: this.ids.cadetIds[1], fk_uniform: null, fk_material: null,
             },
             {
                 id: this.ids.deficiencyIds[5], fk_deficiencyType: this.ids.deficiencyTypeIds[1], description: 'Description1', comment: 'Cadet Deficiency Sven Keller Unresolved',
                 fk_inspection_created: this.ids.inspectionIds[0], fk_inspection_resolved: null,
                 dateCreated: new Date('2023-06-08T00:00:00.000Z'), dateUpdated: new Date('2023-06-08T00:00:00.000Z'), dateResolved: null,
-                userCreated: 'test4', userUpdated: 'test4', userResolved: null
+                userCreated: 'test4', userUpdated: 'test4', userResolved: null,
+                fk_cadet: this.ids.cadetIds[2], fk_uniform: null, fk_material: null,
             },
             {
                 id: this.ids.deficiencyIds[6], fk_deficiencyType: this.ids.deficiencyTypeIds[1], description: 'Resoved Test', comment: 'Cadet Deficiency Sven Keller Resolved',
                 fk_inspection_created: this.ids.inspectionIds[0], fk_inspection_resolved: this.ids.inspectionIds[1],
                 dateCreated: new Date('2023-06-18T00:00:00.000Z'), dateUpdated: new Date('2023-06-18T00:00:00.000Z'), dateResolved: new Date('2023-08-13T00:00:00.000Z'),
-                userCreated: 'test4', userUpdated: 'test4', userResolved: 'test4'
+                userCreated: 'test4', userUpdated: 'test4', userResolved: 'test4',
+                fk_cadet: this.ids.cadetIds[2], fk_uniform: null, fk_material: null,
             },
             {
                 id: this.ids.deficiencyIds[7], fk_deficiencyType: this.ids.deficiencyTypeIds[2], description: 'Typ4-1405', comment: 'CadetUniform Deficiency Lucas Schwartz Unresolved',
                 fk_inspection_created: this.ids.inspectionIds[1], fk_inspection_resolved: null,
                 dateCreated: new Date('2023-08-13T00:00:00.000Z'), dateUpdated: new Date('2023-08-13T00:00:00.000Z'), dateResolved: null,
-                userCreated: 'test4', userUpdated: 'test4', userResolved: null
+                userCreated: 'test4', userUpdated: 'test4', userResolved: null,
+                fk_cadet: this.ids.cadetIds[3], fk_uniform: this.ids.uniformIds[3][5], fk_material: null,
             },
             {
                 id: this.ids.deficiencyIds[8], fk_deficiencyType: this.ids.deficiencyTypeIds[2], description: 'Typ1-1101', comment: 'CadetUniform Deficiency Maik Finkel Unresolved',
                 fk_inspection_created: this.ids.inspectionIds[1], fk_inspection_resolved: null,
                 dateCreated: new Date('2023-08-13T00:00:00.000Z'), dateUpdated: new Date('2023-08-13T00:00:00.000Z'), dateResolved: null,
-                userCreated: 'test4', userUpdated: 'test4', userResolved: null
+                userCreated: 'test4', userUpdated: 'test4', userResolved: null,
+                fk_cadet: this.ids.cadetIds[5], fk_uniform: this.ids.uniformIds[0][1], fk_material: null,
             },
             {
                 id: this.ids.deficiencyIds[9], fk_deficiencyType: this.ids.deficiencyTypeIds[3], description: 'Gruppe1-Typ1-1', comment: 'CadetMaterial Deficiency Sven Keller Unresolved',
                 fk_inspection_created: this.ids.inspectionIds[0], fk_inspection_resolved: null,
                 dateCreated: new Date('2023-06-18T00:00:00.000Z'), dateUpdated: new Date('2023-06-18T00:00:00.000Z'), dateResolved: null,
-                userCreated: 'test4', userUpdated: 'test4', userResolved: null
+                userCreated: 'test4', userUpdated: 'test4', userResolved: null,
+                fk_cadet: this.ids.cadetIds[2], fk_uniform: null, fk_material: this.ids.materialIds[0],
             },
             {
                 id: this.ids.deficiencyIds[10], fk_deficiencyType: this.ids.deficiencyTypeIds[3], description: 'Gruppe2-Typ2-3', comment: 'CadetMaterial Deficiency Sven Keller Unresolved',
                 fk_inspection_created: this.ids.inspectionIds[0], fk_inspection_resolved: null,
                 dateCreated: new Date('2023-06-10T00:00:00.000Z'), dateUpdated: new Date('2023-06-10T00:00:00.000Z'), dateResolved: null,
-                userCreated: 'test4', userUpdated: 'test4', userResolved: null
+                userCreated: 'test4', userUpdated: 'test4', userResolved: null,
+                fk_cadet: this.ids.cadetIds[2], fk_uniform: null, fk_material: this.ids.materialIds[6],
             },
             {
                 id: this.ids.deficiencyIds[11], fk_deficiencyType: this.ids.deficiencyTypeIds[3], description: 'Gruppe1-Typ1-1', comment: 'CadetMaterial Deeficiency Lucas Schwartz Unresolved',
                 fk_inspection_created: this.ids.inspectionIds[1], fk_inspection_resolved: null,
                 dateCreated: new Date('2023-08-13T00:00:00.000Z'), dateUpdated: new Date('2023-08-13T00:00:00.000Z'), dateResolved: null,
-                userCreated: 'test4', userUpdated: 'test4', userResolved: null
+                userCreated: 'test4', userUpdated: 'test4', userResolved: null,
+                fk_cadet: this.ids.cadetIds[3], fk_uniform: null, fk_material: this.ids.materialIds[0],
             },
             {
                 id: this.ids.deficiencyIds[12], fk_deficiencyType: this.ids.deficiencyTypeIds[3], description: 'Gruppe1-Typ1-1', comment: 'CadetMaterial Deeficiency Maik Finkel Unresolved',
                 fk_inspection_created: this.ids.inspectionIds[1], fk_inspection_resolved: null,
                 dateCreated: new Date('2023-08-13T00:00:00.000Z'), dateUpdated: new Date('2023-08-13T00:00:00.000Z'), dateResolved: null,
-                userCreated: 'test4', userUpdated: 'test4', userResolved: null
+                userCreated: 'test4', userUpdated: 'test4', userResolved: null,
+                fk_cadet: this.ids.cadetIds[5], fk_uniform: null, fk_material: this.ids.materialIds[0],
             },
             {
                 id: this.ids.deficiencyIds[13], fk_deficiencyType: this.ids.deficiencyTypeIds[4], description: 'Bemerkung', comment: 'DeletedType Deficiency Sven Keller Unresolved',
                 fk_inspection_created: this.ids.inspectionIds[1], fk_inspection_resolved: null,
                 dateCreated: new Date('2023-08-13T00:00:00.000Z'), dateUpdated: new Date('2023-08-13T00:00:00.000Z'), dateResolved: null,
-                userCreated: 'test4', userUpdated: 'test4', userResolved: null
+                userCreated: 'test4', userUpdated: 'test4', userResolved: null,
+                fk_cadet: this.ids.cadetIds[2], fk_uniform: null, fk_material: null,
             },
             {
                 id: this.ids.deficiencyIds[14], fk_deficiencyType: this.ids.deficiencyTypeIds[7], description: 'Typ1-1146', comment: 'Broken Uniform Deficiency Resolved',
                 fk_inspection_created: null, fk_inspection_resolved: this.ids.inspectionIds[1],
                 dateCreated: new Date('2023-07-01T00:00:00.000Z'), dateUpdated: new Date('2023-07-01T00:00:00.000Z'), dateResolved: new Date('2023-08-13T00:00:00.000Z'),
-                userCreated: 'test4', userUpdated: 'test4', userResolved: 'test4'
+                userCreated: 'test4', userUpdated: 'test4', userResolved: 'test4',
+                fk_cadet: null, fk_uniform: this.ids.uniformIds[0][46], fk_material: null,
             },
             {
                 id: this.ids.deficiencyIds[15], fk_deficiencyType: this.ids.deficiencyTypeIds[7], description: 'Typ1-1146', comment: 'Broken Uniform Deficiency Unresolved',
                 fk_inspection_created: null, fk_inspection_resolved: null,
                 dateCreated: new Date('2023-07-15T00:00:00.000Z'), dateUpdated: new Date('2023-07-15T00:00:00.000Z'), dateResolved: null,
-                userCreated: 'test4', userUpdated: 'test4', userResolved: null
+                userCreated: 'test4', userUpdated: 'test4', userResolved: null,
+                fk_cadet: null, fk_uniform: this.ids.uniformIds[0][46], fk_material: null,
             },
         ]
     }
 
-    cadetDeficiency() {
-        return [
-            { deficiencyId: this.ids.deficiencyIds[4], fk_cadet: this.ids.cadetIds[1], fk_uniform: null, fk_material: null },
-            { deficiencyId: this.ids.deficiencyIds[5], fk_cadet: this.ids.cadetIds[2], fk_uniform: null, fk_material: null },
-            { deficiencyId: this.ids.deficiencyIds[6], fk_cadet: this.ids.cadetIds[2], fk_uniform: null, fk_material: null },
-            { deficiencyId: this.ids.deficiencyIds[7], fk_cadet: this.ids.cadetIds[3], fk_uniform: this.ids.uniformIds[3][5], fk_material: null },
-            { deficiencyId: this.ids.deficiencyIds[8], fk_cadet: this.ids.cadetIds[5], fk_uniform: this.ids.uniformIds[0][1], fk_material: null },
-            { deficiencyId: this.ids.deficiencyIds[9], fk_cadet: this.ids.cadetIds[2], fk_uniform: null, fk_material: this.ids.materialIds[0] },
-            { deficiencyId: this.ids.deficiencyIds[10], fk_cadet: this.ids.cadetIds[2], fk_uniform: null, fk_material: this.ids.materialIds[6] },
-            { deficiencyId: this.ids.deficiencyIds[11], fk_cadet: this.ids.cadetIds[3], fk_uniform: null, fk_material: this.ids.materialIds[0] },
-            { deficiencyId: this.ids.deficiencyIds[12], fk_cadet: this.ids.cadetIds[5], fk_uniform: null, fk_material: this.ids.materialIds[0] },
-            { deficiencyId: this.ids.deficiencyIds[13], fk_cadet: this.ids.cadetIds[2], fk_uniform: null, fk_material: null },
-        ];
-    }
-    uniformDeficiency() {
-        return [
-            { deficiencyId: this.ids.deficiencyIds[0], fk_uniform: this.ids.uniformIds[0][84] },
-            { deficiencyId: this.ids.deficiencyIds[1], fk_uniform: this.ids.uniformIds[0][46] },
-            { deficiencyId: this.ids.deficiencyIds[2], fk_uniform: this.ids.uniformIds[0][46] },
-            { deficiencyId: this.ids.deficiencyIds[3], fk_uniform: this.ids.uniformIds[0][68] },
-            { deficiencyId: this.ids.deficiencyIds[14], fk_uniform: this.ids.uniformIds[0][46] },
-            { deficiencyId: this.ids.deficiencyIds[15], fk_uniform: this.ids.uniformIds[0][46] },
-        ];
-    }
     inspection() {
         return [
             { id: this.ids.inspectionIds[0], organisationId: this.ids.organisationId, name: "Quartal 1", date: '2023-06-18', timeStart: "07:58", timeEnd: "13:06" },
@@ -638,7 +681,7 @@ export default class StaticDataGenerator {
             { id: this.ids.inspectionIds[2], organisationId: this.ids.organisationId, name: "expired", date: '2023-08-17', timeStart: null, timeEnd: null },
             { id: this.ids.inspectionIds[3], organisationId: this.ids.organisationId, name: "planned", date: dayjs().add(10, "day").format("YYYY-MM-DD"), timeStart: null, timeEnd: null },
             { id: this.ids.inspectionIds[4], organisationId: this.ids.organisationId, name: "today", date: dayjs().format("YYYY-MM-DD"), timeStart: null, timeEnd: null },
-        ] satisfies Inspection[];
+        ];
     }
     cadetInspection() {
         return [

@@ -6,10 +6,10 @@ import StaticDataGenerator, { getStaticDataIds } from '../tests/_playwrightConfi
 
 
 const adapter = new PrismaPg({ connectionString: `${process.env.DATABASE_URL}` });
-const prismaClient = new PrismaClient({adapter});
+const prismaClient = new PrismaClient({ adapter });
 
 async function main() {
-    
+
     const ids = getStaticDataIds()
     ids.organisationId = process.env.ORGANISATION_ID ?? ids.organisationId;
     const generator = new StaticDataGenerator(ids);
@@ -39,7 +39,23 @@ async function main() {
         });
 
         await prisma.cadet.createMany({
-            data: generator.cadet()
+            data: generator.cadet(),
+        });
+
+        await prisma.resignationProcessTemplate.createMany({
+            data: generator.resignationProcessTemplates(),
+        });
+
+        await prisma.resignationProcess.createMany({
+            data: generator.resignationProcesses(),
+        });
+
+        await prisma.resignationChecklistItemTemplate.createMany({
+            data: generator.resignationChecklistItemTemplates(),
+        });
+
+        await prisma.resignationChecklistItem.createMany({
+            data: generator.resignationChecklistItems(),
         });
 
         await prisma.uniformSize.createMany({
@@ -96,12 +112,6 @@ async function main() {
         });
         await prisma.deficiency.createMany({
             data: generator.deficiency(),
-        });
-        await prisma.cadetDeficiency.createMany({
-            data: generator.cadetDeficiency(),
-        });
-        await prisma.uniformDeficiency.createMany({
-            data: generator.uniformDeficiency(),
         });
         await prisma.deregistration.createMany({
             data: generator.deregistrations(),

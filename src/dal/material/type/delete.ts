@@ -35,6 +35,7 @@ export const markDeleted = (props: string) => genericSAValidator(
     });
     await client.material.updateMany({
         where: {
+            fk_materialGroup: material.fk_materialGroup,
             sortOrder: { gt: material.sortOrder },
             recdelete: null,
         },

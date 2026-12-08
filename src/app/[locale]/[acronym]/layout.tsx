@@ -13,12 +13,6 @@ import { getUniformTypeList } from "@/dal/uniform/type/_index";
 
 export const dynamic = "force-dynamic";
 
-export async function generateStaticParams() {
-    const organisations = await prisma.organisation.findMany();
-
-    return organisations.map((a) => ({ acronym: a.acronym }))
-}
-
 const Layout = async ({
     children,
     params

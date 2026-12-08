@@ -1,11 +1,12 @@
 
+import { issueMaterial } from "@/actions/controllers/CadetMaterialController";
+import { swrKeys } from "@/dataFetcher/swrKeys";
 import { useI18n } from "@/lib/locales/client";
 import { Button, Col, Form, Modal, Row } from "react-bootstrap";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { mutate } from "swr";
 import { CadetMaterial, MaterialGroup } from "../../types/globalMaterialTypes";
-import { issueMaterial } from "@/actions/controllers/CadetMaterialController";
 
 export type IssueMaterialModalProps = {
     cadetId: string,
@@ -22,7 +23,7 @@ type FormData = {
 
 const IssueMaterialModal = ({ cadetId, materialGroup, issuedMaterialList, oldMaterial, onClose }: IssueMaterialModalProps) => {
     const t = useI18n();
-    const { register, handleSubmit, formState: { errors } } = useForm<FormData>({ defaultValues: oldMaterial ? { typeId: oldMaterial.id, issued: oldMaterial.issued } : {} });
+    const { register, handleSubmit, formState: { errors } } = useForm<FormData>({ defaultValues: oldMaterial ? { typeId: oldMaterial.id, issued: oldMaterial.issued } : { typeId: "null" } });
 
     const onSubmit = (formData: FormData) => {
         let materialId = formData.typeId;
@@ -33,7 +34,7 @@ const IssueMaterialModal = ({ cadetId, materialGroup, issuedMaterialList, oldMat
         onClose();
         issueMaterial(cadetId, materialId, +formData.issued, oldMaterial?.id)
             .then((data) => {
-                mutate(`cadet/material/${cadetId}`, data);
+                mutate(swrKeys.cadetMaterialMap(cadetId), data);
             }).catch((error) => {
                 console.error(error);
                 toast.error(t('cadetDetailPage.issueMaterial.error'));
@@ -59,7 +60,7 @@ const IssueMaterialModal = ({ cadetId, materialGroup, issuedMaterialList, oldMat
                                             pattern: /\b(?!null\b)\w+/m
                                         })
                                     }>
-                                    <option value={"null"} disabled selected>{t('common.error.pleaseSelect')}</option>
+                                    <option value={"null"} disabled>{t('common.error.pleaseSelect')}</option>
                                     {materialGroup.typeList.map(mat => (
                                         <option key={mat.id} value={mat.id} disabled={mat.id !== oldMaterial?.id && !!issuedMaterialList?.find(m => m.id === mat.id)}>{mat.typename}</option>
                                     ))}

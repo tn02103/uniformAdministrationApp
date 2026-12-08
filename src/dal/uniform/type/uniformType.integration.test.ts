@@ -117,16 +117,19 @@ describe('<UniformType> Integration Tests', () => {
         expect(type?.recdelete).not.toBeNull();
         expect(checkDateTolerance(type!.recdelete!)).toBeLessThan(5000);
         expect(type?.recdeleteUser).toEqual("mana");
-        generations.forEach((gen) => {
-            if (gen.id === ids.uniformGenerationIds[6]) {
-                expect(gen.recdelete).not.toBeNull();
-                expect(checkDateTolerance(gen.recdelete!)).toBeGreaterThan(5000);
-                expect(gen.recdeleteUser).toEqual("test4");
-            } else {
-                expect(gen.recdelete).not.toBeNull();
-                expect(checkDateTolerance(gen.recdelete!)).toBeLessThan(5000);
-                expect(gen.recdeleteUser).toEqual("mana");
-            }
+        // generation 6 was already deleted before and must keep its old deletion data
+        const prevDeletedGeneration = generations.find((gen) => gen.id === ids.uniformGenerationIds[6]);
+        const newDeletedGenerations = generations.filter((gen) => gen.id !== ids.uniformGenerationIds[6]);
+
+        expect(prevDeletedGeneration?.recdelete).not.toBeNull();
+        expect(checkDateTolerance(prevDeletedGeneration!.recdelete!)).toBeGreaterThan(5000);
+        expect(prevDeletedGeneration?.recdeleteUser).toEqual("test4");
+
+        expect(newDeletedGenerations.length).toBeGreaterThan(0);
+        newDeletedGenerations.forEach((gen) => {
+            expect(gen.recdelete).not.toBeNull();
+            expect(checkDateTolerance(gen.recdelete!)).toBeLessThan(5000);
+            expect(gen.recdeleteUser).toEqual("mana");
         });
         otherGenerations.forEach((gen) => {
             expect(gen.recdelete === null || checkDateTolerance(gen.recdelete) > 5000).toBeTruthy();

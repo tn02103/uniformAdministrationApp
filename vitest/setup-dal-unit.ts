@@ -75,26 +75,6 @@ const prismaMock = {
         findUnique: vi.fn(),
         findMany: vi.fn(),
     },
-    uniformDeficiency: {
-        upsert: vi.fn(),
-        findFirst: vi.fn(),
-        findMany: vi.fn(),
-        findUnique: vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-        delete: vi.fn(),
-        deleteMany: vi.fn(),
-    },
-    cadetDeficiency: {
-        upsert: vi.fn(),
-        findFirst: vi.fn(),
-        findMany: vi.fn(),
-        findUnique: vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-        delete: vi.fn(),
-        deleteMany: vi.fn(),
-    },
     cadet: {
         findUnique: vi.fn(),
         findUniqueOrThrow: vi.fn(),
@@ -146,7 +126,7 @@ const prismaMock = {
         updateMany: vi.fn(),
         delete: vi.fn(),
     },
-    assosiation: {
+    organisation: {
         create: vi.fn(),
         delete: vi.fn(),
     },
@@ -204,6 +184,8 @@ const prismaMock = {
     organisationConfiguration: {
         findUnique: vi.fn(),
         findFirst: vi.fn(),
+        findUniqueOrThrow: vi.fn(),
+        update: vi.fn(),
     },
     device: {
         findUnique: vi.fn(),
@@ -213,6 +195,7 @@ const prismaMock = {
         delete: vi.fn(),
     },
     $executeRaw: vi.fn(),
+    $queryRaw: vi.fn(),
 };
 
 const prismaMockFull = {

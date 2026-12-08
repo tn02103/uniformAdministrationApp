@@ -8,12 +8,10 @@ describe("<User> updateUser", () => {
     beforeAll(async () => {
         global.__ROLE__ = AuthRole.admin;
         await staticData.cleanup.user();
-        await wrongOrganisation.cleanup.user();
     });
 
     afterEach(async () => {
         await staticData.cleanup.user();
-        await wrongOrganisation.cleanup.user();
     });
 
     afterAll(() => {

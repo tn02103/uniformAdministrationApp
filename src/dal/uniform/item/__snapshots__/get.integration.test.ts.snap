@@ -3,6 +3,7 @@
 exports[`getItemLabels > should return a list of uniform item labels 1`] = `
 [
   {
+    "activeDeficiencies": [],
     "id": "fb0bff-e796-4caf-92ef-c80add825ef6",
     "isReserve": true,
     "label": "Typ1-1100",
@@ -20,6 +21,7 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     },
   },
   {
+    "activeDeficiencies": [],
     "id": "4937ee-8861-4bee-b19f-0e2ffdd62b6a",
     "isReserve": true,
     "label": "Typ1-1101",
@@ -37,6 +39,7 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     },
   },
   {
+    "activeDeficiencies": [],
     "id": "947027-47e7-42ef-b09d-2068b96927c1",
     "isReserve": true,
     "label": "Typ1-1102",
@@ -54,6 +57,7 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     },
   },
   {
+    "activeDeficiencies": [],
     "id": "7df078-cd9e-407f-bb59-adbc5144c2b3",
     "isReserve": true,
     "label": "Typ1-1103",
@@ -67,6 +71,7 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     },
   },
   {
+    "activeDeficiencies": [],
     "id": "659858-b55f-4819-9f9d-3085013d245c",
     "isReserve": true,
     "label": "Typ1-1104",
@@ -80,6 +85,7 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     },
   },
   {
+    "activeDeficiencies": [],
     "id": "23bb1c-4387-4fea-8f5d-52f3a8db9b51",
     "isReserve": true,
     "label": "Typ1-1105",
@@ -93,6 +99,7 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     },
   },
   {
+    "activeDeficiencies": [],
     "id": "107f3d-85f7-4162-9a13-5ccce88b4626",
     "isReserve": true,
     "label": "Typ1-1106",
@@ -106,6 +113,7 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     },
   },
   {
+    "activeDeficiencies": [],
     "id": "6e9239-aebd-40ab-9c8f-942c234f7179",
     "isReserve": true,
     "label": "Typ1-1107",
@@ -119,6 +127,7 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     },
   },
   {
+    "activeDeficiencies": [],
     "id": "9a453c-607e-4950-ad8b-12d8b61688fd",
     "isReserve": true,
     "label": "Typ1-1108",
@@ -135,6 +144,7 @@ exports[`getItemLabels > should return a list of uniform item labels 1`] = `
     },
   },
   {
+    "activeDeficiencies": [],
     "id": "534ca4-b5bd-4538-bdfa-7413c8b9ca36",
     "isReserve": true,
     "label": "Typ1-1109",
@@ -269,8 +279,8 @@ exports[`should return a list of uniform history entries 1`] = `
   },
   {
     "cadet": {
-      "firstname": "Simone",
-      "lastname": "Osterhagen",
+      "firstname": "xxxx",
+      "lastname": "xxxx",
     },
     "dateIssued": 2023-08-01T00:00:00.000Z,
     "dateReturned": 2023-08-05T00:00:00.000Z,

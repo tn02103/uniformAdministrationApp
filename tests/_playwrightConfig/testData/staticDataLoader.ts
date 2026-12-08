@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/db";
-import { Organisation, OrganisationConfiguration, Cadet, DeficiencyType, Inspection, Material, MaterialGroup, Prisma, StorageUnit, Uniform, UniformGeneration, UniformSize, UniformSizelist, UniformType } from "@/prisma/client";
+import { AnonymizationMode, Organisation, OrganisationConfiguration, Cadet, CadetStatus, DeficiencyType, Material, MaterialGroup, Prisma, ResignationChecklistItemTemplate, StorageUnit, Uniform, UniformGeneration, UniformSize, UniformSizelist, UniformType } from "@/prisma/client";
 import bcrypt from 'bcrypt';
 import StaticDataGenerator, { StaticDataIdType } from "./staticDataGenerator";
-import { getStaticDataIds } from "./staticDataIds"; 
+import { getStaticDataIds } from "./staticDataIds";
 
 export class StaticData {
 
@@ -39,6 +39,32 @@ export class StaticData {
         }
         await this.fill.all();
     }
+
+    async setResignationProcessEnabled(enabled: boolean) {
+        await prisma.organisationConfiguration.update({
+            where: { organisationId: this.organisationId },
+            data: { resignationProcessEnabled: enabled },
+        });
+    }
+
+    async setAnonymizationMode(anonymizationMode: AnonymizationMode) {
+        await prisma.organisationConfiguration.update({
+            where: { organisationId: this.organisationId },
+            data: { anonymizationMode },
+        });
+    }
+
+    getCadet(cadetId: string) {
+        return prisma.cadet.findFirst({
+            where: { id: cadetId, organisationId: this.organisationId },
+        });
+    }
+
+    async getResignationProcessByCadetId(cadetId: string) {
+        return prisma.resignationProcess.findFirst({
+            where: { cadetId, organisationId: this.organisationId },
+        });
+    }
 }
 
 class StaticDataGetter {
@@ -47,6 +73,10 @@ class StaticDataGetter {
     readonly organisation: Organisation;
     readonly organisationConfiguration: OrganisationConfiguration;
     readonly cadets: Cadet[];
+    readonly resignationChecklistItemTemplates: ResignationChecklistItemTemplate[];
+    readonly resignationProcessTemplates: Prisma.ResignationProcessTemplateCreateManyInput[];
+    readonly resignationProcesses: Prisma.ResignationProcessCreateManyInput[];
+    readonly resignationChecklistItems: Prisma.ResignationChecklistItemCreateManyInput[];
     readonly userIds: string[];
 
     readonly uniformSizes: UniformSize[];
@@ -65,10 +95,8 @@ class StaticDataGetter {
 
     readonly deficiencyTypes: DeficiencyType[];
     readonly deficiencies: Prisma.DeficiencyCreateManyInput[];
-    readonly cadetDeficiencies: Prisma.CadetDeficiencyCreateManyInput[];
-    readonly uniformDeficiencies: Prisma.UniformDeficiencyCreateManyInput[];
 
-    readonly inspections: Inspection[];
+    readonly inspections: Prisma.InspectionCreateManyInput[];
     readonly cadetInspections: Prisma.CadetInspectionCreateManyInput[];
     readonly deregistrations: Prisma.DeregistrationCreateManyInput[];
     readonly redirects: Prisma.RedirectCreateManyInput[];
@@ -91,6 +119,10 @@ class StaticDataGetter {
 
         this.organisationConfiguration = generator.organisationConfiguration();
         this.cadets = generator.cadet();
+        this.resignationChecklistItemTemplates = generator.resignationChecklistItemTemplates();
+        this.resignationProcessTemplates = generator.resignationProcessTemplates();
+        this.resignationProcesses = generator.resignationProcesses();
+        this.resignationChecklistItems = generator.resignationChecklistItems();
         this.uniformSizes = generator.uniformSize();
 
         this.uniformSizelists = [
@@ -150,8 +182,6 @@ class StaticDataGetter {
 
         this.deficiencyTypes = generator.deficiencyType() as DeficiencyType[];
         this.deficiencies = generator.deficiency();
-        this.cadetDeficiencies = generator.cadetDeficiency();
-        this.uniformDeficiencies = generator.uniformDeficiency();
 
         this.inspections = generator.inspection();
         this.cadetInspections = generator.cadetInspection();
@@ -163,7 +193,7 @@ class StaticDataGetter {
 
     async users() {
         const organisationId = this.organisation.id;
-        const password = await bcrypt.hash(process.env.TEST_USER_PASSWORD??"Test!234" as string, 12);
+        const password = await bcrypt.hash(process.env.TEST_USER_PASSWORD ?? "Test!234" as string, 12);
         return [
             { id: this.userIds[0], organisationId, role: 4, username: 'test4', email: 'test4@test.com',  name: `Test Admin`, password, active: true },
             { id: this.userIds[1], organisationId, role: 3, username: 'test3', email: 'test3@test.com', name: `Test Verwaltung`, password, active: true },
@@ -194,8 +224,11 @@ class StaticDataCleanup {
         await this.loader.deregistration();
         await this.loader.deficiencyTypes();
         await this.loader.deficiencies();
-        await this.loader.deficienciesCadet();
-        await this.loader.deficienciesUniform();
+    }
+    /** Reset only deficiency records — does NOT touch inspection or cadetInspection rows. */
+    async deficiencies() {
+        await this.deleteDeficiency();
+        await this.loader.deficiencies();
     }
     async user() {
         await this.deleteSessions();
@@ -209,18 +242,20 @@ class StaticDataCleanup {
         await prisma.$transaction([
             this.deleteUniformIssued(),
             this.deleteMaterialIssued(),
-            prisma.cadetDeficiency.deleteMany({
-                where: { cadet: { organisationId: this.data.organisation.id } }
-            }),
+            this.deleteResignationChecklistItems(),
+            this.deleteResignationProcesses(),
             this.deleteCadetInspection(),
+            this.deleteDeficiency(),
         ]);
         await this.deleteCadet();
 
         await this.loader.cadets();
+        await this.loader.resignationProcesses();
+        await this.loader.resignationChecklistItems();
         await this.loader.uniformIssued();
         await this.loader.materialIssued();
-        await this.loader.deficienciesCadet();
         await this.loader.cadetInspections();
+        await this.loader.deficiencies();
     }
     async uniformIssued() {
         await this.deleteUniformIssued();
@@ -250,11 +285,7 @@ class StaticDataCleanup {
 
         await this.loader.uniform();
         await this.loader.deficiencies();
-        await Promise.all([
-            this.loader.uniformIssued(),
-            this.loader.deficienciesCadet(),
-            this.loader.deficienciesUniform(),
-        ]);
+        await this.loader.uniformIssued();
     }
 
     async uniformTypeConfiguration(cleanup?: () => Promise<void>) {
@@ -292,8 +323,6 @@ class StaticDataCleanup {
         await this.loader.material();
         await this.loader.materialIssued();
         await this.loader.deficiencies();
-        await this.loader.deficienciesCadet();
-        await this.loader.deficienciesUniform();
     }
 
     async materialIssued() {
@@ -304,6 +333,32 @@ class StaticDataCleanup {
     async redirects() {
         await this.deleteRedirects();
         await this.loader.redirects();
+    }
+
+    async resignationProcess() {
+        await this.deleteResignationChecklistItems();
+        await this.deleteResignationProcesses();
+
+        // Reset cadet statuses to match static data (tests may have changed them)
+        await prisma.cadet.updateMany({
+            where: { id: { in: [this.data.cadets[10].id] } },
+            data: { status: CadetStatus.RESIGNING },
+        });
+
+        await this.loader.resignationProcesses();
+        await this.loader.resignationChecklistItems();
+    }
+
+    async resignationProcessTemplate() {
+        await this.deleteResignationChecklistItems();
+        await this.deleteResignationProcesses();
+        await this.deleteResignationChecklistItemTemplates();
+        await this.deleteResignationProcessTemplates();
+
+        await this.loader.resignationProcessTemplates();
+        await this.loader.resignationChecklistItemTemplates();
+        await this.loader.resignationProcesses();
+        await this.loader.resignationChecklistItems();
     }
 
     async removeOrganisation() {
@@ -323,6 +378,11 @@ class StaticDataCleanup {
         await this.deleteUniformSize();
         await this.deleteUniformSizelist();
         await this.deleteStorage();
+
+        await this.deleteResignationChecklistItems();
+        await this.deleteResignationProcesses();
+        await this.deleteResignationChecklistItemTemplates();
+        await this.deleteResignationProcessTemplates();
 
         await this.deleteCadet();
         await this.deleteSessions();
@@ -364,7 +424,8 @@ class StaticDataCleanup {
         where: { type: { organisationId: this.organisationId } }
     });
     private deleteUniformType = () => prisma.uniformType.deleteMany({
-        where: { organisationId: this.organisationId } }
+        where: { organisationId: this.organisationId }
+    }
     );
     private deleteUniformSize = () => prisma.uniformSize.deleteMany({
         where: { organisationId: this.organisationId }
@@ -393,6 +454,18 @@ class StaticDataCleanup {
     private deleteDevices = () => prisma.device.deleteMany({
         where: { user: { organisationId: this.organisationId } }
     });
+    private deleteResignationChecklistItemTemplates = () => prisma.resignationChecklistItemTemplate.deleteMany({
+        where: { organisationId: this.organisationId }
+    });
+    private deleteResignationChecklistItems = () => prisma.resignationChecklistItem.deleteMany({
+        where: { process: { organisationId: this.organisationId } }
+    });
+    private deleteResignationProcesses = () => prisma.resignationProcess.deleteMany({
+        where: { organisationId: this.organisationId }
+    });
+    private deleteResignationProcessTemplates = () => prisma.resignationProcessTemplate.deleteMany({
+        where: { organisationId: this.organisationId }
+    });
 }
 class StaticDataLoader {
     readonly data: StaticDataGetter;
@@ -404,12 +477,16 @@ class StaticDataLoader {
     async all() {
         await this.organisation();
         await this.organisationConfiguration();
+        await this.resignationProcessTemplates();
+        await this.resignationChecklistItemTemplates();
         await this.users();
         await this.devices();
         await this.sessions();
 
         await this.storageUnits();
         await this.cadets();
+        await this.resignationProcesses();
+        await this.resignationChecklistItems();
         await this.uniformSize();
         await this.uniformSizelists();
         await this.connectSizes();
@@ -425,8 +502,6 @@ class StaticDataLoader {
         await this.deregistration();
         await this.deficiencyTypes();
         await this.deficiencies();
-        await this.deficienciesUniform();
-        await this.deficienciesCadet();
         await this.cadetInspections();
         await this.redirects();
     }
@@ -439,6 +514,23 @@ class StaticDataLoader {
         await prisma.organisationConfiguration.create({
             data: this.data.organisationConfiguration,
         });
+    }
+    async resignationChecklistItemTemplates() {
+        await prisma.resignationChecklistItemTemplate.createMany({
+            data: this.data.resignationChecklistItemTemplates
+        });
+    }
+
+    async resignationProcessTemplates() {
+        await prisma.resignationProcessTemplate.createMany({ data: this.data.resignationProcessTemplates });
+    }
+
+    async resignationProcesses() {
+        await prisma.resignationProcess.createMany({ data: this.data.resignationProcesses });
+    }
+
+    async resignationChecklistItems() {
+        await prisma.resignationChecklistItem.createMany({ data: this.data.resignationChecklistItems });
     }
     async users() {
         await prisma.user.createMany({
@@ -457,7 +549,7 @@ class StaticDataLoader {
     }
     async cadets() {
         await prisma.cadet.createMany({
-            data: this.data.cadets,
+            data: this.data.cadets.map(c => ({ ...c, createdAt: c.createdAt ?? new Date('2020-01-01') })),
         });
     }
     async uniformSize() {
@@ -533,16 +625,6 @@ class StaticDataLoader {
     async deficiencies() {
         await prisma.deficiency.createMany({
             data: this.data.deficiencies,
-        });
-    }
-    async deficienciesCadet() {
-        await prisma.cadetDeficiency.createMany({
-            data: this.data.cadetDeficiencies,
-        });
-    }
-    async deficienciesUniform() {
-        await prisma.uniformDeficiency.createMany({
-            data: this.data.uniformDeficiencies,
         });
     }
     async inspection() {

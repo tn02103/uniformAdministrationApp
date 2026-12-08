@@ -1,5 +1,4 @@
 "use client";
-
 import { useI18n } from "@/lib/locales/client";
 import { faChevronDown } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";

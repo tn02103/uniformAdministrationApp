@@ -1,55 +1,43 @@
-# This workflow will do a clean installation of node dependencies, cache/restore them, build the source code and run tests across different versions of node
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs
-
 name: Validate PR
 permissions:
   contents: read
 on:
   pull_request:
+    types: [opened, synchronize, reopened]
+  # The Beta release (release-beta.yml) runs exactly these checks on the commit it tags.
+  workflow_call:
+
+# A new push to a PR cancels the checks still running for the previous push.
+# Runs started via workflow_call (Beta release) get a unique group and are never cancelled.
+concurrency:
+  group: validate-pr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Stage 1: Testing and Linting
-  test-dal-unit:
-    name: DAL-Unit Tests
+  # Stage 1: tests, lint and build all start at once
+  checks:
+    name: Lint & Unit Tests
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v4
-      - name: Use Node.js 
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: 'npm'
-      - name: Install dependencies
-        run: npm ci
-      - name: Prisma generate
-        run: npx prisma generate
-      - name: Run unit tests
+        uses: actions/checkout@v7
+      - name: Setup project
+        uses: ./.github/actions/setup-project
+      # Every step runs even if an earlier one failed, so one run reports all problems.
+      - name: Run linter
+        run: npm run lint
+      - name: Run DAL unit tests
+        if: ${{ !cancelled() }}
         run: npm run test:dal:unit
-
-  test-components:
-    name: Frontend Tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository code
-        uses: actions/checkout@v4
-      - name: Use Node.js 
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: 'npm'
-      - name: Install dependencies
-        run: npm ci
-      - name: Prisma generate
-        run: npx prisma generate
       - name: Run components tests
+        if: ${{ !cancelled() }}
         run: npm run test:components
 
   test-dal-integration:
     name: DAL-Integration Tests
     runs-on: ubuntu-latest
     env:
-      DATABASE_URL: "postgres://user:password@localhost:5432/vk_uniform"
+      DATABASE_URL: "postgresql://user:password@localhost:5432/vk_uniform"
       IRON_SESSION_KEY: "46[Hmau0uH&B]0;kjm$'r1Lk;kX@I|cm@"
       IRON_SESSION_COOKIE_NAME: "iron-session-cookie"
       REFRESH_TOKEN_KEY: "refresh-token"
@@ -69,16 +57,9 @@ jobs:
           - 5432:5432
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v4
-      - name: Use Node.js 
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: 'npm'
-      - name: Install dependencies
-        run: npm ci
-      - name: Generate Prisma client
-        run: npx prisma generate
+        uses: actions/checkout@v7
+      - name: Setup project
+        uses: ./.github/actions/setup-project
       - name: Run database migrations
         run: npx prisma migrate deploy
       - name: Seed database
@@ -86,81 +67,36 @@ jobs:
       - name: Run integration tests
         run: npm run test:dal:integration
 
-  lint:
-    name: Lint Code
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository code
-        uses: actions/checkout@v4
-      - name: Use Node.js 
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: 'npm'
-      - name: Install dependencies
-        run: npm ci
-      - name: Run linter
-        run: npm run lint
-
-  # Stage 2: Build
   build:
     name: Build Application
     runs-on: ubuntu-latest
-    needs: [test-dal-unit, test-dal-integration, test-components, lint]
-    env:
-      DATABASE_URL: "postgres://user:password@localhost:5432/vk_uniform"
-      IRON_SESSION_KEY: "46[Hmau0uH&B]0;jjm$'r1Lk;kX@I|cm@"
-      IRON_SESSION_COOKIE_NAME: "iron-session-cookie"
-      REFRESH_TOKEN_KEY: "refresh-token"
-      CI: true
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_USER: user
-          POSTGRES_PASSWORD: password
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
+    # Intentionally no database and no app env vars: the build must not depend on runtime configuration.
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v4
-      - name: Use Node.js 
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: 'npm'
-      - name: Install dependencies
-        run: npm ci
-      - name: Generate Prisma client
-        run: npx prisma generate
-      - name: Run database migrations
-        run: npx prisma migrate deploy
-      - name: Seed database
-        run: npx prisma db seed
+        uses: actions/checkout@v7
+      - name: Setup project
+        uses: ./.github/actions/setup-project
       - name: Build application
         run: npm run build
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-files
-          path: |
-            build/
-            package-lock.json
+          path: build/
           retention-days: 1
-          if-no-files-found: warn
+          if-no-files-found: error
 
-  # Stage 3: E2E Tests
+  # Stage 2: E2E tests, split into shards that run on separate runners
   e2e:
-    name: E2E Tests
+    name: E2E Tests (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    needs: build
+    needs: [checks, test-dal-integration, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
-      DATABASE_URL: "postgres://user:password@localhost:5432/vk_uniform"
+      DATABASE_URL: "postgresql://user:password@localhost:5432/vk_uniform"
       IRON_SESSION_KEY: "46[Hmau0uH&B]0;kjm$'r1Lk;kX@I|cm@"
       IRON_SESSION_COOKIE_NAME: "iron-session-cookie"
       REFRESH_TOKEN_KEY: "refresh-token"
@@ -180,20 +116,14 @@ jobs:
           - 5432:5432
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v4
-      - name: Use Node.js 
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: 'npm'
+        uses: actions/checkout@v7
+      - name: Setup project
+        uses: ./.github/actions/setup-project
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: build-files
-      - name: Install dependencies
-        run: npm ci
-      - name: Generate Prisma client
-        run: npx prisma generate
+          path: build/
       - name: Run database migrations
         run: npx prisma migrate deploy
       - name: Seed database
@@ -202,7 +132,7 @@ jobs:
         id: playwright-version
         run: echo "PLAYWRIGHT_VERSION=$(node -e "console.log(require('./package-lock.json').packages['node_modules/playwright'].version)")" >> $GITHUB_OUTPUT
       - name: Cache Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
@@ -211,11 +141,46 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium firefox
       - name: Run E2E tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: Upload blob report
+        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 1
+
+  # Merges the shard reports into one HTML report and is the single "E2E Tests" status check
+  e2e-report:
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    needs: [e2e]
+    if: ${{ !cancelled() }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7
+      - name: Setup project
+        uses: ./.github/actions/setup-project
+      - name: Download blob reports
+        uses: actions/download-artifact@v8
+        with:
+          path: all-blob-reports
+          pattern: blob-report-*
+          merge-multiple: true
+      - name: Merge reports
+        if: ${{ hashFiles('all-blob-reports/**') != '' }}
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-report/json/report.json
+        run: npx playwright merge-reports --reporter html,json ./all-blob-reports
       - name: Upload Playwright report
-        uses: actions/upload-artifact@v4
-        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: playwright-report/
           retention-days: 30
+          if-no-files-found: ignore
+      - name: Check E2E result
+        if: ${{ needs.e2e.result != 'success' }}
+        run: |
+          echo "E2E shards finished with result: ${{ needs.e2e.result }}"
+          exit 1

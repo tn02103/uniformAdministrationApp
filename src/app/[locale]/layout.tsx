@@ -13,12 +13,20 @@ import './../../styles/global.scss';
 import './../../styles/globals.css';
 
 export const metadata: Metadata = {
-    title: 'Uniformverwaltung',
-    description: 'App zum Verwalen von Uniformteilen',
+    title: {
+        template: '%s — Uniformverwaltung',
+        default: 'Uniformverwaltung',
+    },
+    description: 'Webanwendung zur Verwaltung von Uniformteilen, Material und Kontrollen für Non-Profit-Organisationen.',
     applicationName: 'Uniformadmin',
     appleWebApp: {
         capable: true,
         statusBarStyle: 'default',
+    },
+    openGraph: {
+        siteName: 'Uniformverwaltung',
+        type: 'website',
+        locale: 'de_DE',
     },
 }
 
@@ -41,7 +49,7 @@ export default async function RootLayout({
 }) {
     const { locale } = await params;
     return (
-        <html lang="en">
+        <html lang={locale}>
             <body>
                 <I18nProviderClient locale={locale}>
                     <AuthProvider>

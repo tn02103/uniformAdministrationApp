@@ -22,7 +22,7 @@ export const stopInspection = async (props: stopInspectionPropShema) => genericS
     { inspectionId: props.id }
 ).then(async ([user, data]) => prisma.$transaction(async (client) => {
     const inspection = await client.inspection.findUniqueOrThrow({
-        where: { id: data.id },
+        where: { id: data.id, organisationId: user.organisationId },
     });
     if (!inspection.timeStart) {
         throw new SaveDataException('Could not finish inspection: Inspection has not jet been started')
@@ -44,18 +44,19 @@ export const stopInspection = async (props: stopInspectionPropShema) => genericS
     }
 
     // update Inspection
-    await prisma.inspection.update({
-        where: { id: data.id },
+    await client.inspection.update({
+        where: { id: data.id, organisationId: user.organisationId },
         data: { timeEnd: data.time }
     });
     // send Mails
-    const config = await prisma.organisationConfiguration.findUnique({
+    const config = await client.organisationConfiguration.findUnique({
         where: { organisationId: user.organisationId }
     });
     if (!config || !config.inspectionReportEmails) {
         return;
     }
-    const inspreview = await dbHandler.getInspectionReviewData(user.organisationId, data.id, client);
 
+    // compute inspection review for email
+    const inspreview = await dbHandler.getInspectionReviewData(user.organisationId, data.id, client);
     await sendInspectionReviewMail(config.inspectionReportEmails, inspreview);
 }));

@@ -159,39 +159,22 @@ describe('UniformCounts DAL - Integration Tests', () => {
                 // Find a type that should have issued uniforms based on static data
                 const typeWithIssues = result.find(type => type.quantities.issued > 0);
                 expect(typeWithIssues).toBeDefined();
+                expect(typeWithIssues?.issuedReserveCadets).toEqual(expect.any(Array));
+                expect(typeWithIssues?.missingCadets).toEqual(expect.any(Array));
 
-                // Verify issued cadets are properly mapped when type exists
-                if (typeWithIssues) {
-                    expect(typeWithIssues.issuedReserveCadets).toBeDefined();
-                    expect(typeWithIssues.missingCadets).toBeDefined();
-                } else {
-                    // Ensure we have at least some test coverage
-                    expect(result.length).toBeGreaterThan(0);
-                }
-
-                // Verify at least one type has missing uniforms calculation
+                // Static data contains types with missing uniforms
                 const typeWithMissing = result.find(type => type.quantities.missing > 0);
-                
-                // Test missing cadets structure when present
-                if (typeWithMissing) {
-                    expect(typeWithMissing.missingCadets.length).toBeGreaterThan(0);
-                    
-                    // Verify cadet structure
-                    typeWithMissing.missingCadets.forEach(cadet => {
-                        expect(cadet).toHaveProperty('id');
-                        expect(cadet).toHaveProperty('firstname');
-                        expect(cadet).toHaveProperty('lastname');
-                        expect(typeof cadet.id).toBe('string');
-                        expect(typeof cadet.firstname).toBe('string');
-                        expect(typeof cadet.lastname).toBe('string');
-                    });
-                } else {
-                    // If no missing uniforms, verify all types have proper structure
-                    result.forEach(type => {
-                        expect(type.missingCadets).toBeDefined();
-                        expect(Array.isArray(type.missingCadets)).toBe(true);
-                    });
-                }
+                expect(typeWithMissing).toBeDefined();
+                expect(typeWithMissing?.missingCadets.length).toBeGreaterThan(0);
+
+                // Verify cadet structure
+                result.flatMap(type => type.missingCadets).forEach(cadet => {
+                    expect(cadet).toEqual(expect.objectContaining({
+                        id: expect.any(String),
+                        firstname: expect.any(String),
+                        lastname: expect.any(String),
+                    }));
+                });
             });
         });
     });
@@ -320,23 +303,25 @@ describe('UniformCounts DAL - Integration Tests', () => {
                 });
                 
                 expect(typesWithDefaults.length).toBeGreaterThan(0);
-                
-                // Ensure we have at least one type to test
-                if (typesWithDefaults.length === 0) {
-                    expect(result.length).toBeGreaterThan(0); // Fallback assertion
-                }
-                
+
                 typesWithDefaults.forEach(type => {
-                    // Missing calculation should be consistent
-                    const hasMissing = type.quantities.missing > 0;
-                    
-                    if (hasMissing) {
-                        expect(type.missingCadets.length).toBeGreaterThan(0);
-                    } else {
-                        // If no missing, could be empty or cadets could be fully equipped
-                        expect(type.quantities.missing).toBe(0);
-                    }
+                    // Missing calculation should be consistent: cadets are listed exactly when something is missing
+                    expect(type.quantities.missing).toBeGreaterThanOrEqual(type.missingCadets.length);
+                    expect(type.missingCadets.length > 0).toBe(type.quantities.missing > 0);
                 });
+            });
+        });
+
+        describe('Member status', () => {
+            it('should only list ACTIVE members as missing', async () => {
+                const result = await getUniformCountByType();
+                const missingCadetIds = result.flatMap(type => type.missingCadets.map(c => c.id));
+
+                expect(missingCadetIds.length).toBeGreaterThan(0);
+                // DELETED cadet[8], RESIGNING cadet[10], RESIGNED cadet[11]
+                [8, 10, 11].forEach(index =>
+                    expect(missingCadetIds).not.toContain(staticData.ids.cadetIds[index])
+                );
             });
         });
 
@@ -348,22 +333,17 @@ describe('UniformCounts DAL - Integration Tests', () => {
                 const typeWithIssued = result.find(type => type.quantities.issued > 0);
                 expect(typeWithIssued).toBeDefined();
                 
-                // Test issued isReserve cadets structure when present
-                if (typeWithIssued && typeWithIssued.quantities.issuedReserves > 0) {
-                    expect(typeWithIssued.issuedReserveCadets.length).toBe(typeWithIssued.quantities.issuedReserves);
-                    
-                    typeWithIssued.issuedReserveCadets.forEach(cadet => {
-                        expect(cadet).toHaveProperty('id');
-                        expect(cadet).toHaveProperty('firstname');
-                        expect(cadet).toHaveProperty('lastname');
+                // One cadet entry per issued reserve uniform
+                result.forEach(type => {
+                    expect(type.issuedReserveCadets).toHaveLength(type.quantities.issuedReserves);
+                    type.issuedReserveCadets.forEach(cadet => {
+                        expect(cadet).toEqual(expect.objectContaining({
+                            id: expect.any(String),
+                            firstname: expect.any(String),
+                            lastname: expect.any(String),
+                        }));
                     });
-                } else {
-                    // Ensure basic structure is present
-                    result.forEach(type => {
-                        expect(type.issuedReserveCadets).toBeDefined();
-                        expect(Array.isArray(type.issuedReserveCadets)).toBe(true);
-                    });
-                }
+                });
             });
         });
 
@@ -372,41 +352,41 @@ describe('UniformCounts DAL - Integration Tests', () => {
                 const allTypesResult = await getUniformCountByType();
                 
                 // Test individual type queries against aggregate results
-                for (const typeResult of allTypesResult) {
-                    // Get static data for this type to check if it uses sizes
-                    const staticType = staticData.data.uniformTypes.find((st: UniformType) => st.id === typeResult.id);
+                allTypesResult.forEach(typeResult => {
+                    expect(typeResult.quantities).toBeDefined();
+                });
+
+                // Only types using sizes can be compared with the size-based query
+                const typesUsingSizes = allTypesResult.filter(typeResult =>
+                    staticData.data.uniformTypes.find((st: UniformType) => st.id === typeResult.id)?.usingSizes
+                );
+                expect(typesUsingSizes.length).toBeGreaterThan(0);
+
+                for (const typeResult of typesUsingSizes) {
+                    const sizeResults = await getUniformCountBySizeForType(typeResult.id);
                     
-                    const usingSizes = staticType?.usingSizes ?? false;
+                    // Sum up size-based results
+                    const sizeTotals = sizeResults.reduce((acc, sizeResult) => {
+                        acc.available += sizeResult.quantities.available;
+                        acc.issued += sizeResult.quantities.issued;
+                        acc.reserves += sizeResult.quantities.reserves;
+                        acc.issuedReserves += sizeResult.quantities.issuedReserves;
+                        return acc;
+                    }, { available: 0, issued: 0, reserves: 0, issuedReserves: 0 });
                     
-                    if (usingSizes) {
-                        const sizeResults = await getUniformCountBySizeForType(typeResult.id);
-                        
-                        // Sum up size-based results
-                        const sizeTotals = sizeResults.reduce((acc, sizeResult) => {
-                            acc.available += sizeResult.quantities.available;
-                            acc.issued += sizeResult.quantities.issued;
-                            acc.reserves += sizeResult.quantities.reserves;
-                            acc.issuedReserves += sizeResult.quantities.issuedReserves;
-                            return acc;
-                        }, { available: 0, issued: 0, reserves: 0, issuedReserves: 0 });
-                        
-                        // Note: Size-based queries only include uniforms with sizes
-                        // Aggregate queries include all uniforms (including those without sizes)
-                        // So we only compare if the size-based totals are <= aggregate totals
-                        expect(sizeTotals.available).toBeLessThanOrEqual(typeResult.quantities.available);
-                        expect(sizeTotals.issued).toBeLessThanOrEqual(typeResult.quantities.issued);
-                        expect(sizeTotals.reserves).toBeLessThanOrEqual(typeResult.quantities.reserves);
-                        expect(sizeTotals.issuedReserves).toBeLessThanOrEqual(typeResult.quantities.issuedReserves);
-                        
-                        // Verify that the size-based query returns reasonable results
-                        const sizeBasedTotal = sizeTotals.available + sizeTotals.issued + sizeTotals.reserves + sizeTotals.issuedReserves;
-                        const aggregateTotal = typeResult.quantities.available + typeResult.quantities.issued + 
-                                             typeResult.quantities.reserves + typeResult.quantities.issuedReserves;
-                        expect(sizeBasedTotal).toBeLessThanOrEqual(aggregateTotal);
-                    } else {
-                        // For types not using sizes, verify basic structure
-                        expect(typeResult.quantities).toBeDefined();
-                    }
+                    // Note: Size-based queries only include uniforms with sizes
+                    // Aggregate queries include all uniforms (including those without sizes)
+                    // So we only compare if the size-based totals are <= aggregate totals
+                    expect(sizeTotals.available).toBeLessThanOrEqual(typeResult.quantities.available);
+                    expect(sizeTotals.issued).toBeLessThanOrEqual(typeResult.quantities.issued);
+                    expect(sizeTotals.reserves).toBeLessThanOrEqual(typeResult.quantities.reserves);
+                    expect(sizeTotals.issuedReserves).toBeLessThanOrEqual(typeResult.quantities.issuedReserves);
+                    
+                    // Verify that the size-based query returns reasonable results
+                    const sizeBasedTotal = sizeTotals.available + sizeTotals.issued + sizeTotals.reserves + sizeTotals.issuedReserves;
+                    const aggregateTotal = typeResult.quantities.available + typeResult.quantities.issued + 
+                                         typeResult.quantities.reserves + typeResult.quantities.issuedReserves;
+                    expect(sizeBasedTotal).toBeLessThanOrEqual(aggregateTotal);
                 }
             });
 

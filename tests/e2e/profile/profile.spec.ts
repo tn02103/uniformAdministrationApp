@@ -47,7 +47,7 @@ test.describe("MFA actions", () => {
         expect(user?.twoFAEnabled).toBe(true);
     });
 
-    test("disable MFA: confirm warning → updates DB and shows enable toggle", async ({ profilePage, staticData: { index, ids } }) => {
+    test("disable MFA: confirm warning → updates DB and shows enable toggle", async ({ profilePage, staticData: { ids } }) => {
         await prisma.user.update({
             where: { id: ids.userIds[0] },
             data: { twoFAEnabled: true },
@@ -66,7 +66,7 @@ test.describe("MFA actions", () => {
         expect(user?.twoFAEnabled).toBe(false);
     });
 
-    test("remove TOTP app: confirm warning → app deleted from DB and empty-state shown", async ({ profilePage, staticData: { index, ids } }) => {
+    test("remove TOTP app: confirm warning → app deleted from DB and empty-state shown", async ({ profilePage, staticData: { ids } }) => {
         const app = await prisma.twoFactorApp.create({
             data: {
                 userId: ids.userIds[0],
@@ -92,7 +92,7 @@ test.describe("MFA actions", () => {
         }
     });
 
-    test("change default MFA method: updates DB", async ({ profilePage, staticData: { index, ids } }) => {
+    test("change default MFA method: updates DB", async ({ profilePage, staticData: { ids } }) => {
         const app = await prisma.twoFactorApp.create({
             data: {
                 userId: ids.userIds[0],

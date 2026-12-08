@@ -16,7 +16,7 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # Fetch full history to analyze version changes
           fetch-depth: 0
@@ -60,10 +60,8 @@ jobs:
           
           # List of required check names from the Validate PR workflow
           REQUIRED_CHECKS=(
-            "DAL-Unit Tests"
-            "Component Tests" 
+            "Lint & Unit Tests"
             "DAL-Integration Tests"
-            "Lint Code"
             "Build Application"
             "E2E Tests"
           )

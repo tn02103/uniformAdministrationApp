@@ -10,8 +10,9 @@ describe('RefreshLockManager - Frontend Lock Mechanism', () => {
         lockManager = RefreshLockManager.getInstance();
 
         // Mock localStorage
+        // Use vi.stubGlobal because jsdom defines localStorage as a getter-only property
         localStorageMock = {};
-        global.localStorage = {
+        vi.stubGlobal('localStorage', {
             getItem: vi.fn((key: string) => localStorageMock[key] || null),
             setItem: vi.fn((key: string, value: string) => {
                 localStorageMock[key] = value;
@@ -24,7 +25,7 @@ describe('RefreshLockManager - Frontend Lock Mechanism', () => {
             }),
             length: 0,
             key: vi.fn(),
-        } as unknown as Storage;
+        } as unknown as Storage);
 
         // Mock crypto.randomUUID
         // Use vi.stubGlobal because jsdom defines crypto as a getter-only property

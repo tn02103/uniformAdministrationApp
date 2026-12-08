@@ -10,6 +10,8 @@ it('validate data', async () => {
     expect(result).toHaveLength(9);
 
     expect(result.map(c => c.id)).not.toContain(ids.cadetIds[8]); // not include deleted
+    expect(result.map(c => c.id)).not.toContain(ids.cadetIds[10]); // not include RESIGNING
+    expect(result.map(c => c.id)).not.toContain(ids.cadetIds[11]); // not include RESIGNED
     // sortorder lastname asc
     expect(result[0].id).toBe(ids.cadetIds[1]); // Becker
     expect(result[3].id).toBe(ids.cadetIds[0]); // Fried

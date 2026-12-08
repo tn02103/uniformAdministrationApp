@@ -6,18 +6,11 @@ import userEvent, { UserEvent } from "@testing-library/user-event";
 import { UniformDeficiencyRow } from "./UniformDeficiencyRow";
 import { mockDeficiencyList, mockDeficiencyTypeList, mockUniform } from "./UniformOffcanvasJestHelper";
 import { useDeficienciesByUniformId } from "@/dataFetcher/deficiency";
-import { createUniformDeficiency, resolveDeficiency, updateUniformDeficiency } from "@/dal/inspection/deficiency";
+import { createDeficiency, updateDeficiency, resolveDeficiency } from "@/dal/inspection/deficiency";
 import { mutate } from "swr";
 import { toast } from "react-toastify";
 
 describe('UniformDeficiencyRow', () => {
-    const useDeficienciesByUniformIdMock = vi.mocked(useDeficienciesByUniformId);
-    const createUniformDeficiencyMock = vi.mocked(createUniformDeficiency);
-    const mutateMock = vi.mocked(mutate);
-    const updateUniformDeficiencyMock = vi.mocked(updateUniformDeficiency);
-    const resolveDeficiencyMock = vi.mocked(resolveDeficiency);
-
-
     const setEditable = async (card: HTMLElement, user: UserEvent) => {
         const actionMenu = getByRole(card, 'button', { name: /deficiency.label.actions/i });
         await user.click(actionMenu);
@@ -67,7 +60,7 @@ describe('UniformDeficiencyRow', () => {
     });
 
     it('shows empty state when no deficiencies', () => {
-        useDeficienciesByUniformIdMock.mockReturnValueOnce({ deficiencies: []} as any);
+        vi.mocked(useDeficienciesByUniformId).mockReturnValueOnce({ deficiencies: [] } as any);
 
         render(
             <UniformDeficiencyRow
@@ -206,7 +199,7 @@ describe('UniformDeficiencyRow', () => {
             expect(createButton).toBeEnabled();
             expect(cancelButton).toBeEnabled();
             expect(commentInput).toHaveValue('');
-            expect(typeSelect).toHaveValue(mockDeficiencyTypeList[0].id);
+            expect(typeSelect).toHaveValue('');
 
             expect(typeSelect).toHaveTextContent(mockDeficiencyTypeList[0].name);
             expect(getByRole(typeSelect, 'option', { name: mockDeficiencyTypeList[0].name })).toBeInTheDocument();
@@ -249,25 +242,23 @@ describe('UniformDeficiencyRow', () => {
             expect(createButton).toBeEnabled();
 
             await user.click(createButton);
-            expect(createUniformDeficiency).toHaveBeenCalledTimes(1);
-            expect(createUniformDeficiency).toHaveBeenCalledWith({
+            expect(createDeficiency).toHaveBeenCalledTimes(1);
+            expect(createDeficiency).toHaveBeenCalledWith({
                 uniformId: mockUniform.id,
-                data: {
-                    comment: 'Test comment',
-                    typeId: mockDeficiencyTypeList[1].id
-                }
+                typeId: mockDeficiencyTypeList[1].id,
+                comment: 'Test comment',
             });
-            expect(mutateMock).toHaveBeenCalledTimes(1);
-            expect((mutateMock.mock.calls[0][0] as any)(`uniform.${mockUniform.id}.deficiencies.true`)).toBeTruthy();
-            expect((mutateMock.mock.calls[0][0] as any)(`uniform.${mockUniform.id}.deficiencies.false`)).toBeTruthy();
-            expect((mutateMock.mock.calls[0][0] as any)(`uniform.${mockUniform.id}.somethingElse`)).toBeFalsy();
+            expect(mutate).toHaveBeenCalledTimes(1);
+            expect((vi.mocked(mutate).mock.calls[0][0] as any)(`uniform.${mockUniform.id}.deficiencies.true`)).toBeTruthy();
+            expect((vi.mocked(mutate).mock.calls[0][0] as any)(`uniform.${mockUniform.id}.deficiencies.false`)).toBeTruthy();
+            expect((vi.mocked(mutate).mock.calls[0][0] as any)(`uniform.${mockUniform.id}.somethingElse`)).toBeFalsy();
 
             expect(screen.queryByRole('listitem', { name: /createCardLabel/i })).not.toBeInTheDocument();
         });
 
         it('should catch exceptions on create', async () => {
             const user = userEvent.setup();
-            createUniformDeficiencyMock.mockRejectedValueOnce(new Error('Test error'));
+            vi.mocked(createDeficiency).mockRejectedValueOnce(new Error('Test error'));
 
             render(
                 <UniformDeficiencyRow
@@ -286,7 +277,7 @@ describe('UniformDeficiencyRow', () => {
             await user.selectOptions(typeSelect, mockDeficiencyTypeList[1].id);
             await user.click(createButton);
 
-            expect(createUniformDeficiency).toHaveBeenCalledTimes(1);
+            expect(createDeficiency).toHaveBeenCalledTimes(1);
             expect(mutate).toHaveBeenCalledTimes(0);
             expect(toast.error).toHaveBeenCalledTimes(1);
         });
@@ -308,18 +299,14 @@ describe('UniformDeficiencyRow', () => {
             const saveButton = getByRole(firstCard, 'button', { name: /save/i });
             const cancelButton = getByRole(firstCard, 'button', { name: /cancel/i });
             const commentInput = getByRole(firstCard, 'textbox', { name: /comment/i });
-            const typeSelect = getByRole(firstCard, 'combobox', { name: /deficiencyType/i });
 
             // check that the card is in edit mode
             expect(saveButton).toBeEnabled();
             expect(cancelButton).toBeEnabled();
             expect(commentInput).toHaveValue(mockDeficiencyList[0].comment);
-            expect(typeSelect).toHaveValue(mockDeficiencyList[0].typeId);
 
-            // validate typeSelect options
-            expect(typeSelect).toHaveTextContent(mockDeficiencyTypeList[0].name);
-            expect(getByRole(typeSelect, 'option', { name: mockDeficiencyTypeList[0].name })).toBeInTheDocument();
-            expect(getByRole(typeSelect, 'option', { name: mockDeficiencyTypeList[1].name })).toBeInTheDocument();
+            // No typeId select in edit mode
+            expect(queryByRole(firstCard, 'combobox', { name: /deficiencyType/i })).not.toBeInTheDocument();
         });
 
         it('resets data on cancel', async () => {
@@ -336,29 +323,24 @@ describe('UniformDeficiencyRow', () => {
 
             // change form data
             const commentInput = getByRole(firstCard, 'textbox', { name: /comment/i });
-            const typeSelect = getByRole(firstCard, 'combobox', { name: /deficiencyType/i });
             await user.clear(commentInput);
             await user.type(commentInput, 'Something creative');
-            await user.selectOptions(typeSelect, mockDeficiencyTypeList[1].id);
 
             // cancel the edit
             const cancelButton = getByRole(firstCard, 'button', { name: /cancel/i });
             await user.click(cancelButton);
 
             // check that the card is not in edit mode
-            expect(typeSelect).not.toBeInTheDocument();
             expect(commentInput).not.toBeInTheDocument();
 
             // check that the data is reset
             expect(getByText(firstCard, mockDeficiencyList[0].comment)).toBeInTheDocument();
             expect(getByText(firstCard, mockDeficiencyList[0].typeName)).toBeInTheDocument();
             expect(queryByText(firstCard, 'Something creative')).toBeNull();
-            expect(queryByText(firstCard, mockDeficiencyTypeList[1].name)).toBeNull();
 
             // check that formValues are reset when editing again
             await setEditable(firstCard, user);
             expect(getByRole(firstCard, 'textbox', { name: /comment/i })).toHaveValue(mockDeficiencyList[0].comment);
-            expect(getByRole(firstCard, 'combobox', { name: /deficiencyType/i })).toHaveValue(mockDeficiencyList[0].typeId);
         });
         it('should call updateDeficiency on save', async () => {
             const user = userEvent.setup();
@@ -374,36 +356,32 @@ describe('UniformDeficiencyRow', () => {
 
             // change form data
             const commentInput = getByRole(firstCard, 'textbox', { name: /comment/i });
-            const typeSelect = getByRole(firstCard, 'combobox', { name: /deficiencyType/i });
             await user.clear(commentInput);
             await user.type(commentInput, 'Something creative');
-            await user.selectOptions(typeSelect, mockDeficiencyTypeList[1].id);
 
             // save the edit
             const saveButton = getByRole(firstCard, 'button', { name: /save/i });
             await user.click(saveButton);
 
             // validate function calls
-            expect(updateUniformDeficiency).toHaveBeenCalledTimes(1);
-            expect(updateUniformDeficiency).toHaveBeenCalledWith({
+            expect(updateDeficiency).toHaveBeenCalledTimes(1);
+            expect(updateDeficiency).toHaveBeenCalledWith({
                 id: mockDeficiencyList[0].id,
                 data: {
                     comment: 'Something creative',
-                    typeId: mockDeficiencyTypeList[1].id
                 }
             });
-            expect(mutateMock).toHaveBeenCalledTimes(1);
-            expect((mutateMock.mock.calls[0][0] as any)(`uniform.${mockUniform.id}.deficiencies.true`)).toBeTruthy();
-            expect((mutateMock.mock.calls[0][0] as any)(`uniform.${mockUniform.id}.deficiencies.false`)).toBeTruthy();
-            expect((mutateMock.mock.calls[0][0] as any)(`uniform.${mockUniform.id}.somethingElse`)).toBeFalsy();
+            expect(mutate).toHaveBeenCalledTimes(1);
+            expect((vi.mocked(mutate).mock.calls[0][0] as any)(`uniform.${mockUniform.id}.deficiencies.true`)).toBeTruthy();
+            expect((vi.mocked(mutate).mock.calls[0][0] as any)(`uniform.${mockUniform.id}.deficiencies.false`)).toBeTruthy();
+            expect((vi.mocked(mutate).mock.calls[0][0] as any)(`uniform.${mockUniform.id}.somethingElse`)).toBeFalsy();
 
             // check that the card is not in edit mode
             expect(commentInput).not.toBeInTheDocument();
-            expect(typeSelect).not.toBeInTheDocument();
         });
         it('should catch exceptions on update', async () => {
             const user = userEvent.setup();
-            updateUniformDeficiencyMock.mockRejectedValueOnce(new Error('Test error'));
+            vi.mocked(updateDeficiency).mockRejectedValueOnce(new Error('Test error'));
 
             render(
                 <UniformDeficiencyRow
@@ -420,13 +398,12 @@ describe('UniformDeficiencyRow', () => {
             await user.click(saveButton);
 
             // validate function calls
-            expect(updateUniformDeficiency).toHaveBeenCalledTimes(1);
+            expect(updateDeficiency).toHaveBeenCalledTimes(1);
             expect(mutate).toHaveBeenCalledTimes(0);
             expect(toast.error).toHaveBeenCalledTimes(1);
 
             // check that the card is still in edit mode
             expect(getByRole(firstCard, 'textbox', { name: /comment/i })).toBeInTheDocument();
-            expect(getByRole(firstCard, 'combobox', { name: /deficiencyType/i })).toBeInTheDocument();
             expect(getByRole(firstCard, 'button', { name: /save/i })).toBeInTheDocument();
         });
     });
@@ -450,13 +427,13 @@ describe('UniformDeficiencyRow', () => {
             expect(resolveDeficiency).toHaveBeenCalledTimes(1);
             expect(resolveDeficiency).toHaveBeenCalledWith(mockDeficiencyList[0].id);
             expect(mutate).toHaveBeenCalledTimes(1);
-            expect((mutateMock.mock.calls[0][0] as any)(`uniform.${mockUniform.id}.deficiencies.true`)).toBeTruthy();
-            expect((mutateMock.mock.calls[0][0] as any)(`uniform.${mockUniform.id}.deficiencies.false`)).toBeTruthy();
-            expect((mutateMock.mock.calls[0][0] as any)(`uniform.${mockUniform.id}.somethingElse`)).toBeFalsy();
+            expect((vi.mocked(mutate).mock.calls[0][0] as any)(`uniform.${mockUniform.id}.deficiencies.true`)).toBeTruthy();
+            expect((vi.mocked(mutate).mock.calls[0][0] as any)(`uniform.${mockUniform.id}.deficiencies.false`)).toBeTruthy();
+            expect((vi.mocked(mutate).mock.calls[0][0] as any)(`uniform.${mockUniform.id}.somethingElse`)).toBeFalsy();
         });
         it('should catch exceptions on resolve', async () => {
             const user = userEvent.setup();
-            resolveDeficiencyMock.mockRejectedValueOnce(new Error('Test error'));
+            vi.mocked(resolveDeficiency).mockRejectedValueOnce(new Error('Test error'));
 
             render(
                 <UniformDeficiencyRow

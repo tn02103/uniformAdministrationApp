@@ -45,7 +45,7 @@ FROM
     )
   )
 WHERE
-  (c.recdelete IS NULL)
+  (c.status = 'ACTIVE'::base."CadetStatus")
 GROUP BY
   c.id,
   ci.fk_inspection,
