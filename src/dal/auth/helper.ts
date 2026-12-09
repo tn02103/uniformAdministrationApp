@@ -177,20 +177,33 @@ const parseDeviceCookie = (value: string | undefined): DeviceIdsCookie | null =>
 }
 
 /**
- * Writes the device cookie with `account` as lastUsed entry. Any other entry of the same (organisation, user) is replaced.
+ * Writes `account` into the device cookie. Any other entry of the same (organisation, user) is replaced.
  * Keeps at most `AuthConfig.maxDeviceCookieAccounts` entries, dropping the least recently used ones.
+ *
+ * `asLastUsed` (default true) makes `account` the lastUsed entry. The refresh flow reads only lastUsed, so it must
+ * only change once a login is complete. With `asLastUsed: false` the current lastUsed entry of another user is kept
+ * (e.g. a login that stops at the MFA step must not log out the user currently logged in on this browser).
  */
-export const setDeviceAccountCookie = ({ cookieList, accountCookie, account }: {
+export const setDeviceAccountCookie = ({ cookieList, accountCookie, account, asLastUsed = true }: {
     cookieList: ReadonlyRequestCookies;
     accountCookie: DeviceIdsCookie | null;
     account: DeviceIdsCookieAccount;
+    asLastUsed?: boolean;
 }) => {
-    const otherAccounts = (accountCookie ? [accountCookie.lastUsed, ...accountCookie.otherAccounts] : [])
-        .filter(x => !(x.organisationId === account.organisationId && x.userId === account.userId))
+    const isSameAccount = (x: DeviceIdsCookieAccount) => x.organisationId === account.organisationId && x.userId === account.userId;
+    const keptLastUsed = (!asLastUsed && accountCookie && !isSameAccount(accountCookie.lastUsed))
+        ? accountCookie.lastUsed
+        : null;
+
+    const otherAccounts = [
+        ...(keptLastUsed ? [account] : []),
+        ...(accountCookie ? [accountCookie.lastUsed, ...accountCookie.otherAccounts] : [])
+            .filter(x => !isSameAccount(x) && x !== keptLastUsed),
+    ]
         .sort((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt))
         .slice(0, AuthConfig.maxDeviceCookieAccounts - 1);
 
-    const cookie: DeviceIdsCookie = { lastUsed: account, otherAccounts };
+    const cookie: DeviceIdsCookie = { lastUsed: keptLastUsed ?? account, otherAccounts };
     cookieList.set(AuthConfig.deviceCookie, JSON.stringify(cookie), { httpOnly: true, secure: true, path: '/', sameSite: 'strict' });
 }
 

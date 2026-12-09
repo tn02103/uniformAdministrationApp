@@ -167,6 +167,32 @@ describe('Device binding to (browser, user)', () => {
         expect(emailToken.deviceId).toBe(accountB.deviceId);
     });
 
+    it('shared browser: a login of user B that stops at MFA does not replace user A as lastUsed', async () => {
+        await login(userA.identifier);
+        const accountA = getAccount(userA.id)!;
+        await prisma.user.update({ where: { id: userB.id }, data: { twoFAEnabled: true } });
+
+        const result = await login(userB.identifier);
+        expect(result).toMatchObject({ loginSuccessful: false, exceptionType: "TwoFactorRequired" });
+
+        // the refresh flow reads lastUsed: A must stay logged in
+        expect(getCookie().lastUsed).toEqual(accountA);
+        const accountB = getAccount(userB.id)!;
+        expect(accountB.deviceId).not.toBe(accountA.deviceId);
+
+        // completing the MFA step makes B lastUsed
+        const emailToken = await prisma.emailToken.findFirstOrThrow({ where: { userId: userB.id, deviceId: accountB.deviceId } });
+        const mfaResult = await Login({
+            organisationId,
+            identifier: userB.identifier,
+            password,
+            secondFactor: { method: "email", token: emailToken.token },
+        });
+        expect(mfaResult).toEqual({ loginSuccessful: true });
+        expect(getCookie().lastUsed).toMatchObject({ userId: userB.id, deviceId: accountB.deviceId });
+        expect(getAccount(userA.id)).toMatchObject({ deviceId: accountA.deviceId, deviceSecret: accountA.deviceSecret });
+    });
+
     it('never skips MFA based on Device.lastMFAAt', async () => {
         await login(userA.identifier);
         const accountA = getAccount(userA.id)!;
@@ -222,6 +248,17 @@ describe('Device binding to (browser, user)', () => {
         expect(result).toEqual({ loginSuccessful: true });
         expect(await countDevices(userA.id)).toBe(devicesBefore + 1);
         expect(getAccount(userA.id)).toBeDefined();
+    });
+
+    it('deleting a device also deletes its sessions and refresh tokens', async () => {
+        await login(userA.identifier);
+        const { deviceId } = getAccount(userA.id)!;
+        expect(await prisma.session.count({ where: { deviceId } })).toBeGreaterThan(0);
+
+        await prisma.device.delete({ where: { id: deviceId } });
+
+        expect(await prisma.session.count({ where: { deviceId } })).toBe(0);
+        expect(await prisma.refreshToken.count({ where: { deviceId } })).toBe(0);
     });
 
     it('logout invalidates the current session and only affects the current user', async () => {

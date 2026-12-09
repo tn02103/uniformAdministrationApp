@@ -178,6 +178,33 @@ describe('setDeviceAccountCookie', () => {
         expect(written.otherAccounts).toEqual([makeAccount(2)]);
     });
 
+    it('asLastUsed: false keeps the lastUsed entry of another user and adds the account to otherAccounts', () => {
+        const set = vi.fn();
+        const account = makeAccount(1, { lastUsedAt: dayjs('2024-02-01').toISOString() });
+        setDeviceAccountCookie({
+            cookieList: { set } as any,
+            accountCookie: { lastUsed: makeAccount(2), otherAccounts: [makeAccount(3)] },
+            account,
+            asLastUsed: false,
+        });
+
+        const written = getWrittenCookie(set);
+        expect(written.lastUsed).toEqual(makeAccount(2));
+        expect(written.otherAccounts).toEqual([account, makeAccount(3)]);
+    });
+
+    it.each([
+        ['there is no cookie yet', null],
+        ['lastUsed is an old entry of the same user', { lastUsed: makeAccount(1, { deviceId: '0a310e23-1d1e-44d8-8bfa-cba1d35ef266' }), otherAccounts: [makeAccount(2)] }],
+    ])('asLastUsed: false still uses the account as lastUsed if %s', (_, accountCookie) => {
+        const set = vi.fn();
+        setDeviceAccountCookie({ cookieList: { set } as any, accountCookie, account: makeAccount(1), asLastUsed: false });
+
+        const written = getWrittenCookie(set);
+        expect(written.lastUsed).toEqual(makeAccount(1));
+        expect(written.otherAccounts).toEqual(accountCookie ? [makeAccount(2)] : []);
+    });
+
     it('drops the least recently used entries above the limit', () => {
         const set = vi.fn();
         const others = Array.from({ length: 12 }, (_, i) => makeAccount(i + 10));

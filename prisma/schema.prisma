@@ -161,7 +161,7 @@ model Device {
 model Session {
     id                  String         @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
     deviceId            String         @map("device_id") @db.Char(36)
-    device              Device         @relation(fields: [deviceId], references: [id])
+    device              Device         @relation(fields: [deviceId], references: [id], onDelete: Cascade)
     userId              String         @map("user_id") @db.Char(36)
     user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
     valid               Boolean        @default(true)

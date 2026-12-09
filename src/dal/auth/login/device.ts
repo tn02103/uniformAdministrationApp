@@ -41,6 +41,7 @@ type RegisterDeviceProps = {
 }
 /**
  * Creates a new device with a fresh device secret for the user and stores it in the device cookie.
+ * The entry does not become the cookie's lastUsed entry; that happens in handleSuccessfulLogin.
  * Must only be called after the user's password was verified.
  */
 export const registerDevice = async (props: RegisterDeviceProps): Promise<{ device: LoginDevice, account: DeviceIdsCookieAccount }> => {
@@ -66,7 +67,8 @@ export const registerDevice = async (props: RegisterDeviceProps): Promise<{ devi
         userId,
         lastUsedAt: new Date().toISOString(),
     };
-    setDeviceAccountCookie({ cookieList, accountCookie, account });
+    // The login is not complete yet (MFA may follow): handleSuccessfulLogin makes this entry lastUsed.
+    setDeviceAccountCookie({ cookieList, accountCookie, account, asLastUsed: false });
 
     return { device, account };
 }
