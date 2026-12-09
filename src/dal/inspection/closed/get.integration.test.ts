@@ -2,10 +2,10 @@ import { getClosedInspectionList } from "@/dal/inspection/closed/get";
 import { getClosedInspectionReport } from "@/dal/inspection/closed/getReport";
 import { prisma } from "@/lib/db";
 import { InspectionReview } from "@/types/deficiencyTypes";
-import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { runServerActionTest } from "../../_helper/testHelper";
 
-const otherOrg = wrongAssosiation;
+const otherOrg = wrongOrganisation;
 
 afterEach(() => staticData.cleanup.inspection());
 
@@ -53,9 +53,9 @@ describe('getClosedInspectionList', () => {
     });
 
     it('does not return inspections from a different organisation', async () => {
-        global.__ASSOSIATION__ = otherOrg.fk_assosiation;
+        global.__ORGANISATION__ = otherOrg.organisationId;
         const { success, result } = await runServerActionTest(getClosedInspectionList());
-        global.__ASSOSIATION__ = staticData.fk_assosiation;
+        global.__ORGANISATION__ = staticData.organisationId;
 
         expect(success).toBeTruthy();
         const ids = (result as { id: string }[]).map(r => r.id);

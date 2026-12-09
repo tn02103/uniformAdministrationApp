@@ -28,8 +28,8 @@ test.describe('Anonymization Config section', () => {
 
     test.afterEach(async ({ staticData }) => {
         // Reset config to initial state (returnProcessEnabled=false, MANUAL, 30 days)
-        await prisma.assosiationConfiguration.update({
-            where: { assosiationId: staticData.fk_assosiation },
+        await prisma.organisationConfiguration.update({
+            where: { organisationId: staticData.organisationId },
             data: {
                 resignationProcessEnabled: true,
                 anonymizationMode: 'MANUAL',
@@ -106,8 +106,8 @@ test.describe('Anonymization Config section', () => {
         await freshPage.close();
 
         // Verify in DB
-        const config = await prisma.assosiationConfiguration.findUnique({
-            where: { assosiationId: staticData.fk_assosiation },
+        const config = await prisma.organisationConfiguration.findUnique({
+            where: { organisationId: staticData.organisationId },
         });
         expect(config?.anonymizationMode).toBe('IMMEDIATELY');
     });
@@ -139,7 +139,7 @@ test.describe('Resignation Process Template section', () => {
 
         // Verify in DB
         const tpl = await prisma.resignationProcessTemplate.findFirst({
-            where: { fk_assosiation: staticData.fk_assosiation, name: 'Neue Vorlage' },
+            where: { organisationId: staticData.organisationId, name: 'Neue Vorlage' },
         });
         expect(tpl).not.toBeNull();
     });
@@ -166,7 +166,7 @@ test.describe('Resignation Process Template section', () => {
         // Verify in DB
         await expect(async () => {
             const tpl = await prisma.resignationProcessTemplate.findFirst({
-                where: { fk_assosiation: staticData.fk_assosiation, name: 'Umbenannte Vorlage' },
+                where: { organisationId: staticData.organisationId, name: 'Umbenannte Vorlage' },
             });
             expect(tpl).not.toBeNull();
         }).toPass();
@@ -253,7 +253,7 @@ test.describe('Resignation Process Template section', () => {
         // Verify in DB
         await expect(async () => {
             const item = await prisma.resignationChecklistItemTemplate.findFirst({
-                where: { fk_assosiation: staticData.fk_assosiation, label: 'Stiefel abgeben' },
+                where: { organisationId: staticData.organisationId, label: 'Stiefel abgeben' },
             });
             expect(item).not.toBeNull();
         }).toPass();
@@ -290,7 +290,7 @@ test.describe('Resignation Process Template section', () => {
         await expect(async () => {
             const item = await prisma.resignationChecklistItemTemplate.findFirst({
                 where: {
-                    fk_assosiation: staticData.fk_assosiation,
+                    organisationId: staticData.organisationId,
                     label: 'Hose zurückgeben',
                 },
             });
@@ -326,14 +326,14 @@ test.describe('Resignation Process Template section', () => {
         // Verify deleted from DB
         await expect(async () => {
             const item = await prisma.resignationChecklistItemTemplate.findFirst({
-                where: { fk_assosiation: staticData.fk_assosiation, label: checklistItem.label },
+                where: { organisationId: staticData.organisationId, label: checklistItem.label },
             });
             expect(item).toBeNull();
         }).toPass();
 
         // Existing processes keep their copy of the item
         const processItems = await prisma.resignationChecklistItem.findMany({
-            where: { process: { fk_assosiation: staticData.fk_assosiation }, label: checklistItem.label },
+            where: { process: { organisationId: staticData.organisationId }, label: checklistItem.label },
         });
         expect(processItems).toHaveLength(2);
         processItems.forEach((item) => expect(item.checklistTemplateId).toBeNull());

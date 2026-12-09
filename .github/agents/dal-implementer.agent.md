@@ -26,7 +26,7 @@ In `src/zod/<domain>.ts`:
 In `src/dal/<domain>/`:
 - Every public function uses `genericSAValidator` or `genericSANoDataValidator`
 - All input UUIDs listed in the org-scoping validation object
-- All queries include `fk_assosiation` filter
+- All queries include `organisationId` filter
 - Soft-deletable models include `recdelete: null`
 - `__unsecured` helpers for internal calls — never exported from `index.ts`
 - Export via `index.ts` with domain-prefixed name

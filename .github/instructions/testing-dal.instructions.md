@@ -72,12 +72,12 @@ organisation, so tests must take their data from `vitest/setup-dal-integration.t
 
 - `staticData` — the worker's own org (index `VITEST_POOL_ID`, 1..`MAX_FORKS`). It is reset
   before every test file and removed afterwards by the setup file; the session mock uses it.
-- `wrongAssosiation` — a second org (index 0) shared by all workers for cross-org checks.
+- `wrongOrganisation` — a second org (index 0) shared by all workers for cross-org checks.
   It is created once in `vitest/setup-dal-integration-global.ts`. **Read-only**: never modify,
   reset or remove it in a test.
 
 ```typescript
-import { staticData, wrongAssosiation } from '../../../vitest/setup-dal-integration';
+import { staticData, wrongOrganisation } from '../../../vitest/setup-dal-integration';
 
 afterEach(() => staticData.cleanup.inspection()); // restore what the tests changed
 
@@ -109,7 +109,7 @@ src/dal/uniform/item/
 - Use `vi.fn()`, `vi.mock()`, `vi.clearAllMocks()` — **never** `jest.*` equivalents
 - The worker's data is reset before every test file — restore anything a test changes (`afterEach` cleanup/reset) so later tests in the same file start clean
 - Never touch data of other orgs than the worker's `staticData`: other workers run at the same time
-- Always assert that queries scoped to org A do NOT return records from org B (use `wrongAssosiation`)
+- Always assert that queries scoped to org A do NOT return records from org B (use `wrongOrganisation`)
 - Session is mocked in unit and integration tests. Default role is `materialManager`, but can be overwritten via `global.__ROLE__`
 - New feature: every acceptance criterion must have at least one test
 - Changed requirement: update existing tests so they reflect the new expected behaviour

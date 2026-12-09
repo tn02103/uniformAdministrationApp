@@ -1,9 +1,8 @@
  
 import { getInspectionState } from "@/dal/inspection/state";
 import { prisma } from "@/lib/db";
-import { staticData,  } from "../../../vitest/setup-dal-integration";
+import { staticData } from "../../../vitest/setup-dal-integration";
 import dayjs from "@/lib/dayjs";
-
 const inspectionIds = staticData.ids.inspectionIds;
 afterEach(() => staticData.cleanup.inspection());
 

@@ -12,7 +12,7 @@ export const getInspectionsByCadet = async (data: { cadetId: string }): Promise<
         data,
         getInspectionsByCadetSchema,
         { cadetId: data.cadetId },
-    ).then(async ([{ assosiation }, { cadetId }]) => {
+    ).then(async ([{ organisationId }, { cadetId }]) => {
         const rows = await prisma.$queryRaw<{
             id: string;
             date: string;
@@ -41,10 +41,10 @@ export const getInspectionsByCadet = async (data: { cadetId: string }): Promise<
                                 AND v."dateCreated" <= i.date::date
                                 AND (v."dateResolved" IS NULL OR v."dateResolved" > i.date::date)), 0) AS "unresolvedCount"
               FROM inspection.inspection i
-              JOIN base.cadet c ON c.id = ${cadetId} AND c.fk_assosiation = i.fk_assosiation
+              JOIN base.cadet c ON c.id = ${cadetId} AND c.organisation_id = i.organisation_id
              LEFT JOIN inspection.cadet_inspection ci ON ci.fk_inspection = i.id AND ci.fk_cadet = c.id
              LEFT JOIN inspection.deregistration dr ON dr.fk_inspection = i.id AND dr.fk_cadet = c.id
-             WHERE i.fk_assosiation = ${assosiation}
+             WHERE i.organisation_id = ${organisationId}
                AND i.time_end IS NOT NULL
                AND i.date::date >= c.date_created
              ORDER BY i.date DESC

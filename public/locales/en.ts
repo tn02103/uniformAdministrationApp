@@ -49,6 +49,8 @@ export default {
             changePosition: "Change position",
             changePassword: "Change password",
             ok: "Understood",
+            close: "Close",
+            reset: "Reset",
             startInspection: "Start inspection",
         },
         cadet: {
@@ -165,11 +167,13 @@ export default {
             },
             string: {
                 required: "Please fill in",
+                emailValidation: "Please enter a valid email address",
                 maxLength: "A maximum of {value} characters are allowed",
                 lengthRequired: "A length of {value} is required",
                 noSpecialChars: "No special characters may be used",
                 commentValidation: "Not all characters you have used are allowed",
                 descriptionPattern: "Only the special Chars -_ are allowed",
+                numeric: "Only numbers are allowed",
             },
             actions: {
                 changeSortorder: "An unknown error occurred while changing the order.",
@@ -193,6 +197,12 @@ export default {
                     pattern: "The username may not contain special or blank characters",
                     duplicate: "The username is already used by a different user",
                 },
+                email: {
+                    duplicate: "The email address is already used by a different user",
+                },
+                name: {
+                    pattern: "The name may not contain special characters or numbers",
+                }
             },
             custom: {
                 nameDuplication: {
@@ -224,6 +234,13 @@ export default {
                         duplication: "The code is already used by another redirect of this or another association",
                     },
                 },
+                auth: {
+                    "2fa.appNameNotUnique": "The name is already used by one of your other 2FA apps",
+                    invalidCurrentPassword: "The current password is incorrect.",
+                    password: {
+                        mismatch: "The passwords do not match",
+                    },
+                },
             },
         },
         success: {
@@ -242,14 +259,61 @@ export default {
     login: {
         header: "Login",
         label: {
-            assosiation: "Association",
+            organisation: "Association",
+            identifier: "Email or Username",
             username: "Username",
             password: "Password",
-            login: "Login"
+            twoFactorCode: "2FA Code",
+            login: "Login",
+            forgotPassword: "Forgot password?",
         },
         error: {
             unknown: "The login attempt failed, please try again.",
-            failed: "Username or password are invalid"
+            failed: "Username or password are invalid",
+            userBlocked: "The user is blocked. Please contact an administrator.",
+            tooManyRequests: "Too many failed login attempts. Please try again later.",
+        },
+    },
+    forgotPassword: {
+        header: "Reset your password",
+        label: {
+            organisation: "Association",
+            email: "Email address",
+            submit: "Send reset link",
+        },
+        success: "If an account with that email exists, a reset link has been sent.",
+        error: {
+            unknown: "An error occurred. Please try again.",
+            tooManyRequests: "Too many attempts. Please try again later.",
+        },
+    },
+    forcedPasswordChange: {
+        header: "Password change required",
+        description: "You must change your password before you can continue.",
+        label: {
+            submit: "Change password",
+        },
+        success: "Password changed successfully.",
+        error: {
+            unknown: "An error occurred. Please try again.",
+            tooManyRequests: "Too many attempts. Please try again later.",
+        },
+    },
+    resetPassword: {
+        header: "Set a new password",
+        label: {
+            newPassword: "New password",
+            confirmPassword: "Confirm password",
+            submit: "Reset password",
+            login: "Go to login",
+            requestNewLink: "Request a new reset link",
+        },
+        success: "Password reset successfully. You can now log in.",
+        error: {
+            tokenInvalid: "This reset link is invalid, has expired or has already been used.",
+            passwordMismatch: "Passwords do not match.",
+            unknown: "An error occurred. Please try again.",
+            tooManyRequests: "Too many attempts. Please try again later.",
         },
     },
     notFound: {
@@ -569,6 +633,7 @@ export default {
             },
             dashboard: "Dashboard",
             redirects: "Redirects",
+            profile: "Profile"
         },
     },
     redirects: {
@@ -684,20 +749,48 @@ export default {
         user: {
             header: {
                 page: "User overview",
+            },
+            label: {
+                email: "Email",
                 username: "Username",
                 name: "Name",
                 role: "Role",
                 status: "State",
+                password: "Password",
+                activeStatus: "Active",
             },
-            deleteWarning: {
-                header: "Delete user {user}",
-                message: "Are you sure the user should be deleted",
+            role: {
+                selfChange: {
+                    disabled: "You cannot change your own role. Ask another admin to do this.",
+                },
+            },
+            actions: {
+                resetPassword: "Reset password",
+                resetPasswordConfirm: "Generate a temporary password for {user}? All active sessions will be terminated.",
+                reset2FA: "Reset 2FA",
+                "reset2FA.notAvailable": "Not yet available",
+                delete: "Delete user {user}",
+                deleteWarning: {
+                    header: "Delete user {user}",
+                    message: "Are you sure the user should be deleted",
+                },
+            },
+            success: {
+                deleted: "User deleted successfully",
+                passwordReset: "Temporary password generated",
+                saved: "User updated successfully",
             },
             error: {
-                changePassword: "Saving of the password failed",
+                passwordReset: "Resetting the password failed",
+                delete: "Deleting the user failed",
+                create: "Creating the user failed",
+                save: "Updating the user failed",
             },
-            saved: "User updated successfully",
-            created: "User created successfully",
+            tempPassword: {
+                label: "The temporary password is:",
+                warning: "This password will only be shown once. Please note it down.",
+                copyPassword: "Copy password to clipboard",
+            },
         },
         deficiency: {
             disabled: "disabled on: ",
@@ -952,34 +1045,6 @@ export default {
                 },
             },
         },
-        changePassword: {
-            header: {
-                change: "Change password of {user}",
-                create: "Input password for new user",
-            },
-            requirement: {
-                message: "The password must meet the following requirements:",
-                1: "at least 8 characters",
-                2: "upper and lower case characters",
-                3: "at least one number",
-            },
-            label: {
-                password: "Password",
-                confirmation: "Repeat password",
-            },
-            error: {
-                password: {
-                    required: "Please enter a password",
-                    minLength: "The password must be at least 8 characters long",
-                    pattern: "The password does not meet all requirements",
-                },
-                confirmation: {
-                    required: "Please confirm the password",
-                    invalid: "The passwords do not match",
-                },
-            },
-            save: "Save",
-        },
         changeLanguage: {
             header: "Switch language",
             label: "language",
@@ -989,6 +1054,147 @@ export default {
             },
             cancel: "cancel",
             change: "change",
+        },
+    },
+    emails: {
+        emailToken: {
+            subject: "Your verification code",
+            heading: "Your verification code",
+            body: "Your verification code is: {token}",
+            validity: "The code is valid for 1 hour.",
+        },
+        tokenReuseDetected: {
+            subject: "Security Alert: Refresh Token Reuse Detected",
+            greeting: "Hi {name},",
+            line1: "We want to inform you that we have detected suspicious activity related to your account.",
+            line2: "It appears that a refresh token associated with your account may have been compromised.",
+            line3: "For security reasons, we have revoked all active sessions and refresh tokens for your account.",
+            line4: "If this occurs repeatedly, please contact your administrator immediately.",
+            closing: "Security Team",
+            developerSubject: "Security Alert: Suspicious Token Reuse Detected",
+            developer: {
+                heading: "Notification: Suspicious Token Reuse Detected",
+                line1: "The user account with email {userEmail} has triggered a suspicious refresh token reuse detection.",
+                line2: "All active sessions and refresh tokens for this account have been revoked.",
+                notificationLabel: "User notified:",
+                yes: "Yes",
+                no: "No (low-confidence scenario)",
+                line4: "Please review the security logs and contact the user if necessary.",
+            },
+        },
+        userBlocked: {
+            user: {
+                subject: "Your UniformAdmin account has been blocked",
+                line1: "Hello {name},",
+                line2: "Your UniformAdmin account has been blocked temporarily due to suspicious activities.",
+                line3: "Please contact your administrator for more information and to restore access.",
+                closing: "Your UniformAdmin Team",
+            },
+            administrator: {
+                subject: "User account {name} has been blocked",
+                line1: "Hello Admin,",
+                line2: "The user account {name} has been blocked due to suspicious activities.",
+                line3: "Please review the account and contact the user for further information.",
+                closing: "Your UniformAdmin Team",
+            },
+        },
+        passwordReset: {
+            subject: "Reset your password",
+            heading: "Password Reset Request",
+            body: "Click the link below to reset your password. The link expires in 1 hour.",
+            validity: "If you did not request this password reset, please let us know right away.",
+            linkText: "Reset my password",
+        },
+        passwordChanged: {
+            subject: "Your password has been changed",
+            heading: {
+                reset: "Password Reset",
+                change: "Password Changed",
+            },
+            greeting: "Hello {name},",
+            body: {
+                reset: "The password for your UniformAdmin account was successfully reset. If you did not initiate this action yourself, please contact your administrator immediately.",
+                change: "The password for your UniformAdmin account was just successfully changed by you.",
+            },
+            securityNotice: "If you did not make this change, please contact your administrator immediately or secure your email account.",
+        },
+    },
+    profile: {
+        security: "Security",
+        accountInfo: {
+            title: "Account Information",
+            name: "Name",
+            username: "Username",
+            email: "E-Mail",
+            role: "Role",
+            organisation: "Organisation",
+            active: "Active",
+            password: {
+                title: "Password",
+                changeButton: "Change Password",
+            },
+        },
+        twoFactor: {
+            title: "Two-Factor Authentication",
+            enabled: "2FA enabled",
+            disabled: "2FA disabled",
+            enableToggle: "Activate",
+            disableToggle: "Deactivate",
+            confirmDisable: {
+                header: "Deactivate two-factor authentication",
+                message: "Are you sure you want to deactivate two-factor authentication? This will reduce the security of your account.",
+            },
+            confirmRemoveApp: {
+                header: "Remove TOTP app",
+                message: "Are you sure you want to remove this TOTP app? You will no longer be able to use it for authentication.",
+            },
+            apps: {
+                title: "TOTP Apps",
+                remove: "Remove",
+                noApps: "No TOTP apps configured",
+                addNew: "Add TOTP App",
+            },
+            defaultMethod: {
+                title: "Default method",
+                email: "E-Mail",
+                changed: "Default method changed successfully",
+            },
+            errors: {
+                toggleFailed: "Failed to update two-factor authentication",
+                removeFailed: "Failed to remove TOTP app",
+                defaultMethodFailed: "Failed to update default method",
+            },
+        },
+        devices: {
+            title: "Trusted Devices",
+            noDevices: "No trusted devices",
+            lastUsed: "Last used",
+            addedOn: "Added on",
+            logoutAll: "Log out from all devices",
+            inactive: "Inactive",
+        },
+        changePassword: {
+            title: "Change Password",
+            currentPassword: "Current Password",
+            newPassword: "New Password",
+            confirmPassword: "Confirm New Password",
+            submit: "Change Password",
+            cancel: "Cancel",
+            success: "Password changed successfully.",
+            error: {
+                invalidCurrentPassword: "The current password is incorrect.",
+                tooManyRequests: "Too many failed attempts. Please try again later.",
+                unknown: "An error occurred while changing your password. Please try again.",
+            },
+            newPasswordError: {
+                invalid: "The new password does not meet the requirements.",
+                rules: {
+                    minLength: "At least 8 characters",
+                    uppercase: "At least one uppercase letter",
+                    lowercase: "At least one lowercase letter",
+                    number: "At least one number",
+                },
+            },
         },
     },
     resignation: {

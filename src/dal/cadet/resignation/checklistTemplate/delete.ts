@@ -17,14 +17,14 @@ export const deleteChecklistTemplate = (data: DeleteReturnChecklistTemplateInput
         AuthRole.admin,
         data,
         deleteReturnChecklistTemplateSchema,
-    ).then(([{ assosiation }, { id }]) => {
+    ).then(([{ organisationId }, { id }]) => {
         return prisma.$transaction(async (client) => {
             const item = await client.resignationChecklistItemTemplate.findUniqueOrThrow({
-                where: { id, fk_assosiation: assosiation, processTemplate: { deletedAt: null } },
+                where: { id, organisationId, processTemplate: { deletedAt: null } },
             });
 
             await client.resignationChecklistItemTemplate.delete({
-                where: { id, fk_assosiation: assosiation },
+                where: { id, organisationId },
             });
 
             await client.resignationChecklistItemTemplate.updateMany({
@@ -35,6 +35,6 @@ export const deleteChecklistTemplate = (data: DeleteReturnChecklistTemplateInput
                 data: { sortOrder: { decrement: 1 } },
             });
 
-            return __unsecuredGetResignationProcessTemplateList(assosiation, client);
+            return __unsecuredGetResignationProcessTemplateList(organisationId, client);
         });
     });

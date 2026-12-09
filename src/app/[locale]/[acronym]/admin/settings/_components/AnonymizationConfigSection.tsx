@@ -4,9 +4,9 @@ import { Form } from "@/components/fields/Form";
 import { FormConditional } from "@/components/fields/form/FormConditional";
 import { NumberInputFormField } from "@/components/fields/NumberInputFormField";
 import { SelectFormField } from "@/components/fields/SelectFormField";
-import { updateAssosiationAnonymizationConfig } from "@/dal";
+import { updateOrganisationAnonymizationConfig } from "@/dal";
 import { useI18n } from "@/lib/locales/client";
-import { UpdateAnonymizationConfigInput, updateAnonymizationConfigSchema } from "@/zod/assosiation";
+import { UpdateAnonymizationConfigInput, updateAnonymizationConfigSchema } from "@/zod/organisation";
 import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useRouter } from "next/navigation";
@@ -45,7 +45,7 @@ export const AnonymizationConfigSection = ({ initialConfig }: Props) => {
 
     const handleSubmit = async (data: UpdateAnonymizationConfigInput, form: UseFormReturn<UpdateAnonymizationConfigInput>) => {
         const delayDays = data.anonymizationMode === "AFTER_DAYS" ? (data.anonymizationDelayDays ?? undefined) : undefined;
-        await updateAssosiationAnonymizationConfig({
+        await updateOrganisationAnonymizationConfig({
             anonymizationMode: data.anonymizationMode,
             anonymizationDelayDays: delayDays,
         }).then(() => {

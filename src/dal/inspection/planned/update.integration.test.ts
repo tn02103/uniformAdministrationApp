@@ -1,8 +1,7 @@
 import { updatePlannedInspection } from "@/dal/inspection/planned/update";
 import { prisma } from "@/lib/db";
 import dayjs from "@/lib/dayjs";
-import { staticData,  } from "../../../../vitest/setup-dal-integration";
-
+import { staticData } from "../../../../vitest/setup-dal-integration";
 const initialData = {
     data: {
         name: 'New Name',

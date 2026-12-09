@@ -9,7 +9,7 @@ import { genericSAValidator } from "@/actions/validations";
 
 describe("createRedirect", () => {
 
-    const mockAssosiation = "test-assosiation-id";
+    const mockOrganisation = "test-organisation-id";
     const mockProps: RedirectFormType = {
         code: "test-code",
         target: "https://example.com",
@@ -38,11 +38,11 @@ describe("createRedirect", () => {
         expect(prismaMock.redirect.create).toHaveBeenCalledWith({
             data: {
                 ...mockProps,
-                assosiationId: mockAssosiation,
+                organisationId: mockOrganisation,
             },
         });
         expect(revalidatePath).toHaveBeenCalledWith(
-            `/[locale]/${mockAssosiation}/app/redirects`,
+            `/[locale]/${mockOrganisation}/app/redirects`,
             "page"
         );
         expect(result).toBeUndefined(); // No error returned on success

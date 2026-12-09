@@ -1,8 +1,7 @@
 import { startInspection } from "@/dal/inspection/start";
 import { prisma } from "@/lib/db";
 import dayjs from "@/lib/dayjs";
-import { staticData,  } from "../../../vitest/setup-dal-integration";
-
+import { staticData } from "../../../vitest/setup-dal-integration";
 afterEach(() => staticData.cleanup.inspection());
 
 describe('startInspection', () => {

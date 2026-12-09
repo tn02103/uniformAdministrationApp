@@ -8,7 +8,7 @@ Multi-tenant web application for managing uniform inventory and inspections for 
 - Testing: Vitest (unit + integration), Playwright (E2E)
 
 ## Multi-tenancy - CRITICAL
-Every database query MUST be scoped to `fk_assosiation`. Never query without an org filter. All IDs passed from the frontend must be validated to belong to the user's organisation before use - enforced via `genericSAValidator` in every DAL function.
+Every database query MUST be scoped to `organisationId`. Never query without an org filter. All IDs passed from the frontend must be validated to belong to the user's organisation before use - enforced via `genericSAValidator` in every DAL function.
 
 ## Key Directories
 ```
@@ -27,6 +27,7 @@ tests/            # Playwright E2E tests and shared test data
 ## Legacy Code (never create new)
 - `src/actions/controllers/` and `src/actions/dbHandlers/` - deprecated, migrate to `src/dal/` when touching
 - `_index.ts` export files - deprecated, use `index.ts`
+- Field `fk_assosiation` / `assosiationId` - use `organisationId`; `fk_` prefix FKs - use `objectId` suffix
 
 ## Dev Commands
 ```bash

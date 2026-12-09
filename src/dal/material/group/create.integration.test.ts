@@ -1,9 +1,8 @@
 import { runServerActionTest } from "@/dal/_helper/testHelper";
 import { create } from "./create";
-import { staticData,  } from "../../../../vitest/setup-dal-integration";
+import { staticData } from "../../../../vitest/setup-dal-integration";
 import { uuidValidationPattern } from "@/lib/validations";
 import { prisma } from "@/lib/db";
-
 beforeEach(() => prisma.materialGroup.update({
     where: { id: staticData.ids.materialGroupIds[1] },
     data: { description: "Gruppe-1" }
@@ -17,7 +16,7 @@ it('create working', async () => {
         description: 'Gruppe-2',
         sortOrder: 4,
         multitypeAllowed: false,
-        fk_assosiation: staticData.fk_assosiation,
+        organisationId: staticData.organisationId,
         issuedDefault: null,
         recdelete: null,
         recdeleteUser: null,

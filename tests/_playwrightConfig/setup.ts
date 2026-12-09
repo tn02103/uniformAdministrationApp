@@ -1,11 +1,11 @@
 import { Page, test as setup, APIRequestContext } from 'playwright/test';
-import { v4 as uuid } from "uuid";
 import { StaticData } from './testData/staticDataLoader';
+import { LoginFormType } from '@/zod/auth';
 
 setup.use({ storageState: { cookies: [], origins: [] } });
 export type authenticatedFixture = { page: Page, staticData: StaticData }
 
-async function loginWithRetry(request: APIRequestContext, baseURL: string = 'http://localhost:3021', body: object, maxRetries = 3): Promise<void> {
+async function loginWithRetry(request: APIRequestContext, baseURL: string = 'http://localhost:3021', body: LoginFormType, maxRetries = 3): Promise<void> {
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         const response = await request.post(`${baseURL ?? 'http://localhost:3021'}/api/auth/login`, {
             data: JSON.stringify(body),
@@ -17,7 +17,7 @@ async function loginWithRetry(request: APIRequestContext, baseURL: string = 'htt
         if (attempt === maxRetries) {
             throw Error(`Failed to authenticate (status ${response.status()}) after ${maxRetries} attempts, response: ${responseText}`);
         }
-        console.warn(`Auth attempt ${attempt}/${maxRetries} failed (status ${response.status()}), retrying in ${attempt}s...`);
+      //  console.warn(`Auth attempt ${attempt}/${maxRetries} failed (status ${response.status()}), retrying in ${attempt}s...`);
         await new Promise(r => setTimeout(r, 1000 * attempt));
     }
 }
@@ -33,7 +33,7 @@ export const dataFixture = setup.extend<object, { staticData: StaticData }>({
 
         await use(staticData);
         if (index >= 0) {
-            await staticData.cleanup.removeAssosiation();
+            await staticData.cleanup.removeOrganisation();
         }
     }, { scope: "worker" }],
 });
@@ -41,10 +41,9 @@ export const dataFixture = setup.extend<object, { staticData: StaticData }>({
 export const adminTest = dataFixture.extend<authenticatedFixture>({
     page: async ({ page, staticData, baseURL }, use) => {
         await loginWithRetry(page.request, baseURL, {
-            username: 'test4',
-            assosiation: staticData.fk_assosiation,
+            identifier: 'test4@test.com',
+            organisationId: staticData.organisationId,
             password: process.env.TEST_USER_PASSWORD ?? "Test!234" as string,
-            deviceId: uuid(),
         });
         await use(page);
     },
@@ -52,10 +51,9 @@ export const adminTest = dataFixture.extend<authenticatedFixture>({
 export const managerTest = dataFixture.extend<authenticatedFixture>({
     page: async ({ page, staticData, baseURL }, use) => {
         await loginWithRetry(page.request, baseURL, {
-            username: 'test3',
-            assosiation: staticData.fk_assosiation,
+            identifier: 'test3@test.com',
+            organisationId: staticData.organisationId,
             password: process.env.TEST_USER_PASSWORD ?? "Test!234" as string,
-            deviceId: uuid(),
         });
         await use(page);
     },
@@ -63,10 +61,9 @@ export const managerTest = dataFixture.extend<authenticatedFixture>({
 export const inspectorTest = dataFixture.extend<authenticatedFixture>({
     page: async ({ page, staticData, baseURL }, use) => {
         await loginWithRetry(page.request, baseURL, {
-            username: 'test2',
-            assosiation: staticData.fk_assosiation,
+            identifier: 'test2@test.com',
+            organisationId: staticData.organisationId,
             password: process.env.TEST_USER_PASSWORD ?? "Test!234" as string,
-            deviceId: uuid(),
         });
         await use(page);
     },
@@ -75,10 +72,9 @@ export const inspectorTest = dataFixture.extend<authenticatedFixture>({
 export const userTest = dataFixture.extend<authenticatedFixture>({
     page: async ({ page, staticData, baseURL }, use) => {
         await loginWithRetry(page.request, baseURL, {
-            username: 'test1',
-            assosiation: staticData.fk_assosiation,
+            identifier: 'test1@test.com',
+            organisationId: staticData.organisationId,
             password: process.env.TEST_USER_PASSWORD ?? "Test!234" as string,
-            deviceId: uuid(),
         });
         await use(page);
     },

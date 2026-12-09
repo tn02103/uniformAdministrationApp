@@ -1,26 +1,26 @@
 import { prisma } from "@/lib/db";
 import { AuthRole } from "@/lib/AuthRoles";
 import { AnonymizationMode, CadetStatus } from "@/prisma/client";
-import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { ANONYMIZED_CADET_NAME } from "../anonymization/anonymize";
 import { resignMemberDirectly } from "./directResignation";
 
 const { ids } = staticData;
-const wrongOrg = wrongAssosiation;
+const wrongOrg = wrongOrganisation;
 
 describe('<returnCadetDirectly> Integration Tests', () => {
     beforeEach(async () => {
         await staticData.cleanup.cadet();
         // Reset return configuration before each test
-        await prisma.assosiationConfiguration.update({
-            where: { assosiationId: staticData.fk_assosiation },
+        await prisma.organisationConfiguration.update({
+            where: { organisationId: staticData.organisationId },
             data: { anonymizationMode: AnonymizationMode.MANUAL, resignationProcessEnabled: false },
         });
     });
 
     it('should throw when return process is enabled', async () => {
-        await prisma.assosiationConfiguration.update({
-            where: { assosiationId: staticData.fk_assosiation },
+        await prisma.organisationConfiguration.update({
+            where: { organisationId: staticData.organisationId },
             data: { resignationProcessEnabled: true },
         });
 
@@ -31,21 +31,21 @@ describe('<returnCadetDirectly> Integration Tests', () => {
 
     describe('when resignation process is enabled but no template exists', () => {
         beforeEach(async () => {
-            await prisma.assosiationConfiguration.update({
-                where: { assosiationId: staticData.fk_assosiation },
+            await prisma.organisationConfiguration.update({
+                where: { organisationId: staticData.organisationId },
                 data: { resignationProcessEnabled: true },
             });
             await prisma.resignationChecklistItem.deleteMany({
-                where: { process: { fk_assosiation: staticData.fk_assosiation } },
+                where: { process: { organisationId: staticData.organisationId } },
             });
             await prisma.resignationProcess.deleteMany({
-                where: { fk_assosiation: staticData.fk_assosiation },
+                where: { organisationId: staticData.organisationId },
             });
             await prisma.resignationChecklistItemTemplate.deleteMany({
-                where: { fk_assosiation: staticData.fk_assosiation },
+                where: { organisationId: staticData.organisationId },
             });
             await prisma.resignationProcessTemplate.deleteMany({
-                where: { fk_assosiation: staticData.fk_assosiation },
+                where: { organisationId: staticData.organisationId },
             });
         });
         afterEach(async () => {
@@ -64,7 +64,7 @@ describe('<returnCadetDirectly> Integration Tests', () => {
 
         it('should ignore templates of other organisations', async () => {
             const wrongOrgTemplates = await prisma.resignationProcessTemplate.count({
-                where: { fk_assosiation: wrongOrg.fk_assosiation },
+                where: { organisationId: wrongOrg.organisationId },
             });
             expect(wrongOrgTemplates).toBeGreaterThan(0);
 
@@ -77,12 +77,12 @@ describe('<returnCadetDirectly> Integration Tests', () => {
 
     describe('when resignation process is enabled but all templates are soft deleted', () => {
         beforeEach(async () => {
-            await prisma.assosiationConfiguration.update({
-                where: { assosiationId: staticData.fk_assosiation },
+            await prisma.organisationConfiguration.update({
+                where: { organisationId: staticData.organisationId },
                 data: { resignationProcessEnabled: true },
             });
             await prisma.resignationProcessTemplate.updateMany({
-                where: { fk_assosiation: staticData.fk_assosiation },
+                where: { organisationId: staticData.organisationId },
                 data: { deletedAt: new Date(), defaultProcess: false },
             });
         });
@@ -119,8 +119,8 @@ describe('<returnCadetDirectly> Integration Tests', () => {
     });
 
     it('should set cadet status to RESIGNED when anonymizationMode is AFTER_DAYS', async () => {
-        await prisma.assosiationConfiguration.update({
-            where: { assosiationId: staticData.fk_assosiation },
+        await prisma.organisationConfiguration.update({
+            where: { organisationId: staticData.organisationId },
             data: { anonymizationMode: AnonymizationMode.AFTER_DAYS },
         });
 
@@ -135,8 +135,8 @@ describe('<returnCadetDirectly> Integration Tests', () => {
     });
 
     it('should anonymize cadet immediately when anonymizationMode is IMMEDIATELY', async () => {
-        await prisma.assosiationConfiguration.update({
-            where: { assosiationId: staticData.fk_assosiation },
+        await prisma.organisationConfiguration.update({
+            where: { organisationId: staticData.organisationId },
             data: { anonymizationMode: AnonymizationMode.IMMEDIATELY },
         });
 

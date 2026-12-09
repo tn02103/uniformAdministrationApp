@@ -1,6 +1,6 @@
+import vitest from "@vitest/eslint-plugin";
 import nextCoreWebVitals from 'eslint-config-next/core-web-vitals';
 import nextTypescript from 'eslint-config-next/typescript';
-import vitest from '@vitest/eslint-plugin'
 import playwright from 'eslint-plugin-playwright';
 import testingLibrary from "eslint-plugin-testing-library";
 
@@ -11,8 +11,20 @@ export default [
     {
         rules: {
             'no-console': ['error', {
-                allow: ['warn', 'error', 'info'],
+                allow: ['warn', 'error', 'info', "debug"],
             }],
+            "@typescript-eslint/no-unused-vars": [
+                "warn",
+                {
+                    "args": "all",
+                    "argsIgnorePattern": "^_",
+                    "caughtErrors": "all",
+                    "caughtErrorsIgnorePattern": "^_",
+                    "destructuredArrayIgnorePattern": "^_",
+                    "varsIgnorePattern": "^_",
+                    "ignoreRestSiblings": true
+                }
+            ],
             "react-hooks/set-state-in-effect": "off",
             "react-hooks/immutability": "off",
             "react-hooks/incompatible-library": "off",

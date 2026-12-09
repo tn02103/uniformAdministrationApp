@@ -6,14 +6,14 @@ import { prisma } from "@/lib/db";
 import { genericSAValidatorV2 } from "../validations";
 
 export const getInspectedCadetIdList =async  () => genericSAValidatorV2(AuthRole.inspector, true, {})
-    .then(async ({ assosiation }) =>
+    .then(async ({ organisationId }) =>
         prisma.cadetInspection.findMany({
             select: {
                 fk_cadet: true
             },
             where: {
                 inspection: {
-                    fk_assosiation: assosiation,
+                    organisationId,
                     date: dayjs().format("YYYY-MM-DD"),
                     timeEnd: null,
                     timeStart: { not: null },

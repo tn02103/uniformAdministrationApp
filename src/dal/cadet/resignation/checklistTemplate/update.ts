@@ -16,10 +16,10 @@ export const update = (data: UpdateReturnChecklistTemplateInput) =>
         AuthRole.admin,
         data,
         updateReturnChecklistTemplateSchema,
-    ).then(([{ assosiation }, { id, label }]) =>
+    ).then(([{ organisationId }, { id, label }]) =>
         prisma.$transaction(async (client) => {
             await client.resignationChecklistItemTemplate.findUniqueOrThrow({
-                where: { id, fk_assosiation: assosiation, processTemplate: { deletedAt: null } },
+                where: { id, organisationId, processTemplate: { deletedAt: null } },
             });
 
             await client.resignationChecklistItemTemplate.update({
@@ -29,6 +29,6 @@ export const update = (data: UpdateReturnChecklistTemplateInput) =>
                 },
             });
 
-            return __unsecuredGetResignationProcessTemplateList(assosiation, client);
+            return __unsecuredGetResignationProcessTemplateList(organisationId, client);
         })
     );

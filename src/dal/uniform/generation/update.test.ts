@@ -1,7 +1,7 @@
 ﻿ 
 
 import { prismaMock } from '@test-utils/prisma-mock';
-import { mockSizeLists, mockTypeList } from "../../../../tests/_jestConfig/staticMockData";
+import { mockSizeLists, mockTypeList } from "../../../../vitest/staticMockData";
 import { __unsecuredGetUniformTypeList } from "../type/get";
 import { update } from "./update";
 
@@ -91,7 +91,7 @@ describe('<UniformGeneration> update', () => {
             // Verify uniform type lookup
             expect(prismaMock.uniformType.findFirstOrThrow).toHaveBeenCalledWith({
                 where: {
-                    fk_assosiation: 'test-assosiation-id',
+                    organisationId: 'test-organisation-id',
                     uniformGenerationList: {
                         some: { id: mockGenerationId }
                     }
@@ -112,7 +112,7 @@ describe('<UniformGeneration> update', () => {
                 data: defaultUpdateData
             });
 
-            expect(mockGetUniformTypeList).toHaveBeenCalledWith('test-assosiation-id', expect.anything());
+            expect(mockGetUniformTypeList).toHaveBeenCalledWith('test-organisation-id', expect.anything());
         });
 
         it('passes correct data to update operation', async () => {
@@ -146,7 +146,7 @@ describe('<UniformGeneration> update', () => {
 
             expect(prismaMock.uniformType.findFirstOrThrow).toHaveBeenCalledWith({
                 where: {
-                    fk_assosiation: 'test-assosiation-id',
+                    organisationId: 'test-organisation-id',
                     uniformGenerationList: {
                         some: { id: customGenerationId }
                     }

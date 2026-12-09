@@ -1,4 +1,4 @@
-import { getAssosiationAnonymizationConfig } from "@/dal/assosiation";
+import { getOrganisationAnonymizationConfig } from "@/dal/organisation";
 import { getResignationProcessTemplateList } from "@/dal";
 import { getI18n } from "@/lib/locales/config";
 import { AnonymizationConfigSection } from "./_components/AnonymizationConfigSection";
@@ -11,7 +11,7 @@ import { ResignationProcessTemplateSection } from "./_components/ResignationProc
 export default async function AdminSettingsPage() {
     const t = await getI18n();
     const [config, templates] = await Promise.all([
-        getAssosiationAnonymizationConfig(),
+        getOrganisationAnonymizationConfig(),
         getResignationProcessTemplateList(),
     ]);
 

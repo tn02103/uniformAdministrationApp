@@ -34,15 +34,15 @@ describe('<StorageUnit> create', () => {
             expect.objectContaining(testUnit)
         ]);
         expect(prismafindFirst).toHaveBeenCalledWith({
-            where: { assosiationId: 'test-assosiation-id', name: testUnit.name }
+            where: { organisationId: 'test-organisation-id', name: testUnit.name }
         });
         expect(prismaCreate).toHaveBeenCalledWith({
             data: {
-                assosiationId: 'test-assosiation-id',
+                organisationId: 'test-organisation-id',
                 ...testUnit,
             }
         });
-        expect(getUnitsWithUniformItems).toHaveBeenCalledWith('test-assosiation-id', prisma);
+        expect(getUnitsWithUniformItems).toHaveBeenCalledWith('test-organisation-id', prisma);
     });
 
     it('throws soft error if name is duplicated', async () => {

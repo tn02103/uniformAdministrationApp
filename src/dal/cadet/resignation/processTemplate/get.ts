@@ -11,14 +11,14 @@ import { ResignationProcessTemplateWithItems, resignationProcessTemplateWithItem
  */
 export const getResignationProcessTemplateList = () =>
     genericSANoDataValidator(AuthRole.inspector)
-        .then(([{ assosiation }]) =>
-            __unsecuredGetResignationProcessTemplateList(assosiation)
+        .then(([{ organisationId }]) =>
+            __unsecuredGetResignationProcessTemplateList(organisationId)
         );
 
 export const __unsecuredGetResignationProcessTemplateList = (
-    fk_assosiation: string,
+    organisationId: string,
     client?: Prisma.TransactionClient
 ): Promise<ResignationProcessTemplateWithItems[]> => (client ?? prisma).resignationProcessTemplate.findMany({
     ...resignationProcessTemplateWithItemsArgs,
-    where: { fk_assosiation, deletedAt: null },
+    where: { organisationId, deletedAt: null },
 });

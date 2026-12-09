@@ -22,7 +22,15 @@ export async function proxy(request: NextRequest) {
     const pathname = request.nextUrl.pathname;
     const pathnameParts = pathname.substring(1).split("/");
     const session = await getIronSession();
-   
+
+    if (session.user?.changePasswordOnLogin === true) {
+        const locale = response.headers.get('x-next-locale') ?? 'de';
+        const changePasswordPath = `/${locale}/change-password`;
+        if (!request.nextUrl.pathname.startsWith(changePasswordPath)) {
+            return NextResponse.redirect(new URL(changePasswordPath, request.url));
+        }
+    }
+
     // Redirect root to /app or /login since no homepage is implemented
     if (request.nextUrl.pathname.length < 4) {
         if (!session.user) {

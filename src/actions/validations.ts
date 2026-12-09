@@ -6,14 +6,14 @@ import { IronSessionUser, getIronSession } from "@/lib/ironSession";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-type AssosiationValidationDataType = {
+type OrganisationValidationDataType = {
     userId?: string | string[],
     cadetId?: string | string[],
     uniformId?: string | string[],
     uniformTypeId?: string | string[],
     uniformGenerationId?: string | string[],
     uniformSizelistId?: string | string[] | null,
-    uniformSizeId?: string | string[],
+    uniformSizeId?: string | string[], 
     materialId?: string | (string | undefined)[],
     materialGroupId?: string | string[],
     deficiencytypeId?: string | string[],
@@ -24,69 +24,69 @@ type AssosiationValidationDataType = {
     resignationProcessTemplateId?: string | string[],
 }
 
-function assosiationValidator(assosiationValidations: AssosiationValidationDataType, fk_assosiation: string) {
+function organisationValidator(organisationValidations: OrganisationValidationDataType, organisationId: string) {
     const validationPromises: Promise<object>[] = [];
-    const validate = (ids: string | (string | undefined)[], validator: (id: string, assosiationId: string) => Promise<object>) => {
+    const validate = (ids: string | (string | undefined)[], validator: (id: string, organisationId: string) => Promise<object>) => {
         if (Array.isArray(ids)) {
             validationPromises.push(
-                ...ids.filter(id => id != undefined).map((id) => validator(id as string, fk_assosiation))
+                ...ids.filter(id => id != undefined).map((id) => validator(id as string, organisationId))
             );
         } else {
             validationPromises.push(
-                validator(ids, fk_assosiation)
+                validator(ids, organisationId)
             );
         }
     }
 
-    if (assosiationValidations.userId) {
-        validate(assosiationValidations.userId, validateUserAssosiation);
+    if (organisationValidations.userId) {
+        validate(organisationValidations.userId, validateUserOrganisation);
     }
 
-    if (assosiationValidations.cadetId) {
-        validate(assosiationValidations.cadetId, validateCadetAssosiation);
+    if (organisationValidations.cadetId) {
+        validate(organisationValidations.cadetId, validateCadetOrganisation);
     }
 
-    if (assosiationValidations.uniformId) {
-        validate(assosiationValidations.uniformId, validateUniformAssosiation);
+    if (organisationValidations.uniformId) {
+        validate(organisationValidations.uniformId, validateUniformOrganisation);
     }
 
-    if (assosiationValidations.uniformTypeId) {
-        validate(assosiationValidations.uniformTypeId, validateUniformTypeAssosiation);
+    if (organisationValidations.uniformTypeId) {
+        validate(organisationValidations.uniformTypeId, validateUniformTypeOrganisation);
     }
 
-    if (assosiationValidations.materialId) {
-        validate(assosiationValidations.materialId, validateMaterailAssosiation);
+    if (organisationValidations.materialId) {
+        validate(organisationValidations.materialId, validateMaterailOrganisation);
     }
 
-    if (assosiationValidations.materialGroupId) {
-        validate(assosiationValidations.materialGroupId, validateMaterialGroupAssosiation);
+    if (organisationValidations.materialGroupId) {
+        validate(organisationValidations.materialGroupId, validateMaterialGroupOrganisation);
     }
 
-    if (assosiationValidations.uniformSizelistId && assosiationValidations.uniformSizelistId !== null) {
-        validate(assosiationValidations.uniformSizelistId, validateUniformSizelistAssosiation);
+    if (organisationValidations.uniformSizelistId && organisationValidations.uniformSizelistId !== null) {
+        validate(organisationValidations.uniformSizelistId, validateUniformSizelistOrganisation);
     }
 
-    if (assosiationValidations.uniformSizeId) {
-        validate(assosiationValidations.uniformSizeId, validateUniformSizeAssosiation);
+    if (organisationValidations.uniformSizeId) {
+        validate(organisationValidations.uniformSizeId, validateUniformSizeOrganisation);
     }
 
-    if (assosiationValidations.deficiencytypeId) {
-        validate(assosiationValidations.deficiencytypeId, validateDeficiencytypeAssosiation);
+    if (organisationValidations.deficiencytypeId) {
+        validate(organisationValidations.deficiencytypeId, validateDeficiencytypeOrganisation);
     }
-    if (assosiationValidations.deficiencyId) {
-        validate(assosiationValidations.deficiencyId, validateDeficiencyAssosiation);
+    if (organisationValidations.deficiencyId) {
+        validate(organisationValidations.deficiencyId, validateDeficiencyOrganisation);
     }
-    if (assosiationValidations.inspectionId) {
-        validate(assosiationValidations.inspectionId, validateInspectionAssosiation);
+    if (organisationValidations.inspectionId) {
+        validate(organisationValidations.inspectionId, validateInspectionOrganisation);
     }
-    if (assosiationValidations.storageUnitId) {
-        validate(assosiationValidations.storageUnitId, validateStorageUnitAssosiation);
+    if (organisationValidations.storageUnitId) {
+        validate(organisationValidations.storageUnitId, validateStorageUnitOrganisation);
     }
-    if (assosiationValidations.resignationProcessId) {
-        validate(assosiationValidations.resignationProcessId, validateResignationProcessAssosiation);
+    if (organisationValidations.resignationProcessId) {
+        validate(organisationValidations.resignationProcessId, validateResignationProcessOrganisation);
     }
-    if (assosiationValidations.resignationProcessTemplateId) {
-        validate(assosiationValidations.resignationProcessTemplateId, validateResignationProcessTemplateAssosiation);
+    if (organisationValidations.resignationProcessTemplateId) {
+        validate(organisationValidations.resignationProcessTemplateId, validateResignationProcessTemplateOrganisation);
     }
     return Promise.all(validationPromises);
 }
@@ -96,15 +96,9 @@ export const genericSAValidator = async <T>(
     requiredRole: AuthRole,
     data: T,
     shema: z.ZodType<T> | ((user: IronSessionUser) => Promise<z.ZodType<T>>),
-    assosiationValidations?: AssosiationValidationDataType
+    organisationValidations?: OrganisationValidationDataType
 ): Promise<[IronSessionUser, T]> => {
-
-    const { user } = await getIronSession();
-    if (!user) {
-        return redirect('/login');
-    } else if (user.role < requiredRole) {
-        throw new UnauthorizedException(`user does not have required role ${requiredRole}`);
-    }
+    const [user] = await genericSANoDataValidator(requiredRole);
 
     if (typeof shema === "function") {
         shema = await shema(user);
@@ -114,14 +108,14 @@ export const genericSAValidator = async <T>(
         throw zodResult.error;
     }
 
-    if (assosiationValidations) {
-        await assosiationValidator(assosiationValidations, user.assosiation);
+    if (organisationValidations) {
+        await organisationValidator(organisationValidations, user.organisationId);
     }
 
     return [user, zodResult.data];
 }
 
-export const genericSANoDataValidator = async (requiredRole: AuthRole) => {
+export const genericSANoDataValidator = async (requiredRole: AuthRole): Promise<[IronSessionUser]> => {
     const { user } = await getIronSession();
     if (!user) {
         return redirect('/login');
@@ -137,119 +131,113 @@ export const genericSANoDataValidator = async (requiredRole: AuthRole) => {
  * @deprecated use genericSAValidator instead with a zod schema that only checks the typevalidation
  * @param requiredRole 
  * @param typeValidation 
- * @param assosiationValidations 
+ * @param organisationValidations 
  * @returns 
  */
 export const genericSAValidatorV2 = async (
     requiredRole: AuthRole,
     typeValidation: boolean,
-    assosiationValidations: AssosiationValidationDataType,
+    organisationValidations: OrganisationValidationDataType,
 ): Promise<IronSessionUser> => {
-
-    const { user } = await getIronSession();
-    if (!user) {
-        return redirect('/login');
-    } else if (user.role < requiredRole) {
-        throw new UnauthorizedException(`user does not have required role ${requiredRole}`);
-    }
+    const [user] = await genericSANoDataValidator(requiredRole);
 
     if (!typeValidation) {
         throw new Error("Typevalidation failed");
     }
 
-    await assosiationValidator(assosiationValidations, user.assosiation);
+    await organisationValidator(organisationValidations, user.organisationId);
 
     return user;
 }
 
 
-export const validateUserAssosiation = async (id: string, fk_assosiation: string) => prisma.user.findUniqueOrThrow({
-    where: { id, fk_assosiation }
+export const validateUserOrganisation = async (id: string, organisationId: string) => prisma.user.findUniqueOrThrow({
+    where: { id, organisationId }
 });
-export const validateCadetAssosiation = async (cadetId: string, assosiationId: string) => prisma.cadet.findFirstOrThrow({
+export const validateCadetOrganisation = async (cadetId: string, organisationId: string) => prisma.cadet.findFirstOrThrow({
     where: {
         id: cadetId,
-        fk_assosiation: assosiationId,
+        organisationId,
         status: { not: 'DELETED' },
     }
 });
 
-const validateUniformTypeAssosiation = async (typeId: string, assosiationId: string) => prisma.uniformType.findUniqueOrThrow({
+const validateUniformTypeOrganisation = async (typeId: string, organisationId: string) => prisma.uniformType.findUniqueOrThrow({
     where: {
         id: typeId,
-        fk_assosiation: assosiationId,
+        organisationId,
         recdelete: null,
     }
 });
-export const validateUniformAssosiation = async (uniformId: string, assosiationId: string) => prisma.uniform.findUniqueOrThrow({
+export const validateUniformOrganisation = async (uniformId: string, organisationId: string) => prisma.uniform.findUniqueOrThrow({
     where: {
         id: uniformId,
         recdelete: null,
         type: {
-            fk_assosiation: assosiationId
+            organisationId
         }
     }
 });
-const validateMaterialGroupAssosiation = async (materialGroupId: string, assosiationId: string) =>
+const validateMaterialGroupOrganisation = async (materialGroupId: string, organisationId: string) =>
     prisma.materialGroup.findUniqueOrThrow({
         where: {
             id: materialGroupId,
             recdelete: null,
-            fk_assosiation: assosiationId,
+            organisationId,
         }
     });
 
-const validateMaterailAssosiation = async (materialId: string, assosiationId: string) => prisma.material.findUniqueOrThrow({
+const validateMaterailOrganisation = async (materialId: string, organisationId: string) => prisma.material.findUniqueOrThrow({
     where: {
         id: materialId,
         recdelete: null,
         materialGroup: {
-            fk_assosiation: assosiationId,
+            organisationId,
         }
     }
 });
 
-const validateUniformSizelistAssosiation = async (id: string, fk_assosiation: string) =>
+const validateUniformSizelistOrganisation = async (id: string, organisationId: string) =>
     prisma.uniformSizelist.findUniqueOrThrow({
-        where: { id, fk_assosiation }
+        where: { id, organisationId }
     })
 
-const validateUniformSizeAssosiation = async (id: string, fk_assosiation: string) =>
+const validateUniformSizeOrganisation = async (id: string, organisationId: string) =>
     prisma.uniformSize.findUniqueOrThrow({
-        where: { id, fk_assosiation }
+        where: { id, organisationId }
     });
 
-const validateDeficiencytypeAssosiation = async (id: string, fk_assosiation: string) =>
+const validateDeficiencytypeOrganisation = async (id: string, organisationId: string) =>
     prisma.deficiencyType.findUniqueOrThrow({
         where: {
-            id, fk_assosiation
+            id, organisationId
         }
     });
-const validateDeficiencyAssosiation = async (id: string, fk_assosiation: string) =>
+const validateDeficiencyOrganisation = async (id: string, organisationId: string) =>
     prisma.deficiency.findUniqueOrThrow({
         where: {
             id,
             type: {
-                fk_assosiation
+                organisationId
             }
         }
     });
-const validateInspectionAssosiation = async (id: string, fk_assosiation: string) =>
+const validateInspectionOrganisation = async (id: string, organisationId: string) =>
     prisma.inspection.findUniqueOrThrow({
-        where: { id, fk_assosiation }
+        where: { id, organisationId }
     });
 
-const validateStorageUnitAssosiation = async (id: string, assosiationId: string) =>
+const validateStorageUnitOrganisation = async (id: string, organisationId: string) =>
     prisma.storageUnit.findUniqueOrThrow({
-        where: { id, assosiationId }
+        where: { id, organisationId }
     });
 
-export const validateResignationProcessAssosiation = async (id: string, assosiationId: string) =>
+export const validateResignationProcessOrganisation = async (id: string, organisationId: string) =>
     prisma.resignationProcess.findUniqueOrThrow({
-        where: { id, fk_assosiation: assosiationId }
+        where: { id, organisationId }
     });
 
-export const validateResignationProcessTemplateAssosiation = async (id: string, assosiationId: string) =>
+export const validateResignationProcessTemplateOrganisation = async (id: string, organisationId: string) =>
     prisma.resignationProcessTemplate.findUniqueOrThrow({
-        where: { id, fk_assosiation: assosiationId, deletedAt: null }
+        where: { id, organisationId, deletedAt: null }
     });

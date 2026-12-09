@@ -1,6 +1,7 @@
 generator client {
-    provider = "prisma-client"
-    output   = "./generated"
+    provider        = "prisma-client"
+    output          = "./generated"
+    previewFeatures = ["views"]
 }
 
 datasource db {
@@ -8,7 +9,8 @@ datasource db {
     schemas  = ["authentication", "base", "inspection", "public"]
 }
 
-model Assosiation {
+// ########### AUTHENTICATION SCHEMA ###########
+model Organisation {
     id                          String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
     name                        String                       @unique @db.VarChar(100)
     acronym                     String                       @db.VarChar(5)
@@ -21,95 +23,272 @@ model Assosiation {
     uniformType                 UniformType[]
     deficiencyType              DeficiencyType[]
     inspection                  Inspection[]
-    AssosiationConfiguration    AssosiationConfiguration[]
-    StorageUnit                 StorageUnit[]
-    Redirect                    Redirect[]
+    organisationConfiguration   OrganisationConfiguration?
+    storageUnit                 StorageUnit[]
+    redirect                    Redirect[]
+    auditLog                    AuditLog[]
+    passwordResetTokens         PasswordResetToken[]
     resignationProcessTemplates ResignationProcessTemplate[]
     resignationProcesses        ResignationProcess[]
 
-    @@map("assosiation")
+    @@map("organisation")
     @@schema("authentication")
 }
 
-model AssosiationConfiguration {
-    assosiationId             String            @id @db.Char(36)
+model OrganisationConfiguration {
     sendEmailAfterInspection  Boolean
     inspectionReportEmails    String[]
-    resignationProcessEnabled Boolean           @default(false)
-    anonymizationMode         AnonymizationMode @default(MANUAL)
-    anonymizationDelayDays    Int               @default(30)
-    assosiation               Assosiation       @relation(fields: [assosiationId], references: [id], onDelete: Cascade)
+    resignationProcessEnabled Boolean                           @default(false)
+    anonymizationMode         AnonymizationMode                 @default(MANUAL)
+    anonymizationDelayDays    Int                               @default(30)
+    twoFactorAuthRule         OrganisationConfiguration_2FARule @default(optional) @map("two_factor_auth_rule")
+    organisationId            String                            @id @map("organisation_id") @db.Char(36)
+    organisation              Organisation                      @relation(fields: [organisationId], references: [id], onDelete: Cascade)
 
-    @@map("assosiation_configuration")
-    @@schema("base")
+    @@map("organisation_configuration")
+    @@schema("authentication")
+}
+
+enum OrganisationConfiguration_2FARule {
+    optional
+    administrators
+    required
+
+    @@schema("authentication")
 }
 
 model RefreshToken {
-    fk_user   String   @db.Char(36)
-    token     String   @id @db.Char(50)
-    endOfLife DateTime @map("end_of_live") @db.Timestamp(6)
-    deviceId  String   @map("device_id") @db.Char(36)
-    user      User     @relation(fields: [fk_user], references: [id], onDelete: Cascade)
+    id                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    token               String             @db.Char(64)
+    userId              String             @map("user_id") @db.Char(36)
+    deviceId            String             @map("device_id") @db.Char(36)
+    sessionId           String             @map("session_id") @db.Char(36)
+    endOfLife           DateTime           @map("end_of_live") @db.Timestamp(3)
+    status              RefreshTokenStatus @default(active)
+    tokenFamilyId       String             @db.Char(36)
+    rotatedFromTokenId  String?            @db.Char(36)
+    rotatedFrom         RefreshToken?      @relation(fields: [rotatedFromTokenId], references: [id], name: "tokenRotation")
+    rotatedToToken      RefreshToken?      @relation(name: "tokenRotation")
+    issuedAt            DateTime           @default(now())
+    issuerIpAddress     String             @map("issuer_ip_address") @db.VarChar(45)
+    usedAt              DateTime?          @map("used_at") @db.Timestamp(3)
+    usedIpAddress       String?            @map("used_ip_address") @db.VarChar(45)
+    usedUserAgent       String?            @map("used_user_agent") @db.Text
+    numberOfUseAttempts Int                @default(0) @map("number_of_uses")
+    user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+    device              Device             @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+    session             Session            @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
-    @@index([fk_user])
+    @@unique([token])
+    @@unique([rotatedFromTokenId])
+    @@index([userId])
     @@map("refresh_token")
     @@schema("authentication")
 }
 
-model User {
-    id               String         @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
-    fk_assosiation   String         @map("fk_assosiation") @db.Char(36)
-    username         String         @db.VarChar(10)
-    name             String         @db.VarChar(20)
-    password         String         @db.VarChar(100)
-    role             Int            @db.SmallInt
-    active           Boolean
-    failedLoginCount Int            @default(0) @map("failed_login_count")
-    refreshToken     RefreshToken[]
-    assosiation      Assosiation    @relation(fields: [fk_assosiation], references: [id], onUpdate: Restrict)
+enum RefreshTokenStatus {
+    active
+    rotated
+    revoked
 
-    @@unique([username, fk_assosiation])
-    @@index([fk_assosiation])
+    @@schema("authentication")
+}
+
+enum MFAType {
+    totp
+    email
+
+    @@schema("authentication")
+}
+
+model User {
+    id                    String               @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    organisationId        String               @map("organisation_id") @db.Char(36)
+    email                 String               @db.VarChar(100)
+    username              String               @db.VarChar(30)
+    name                  String               @db.VarChar(100)
+    password              String               @db.VarChar(100)
+    role                  Int                  @db.SmallInt
+    active                Boolean
+    failedLoginCount      Int                  @default(0) @map("failed_login_count")
+    changePasswordOnLogin Boolean              @default(false) @map("change_password_on_login")
+    lastLoginAt           DateTime?            @map("last_login_at")
+    recDelete             DateTime?            @map("rec_delete") @db.Timestamp(3)
+    recDeleteUser         String?              @map("rec_delete_user") @db.VarChar(36)
+    twoFAEnabled          Boolean              @default(false) @map("two_fa_enabled")
+    default2FAMethod      String?              @map("default_2fa_method") @db.VarChar(36) // "email" or the appId of the TOTP app
+    refreshTokens         RefreshToken[]
+    organisation          Organisation         @relation(fields: [organisationId], references: [id], onUpdate: Restrict)
+    devices               Device[]
+    sessions              Session[]
+    auditLogs             AuditLog[]
+    emailToken            EmailToken[]
+    twoFactorApps         TwoFactorApp[]
+    passwordResetTokens   PasswordResetToken[]
+
+    @@unique([username, organisationId])
+    @@index([organisationId])
     @@map("user")
     @@schema("authentication")
 }
 
-model Cadet {
-    id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
-    fk_assosiation     String              @db.Char(36)
-    firstname          String              @db.VarChar(30)
-    lastname           String              @db.VarChar(30)
-    comment            String              @default("")
-    status             CadetStatus         @default(ACTIVE)
-    createdAt          DateTime            @default(now()) @map("date_created") @db.Date
-    resignedAt         DateTime?           @db.Timestamp(6) @map("resigned_at")
-    deletedAt          DateTime?           @db.Timestamp(6) @map("deleted_at")
-    assosiation        Assosiation         @relation(fields: [fk_assosiation], references: [id])
-    materialIssued     MaterialIssued[]
-    uniformIssued      UniformIssued[]
-    deficiencies       Deficiency[]
-    cadetInspection    CadetInspection[]
-    deregistrations    Deregistration[]
-    resignationProcess ResignationProcess?
+model Device {
+    id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    name            String         @db.VarChar(50)
+    description     String?        @db.VarChar(100)
+    userId          String         @map("user_id") @db.Char(36)
+    user            User           @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+    createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamp(3)
+    updatedAt       DateTime       @default(now()) @map("updated_at") @db.Timestamp(3)
+    lastUsedAt      DateTime       @map("last_used_at") @db.Timestamp(3)
+    lastIpAddress   String         @map("last_ip_address") @db.VarChar(45)
+    valid           Boolean        @default(true)
+    userAgent       String         @map("user_agent") @db.Text
+    /// sha256 (hex) of the device secret stored in the device cookie. The plaintext secret is never stored.
+    secretHash      String         @map("secret_hash") @db.Char(64)
+    lastMFAAt       DateTime?      @map("last_mfa_login_at") @db.Timestamp(3)
+    lastUsedMFAType MFAType?       @map("last_used_mfa_type")
+    RefreshToken    RefreshToken[]
+    AuditLog        AuditLog[]
+    EmailToken      EmailToken[]
+    sessions        Session[]
 
-    @@index([fk_assosiation])
+    @@index([userId])
+    @@map("device")
+    @@schema("authentication")
+}
+
+model Session {
+    id                  String         @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    deviceId            String         @map("device_id") @db.Char(36)
+    device              Device         @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+    userId              String         @map("user_id") @db.Char(36)
+    user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+    valid               Boolean        @default(true)
+    sessionLifetime     DateTime?      @map("session_lifetime") @db.Timestamp(3)
+    sessionRL           String         @map("session_rl") @db.Char(10)
+    lastLoginAt         DateTime       @map("last_login_at") @db.Timestamp(3)
+    lastIpAddress       String         @map("last_ip_address") @db.VarChar(45)
+    userAgent           String         @map("user_agent") @db.Text
+    elevatedSessionTill DateTime?      @map("elevated_session_till") @db.Timestamp(0)
+    refreshTokens       RefreshToken[]
+
+    @@index([userId])
+    @@schema("authentication")
+}
+
+model AuditLog {
+    id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    organisationId String?       @map("organisation_id") @db.Char(36)
+    debugLevel     Int           @map("security_level") @db.SmallInt // 0 = Success, 1 = Info, 2 = Warning, 3 = Critical
+    userId         String?       @map("user_id") @db.Char(36)
+    deviceId       String?       @map("device_id") @db.Char(36)
+    action         String        @db.VarChar(50)
+    state          String        @db.VarChar(50)
+    entity         String        @db.VarChar(50)
+    timestamp      DateTime      @default(now()) @db.Timestamp(3)
+    details        String?       @db.Text
+    ipAddress      String?       @map("ip_address") @db.VarChar(45)
+    userAgent      String?       @map("user_agent") @db.Text
+    organisation   Organisation? @relation(fields: [organisationId], references: [id], onUpdate: Restrict)
+    user           User?         @relation(fields: [userId], references: [id], onUpdate: Restrict)
+    device         Device?       @relation(fields: [deviceId], references: [id], onUpdate: Restrict)
+
+    @@index([organisationId])
+    @@index([userId])
+    @@map("audit_log")
+    @@schema("authentication")
+}
+
+model EmailToken {
+    id            String    @id @default(dbgenerated("gen_random_uuid()"))
+    token         String    @db.Char(6)
+    userId        String    @map("user_id") @db.Char(36)
+    endOfLive     DateTime  @map("end_of_live")
+    user          User      @relation(fields: [userId], references: [id])
+    deviceId      String    @map("device_id") @db.Char(36)
+    device        Device    @relation(fields: [deviceId], references: [id])
+    ipAddress     String    @map("ip_address") @db.VarChar(45)
+    userAgent     String    @map("user_agent") @db.Text
+    usedAt        DateTime? @map("used_at")
+    usedIpAddress String?   @map("used_ip_address") @db.VarChar(45)
+    usedUserAgent String?   @map("used_user_agent") @db.Text
+
+    @@unique([token, userId])
+    @@schema("authentication")
+}
+
+model TwoFactorApp {
+    id         String    @id @default(dbgenerated("gen_random_uuid()"))
+    secret     String
+    appName    String    @map("app_name") @db.VarChar(20)
+    userId     String    @map("user_id") @db.Char(36)
+    user       User      @relation(fields: [userId], references: [id])
+    createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamp(3)
+    verifiedAt DateTime? @map("verified_at") @db.Timestamp(3)
+
+    @@unique([appName, userId])
+    @@schema("authentication")
+}
+
+model PasswordResetToken {
+    id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    tokenHash      String       @map("token_hash") @db.Char(64)
+    userId         String       @map("user_id") @db.Char(36)
+    organisationId String       @map("organisation_id") @db.Char(36)
+    endOfLive      DateTime     @map("end_of_live") @db.Timestamp(3)
+    usedAt         DateTime?    @map("used_at") @db.Timestamp(3)
+    createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamp(3)
+    ipAddress      String       @map("ip_address") @db.VarChar(45)
+    user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+    organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+    @@unique([tokenHash])
+    @@index([userId])
+    @@map("password_reset_token")
+    @@schema("authentication")
+}
+
+// ########### BASE SCHEMA ###########
+
+model Cadet {
+    id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    organisationId        String                 @map("organisation_id") @db.Char(36)
+    firstname             String                 @db.VarChar(30)
+    lastname              String                 @db.VarChar(30)
+    comment               String                 @default("")
+    status                CadetStatus            @default(ACTIVE)
+    createdAt             DateTime               @default(now()) @map("date_created") @db.Date
+    resignedAt            DateTime?              @map("resigned_at") @db.Timestamp(6)
+    deletedAt             DateTime?              @map("deleted_at") @db.Timestamp(6)
+    organisation          Organisation           @relation(fields: [organisationId], references: [id])
+    materialIssued        MaterialIssued[]
+    uniformIssued         UniformIssued[]
+    deficiencies          Deficiency[]
+    cadetInspection       CadetInspection[]
+    deregistrations       Deregistration[]
+    resignationProcess    ResignationProcess?
+    vcadetGeneraloverview VCadetGeneraloverview?
+    vDeficiencyByCadet    VDeficiencyByCadet[]
+
+    @@index([organisationId])
     @@map("cadet")
     @@schema("base")
 }
 
 model ResignationProcessTemplate {
     id                     String                             @id @default(dbgenerated("gen_random_uuid()"))
-    fk_assosiation         String                             @db.Char(36)
+    organisationId         String                             @map("organisation_id") @db.Char(36)
     name                   String
     defaultProcess         Boolean                            @default(false)
     createdAt              DateTime                           @default(now())
     updatedAt              DateTime                           @updatedAt
     deletedAt              DateTime?
-    assosiation            Assosiation                        @relation(fields: [fk_assosiation], references: [id])
+    organisation           Organisation                       @relation(fields: [organisationId], references: [id])
     checklistItemTemplates ResignationChecklistItemTemplate[]
-    resignationProcesses    ResignationProcess[]
+    resignationProcesses   ResignationProcess[]
 
-    @@index([fk_assosiation])
+    @@index([organisationId])
     @@map("resignation_process_template")
     @@schema("base")
 }
@@ -120,15 +299,15 @@ model ResignationProcess {
     cadet            Cadet                      @relation(fields: [cadetId], references: [id])
     templateId       String                     @db.Char(36)
     template         ResignationProcessTemplate @relation(fields: [templateId], references: [id])
-    fk_assosiation   String                     @db.Char(36)
-    assosiation      Assosiation                @relation(fields: [fk_assosiation], references: [id])
+    organisationId   String                     @map("organisation_id") @db.Char(36)
+    organisation     Organisation               @relation(fields: [organisationId], references: [id])
     inspectorComment String?
     finishedAt       DateTime?
     createdAt        DateTime                   @default(now())
     updatedAt        DateTime                   @updatedAt
     checklistItems   ResignationChecklistItem[]
 
-    @@index([fk_assosiation])
+    @@index([organisationId])
     @@index([cadetId])
     @@map("resignation_process")
     @@schema("base")
@@ -136,7 +315,7 @@ model ResignationProcess {
 
 model ResignationChecklistItemTemplate {
     id                String                     @id @default(dbgenerated("gen_random_uuid()"))
-    fk_assosiation    String                     @db.Char(36)
+    organisationId    String                     @map("organisation_id") @db.Char(36)
     processTemplateId String                     @db.Char(36)
     label             String
     sortOrder         Int                        @default(0)
@@ -144,7 +323,7 @@ model ResignationChecklistItemTemplate {
     checklistItems    ResignationChecklistItem[]
 
     @@index([processTemplateId])
-    @@index([fk_assosiation])
+    @@index([organisationId])
     @@map("resignation_checklist_template")
     @@schema("base")
 }
@@ -168,7 +347,7 @@ model ResignationChecklistItem {
 
 model UniformType {
     id                    String              @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
-    fk_assosiation        String              @db.Char(36)
+    organisationId        String              @map("organisation_id") @db.Char(36)
     acronym               String              @db.VarChar(2)
     name                  String              @db.VarChar(10)
     issuedDefault         Int                 @default(1) @map("issued_default")
@@ -180,11 +359,11 @@ model UniformType {
     fk_defaultSizelist    String?             @map("fk_default_sizelist") @db.Char(36)
     uniformList           Uniform[]
     uniformGenerationList UniformGeneration[]
-    assosiation           Assosiation         @relation(fields: [fk_assosiation], references: [id], onUpdate: Restrict)
+    organisation          Organisation        @relation(fields: [organisationId], references: [id], onUpdate: Restrict)
     defaultSizelist       UniformSizelist?    @relation(fields: [fk_defaultSizelist], references: [id], onUpdate: SetNull)
 
     @@index([fk_defaultSizelist])
-    @@index([fk_assosiation])
+    @@index([organisationId])
     @@map("uniform_type")
     @@schema("base")
 }
@@ -210,30 +389,30 @@ model UniformGeneration {
 
 model UniformSize {
     id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
-    fk_assosiation   String            @db.Char(36)
+    organisationId   String            @map("organisation_id") @db.Char(36)
     name             String            @db.VarChar(10)
     sortOrder        Int               @map("sort_order")
     uniformList      Uniform[]
-    assosiation      Assosiation       @relation(fields: [fk_assosiation], references: [id], onUpdate: Restrict)
+    organisation     Organisation      @relation(fields: [organisationId], references: [id], onUpdate: Restrict)
     uniformSizelists UniformSizelist[] @relation("uniformsizetouniformsizelist")
 
-    @@unique([name, fk_assosiation])
-    @@index([fk_assosiation])
+    @@unique([name, organisationId])
+    @@index([organisationId])
     @@map("uniform_size")
     @@schema("base")
 }
 
 model UniformSizelist {
     id                    String              @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
-    fk_assosiation        String              @db.Char(36)
+    organisationId        String              @map("organisation_id") @db.Char(36)
     name                  String              @db.VarChar(40)
     uniformGenerationList UniformGeneration[]
-    assosiation           Assosiation         @relation(fields: [fk_assosiation], references: [id], onUpdate: Restrict)
+    organisation          Organisation        @relation(fields: [organisationId], references: [id], onUpdate: Restrict)
     uniformTypeList       UniformType[]
     uniformSizes          UniformSize[]       @relation("uniformsizetouniformsizelist")
 
-    @@unique([name, fk_assosiation])
-    @@index([fk_assosiation])
+    @@unique([name, organisationId])
+    @@index([organisationId])
     @@map("uniform_sizelist")
     @@schema("base")
 }
@@ -280,33 +459,33 @@ model UniformIssued {
 }
 
 model StorageUnit {
-    id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
-    name          String      @db.VarChar(20)
-    description   String?     @db.VarChar(100)
-    isReserve     Boolean     @default(false) @map("is_reserve")
-    capacity      Int?        @db.SmallInt
-    uniformList   Uniform[]
-    assosiationId String      @db.Char(36)
-    assosiacion   Assosiation @relation(fields: [assosiationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+    id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    name           String       @db.VarChar(20)
+    description    String?      @db.VarChar(100)
+    isReserve      Boolean      @default(false) @map("is_reserve")
+    capacity       Int?         @db.SmallInt
+    uniformList    Uniform[]
+    organisationId String       @map("organisation_id") @db.Char(36)
+    assosiacion    Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
 
-    @@unique([name, assosiationId])
+    @@unique([name, organisationId])
     @@map("storage_unit")
     @@schema("base")
 }
 
 model MaterialGroup {
-    id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
-    fk_assosiation   String      @db.Char(36)
-    description      String      @db.VarChar(20)
-    issuedDefault    Int?        @map("issued_default") @db.SmallInt
-    sortOrder        Int         @map("sort_order") @db.SmallInt
-    recdelete        DateTime?   @db.Timestamp(6)
-    recdeleteUser    String?     @map("recdelete_user") @db.VarChar(10)
-    multitypeAllowed Boolean     @map("multitype_allowed")
+    id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    organisationId   String       @map("organisation_id") @db.Char(36)
+    description      String       @db.VarChar(20)
+    issuedDefault    Int?         @map("issued_default") @db.SmallInt
+    sortOrder        Int          @map("sort_order") @db.SmallInt
+    recdelete        DateTime?    @db.Timestamp(6)
+    recdeleteUser    String?      @map("recdelete_user") @db.VarChar(10)
+    multitypeAllowed Boolean      @map("multitype_allowed")
     typeList         Material[]
-    assosiation      Assosiation @relation(fields: [fk_assosiation], references: [id], onUpdate: Restrict)
+    organisation     Organisation @relation(fields: [organisationId], references: [id], onUpdate: Restrict)
 
-    @@index([fk_assosiation])
+    @@index([organisationId])
     @@map("material_group")
     @@schema("base")
 }
@@ -346,20 +525,21 @@ model MaterialIssued {
 }
 
 model Inspection {
-    id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
-    fk_assosiation     String            @db.Char(36)
-    date               String            @db.Char(10)
-    name               String
-    timeStart          String?           @map("time_start") @db.Char(5)
-    timeEnd            String?           @map("time_end") @db.Char(5)
-    cadetInspection    CadetInspection[]
-    deficiencyCreated  Deficiency[]      @relation("Deficiency_InspectionCreated")
-    deficiencyResolved Deficiency[]      @relation("Deficiency_InspectionResolved")
-    assosiation        Assosiation       @relation(fields: [fk_assosiation], references: [id], onDelete: Cascade, onUpdate: Restrict)
-    deregistrations    Deregistration[]
+    id                     String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    organisationId         String                  @map("organisation_id") @db.Char(36)
+    date                   String                  @db.Char(10)
+    name                   String
+    timeStart              String?                 @map("time_start") @db.Char(5)
+    timeEnd                String?                 @map("time_end") @db.Char(5)
+    cadetInspection        CadetInspection[]
+    deficiencyCreated      Deficiency[]            @relation("Deficiency_InspectionCreated")
+    deficiencyResolved     Deficiency[]            @relation("Deficiency_InspectionResolved")
+    organisation           Organisation            @relation(fields: [organisationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+    deregistrations        Deregistration[]
+    vcadetGeneraloverviews VCadetGeneraloverview[]
 
-    @@unique([date, fk_assosiation])
-    @@index([fk_assosiation])
+    @@unique([date, organisationId])
+    @@index([organisationId])
     @@map("inspection")
     @@schema("inspection")
 }
@@ -393,16 +573,17 @@ model CadetInspection {
 
 model DeficiencyType {
     id             String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
-    fk_assosiation String                   @db.Char(36)
+    organisationId String                   @map("organisation_id") @db.Char(36)
     name           String                   @db.VarChar(20)
     dependent      deficiencytype_dependent
     relation       deficiencytype_relation?
     disabledDate   DateTime?                @map("disabled_date") @db.Date
     disabledUser   String?                  @map("disabled_user") @db.VarChar(10)
-    deficiencyList Deficiency[]
-    assosiation    Assosiation              @relation(fields: [fk_assosiation], references: [id], onUpdate: Restrict)
+    deficiencyList     Deficiency[]
+    vDeficiencyByCadet VDeficiencyByCadet[]
+    organisation       Organisation             @relation(fields: [organisationId], references: [id], onUpdate: Restrict)
 
-    @@unique([name, fk_assosiation])
+    @@unique([name, organisationId])
     @@map("deficiency_type")
     @@schema("inspection")
 }
@@ -466,14 +647,57 @@ enum AnonymizationMode {
 }
 
 model Redirect {
-    id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
-    assosiationId String      @db.Char(36)
-    code          String      @db.VarChar(30)
-    target        String      @db.VarChar(100)
-    active        Boolean     @default(true)
-    assosiation   Assosiation @relation(fields: [assosiationId], references: [id], onUpdate: Restrict)
+    id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    organisationId String       @map("organisation_id") @db.Char(36)
+    code           String       @db.VarChar(30)
+    target         String       @db.VarChar(100)
+    active         Boolean      @default(true)
+    organisation   Organisation @relation(fields: [organisationId], references: [id], onUpdate: Restrict)
 
     @@unique(code)
     @@map("redirect")
     @@schema("public")
+}
+
+// ########### VIEWS ###########
+
+view VCadetGeneraloverview {
+    id                    String      @unique @db.Char(36)
+    organisationId        String      @map("organisation_id") @db.Char(36)
+    firstname             String      @db.VarChar(30)
+    lastname              String      @db.VarChar(30)
+    fkInspection          String?     @map("fk_inspection") @db.Char(36)
+    uniformComplete       Boolean?    @map("uniformComplete")
+    lastInspection        String?     @map("lastInspection") @db.Char(10)
+    activeDeficiencyCount BigInt      @map("activeDeficiencyCount")
+    Cadet                 Cadet?      @relation(fields: [id], references: [id])
+    Inspection            Inspection? @relation(fields: [fkInspection], references: [id])
+
+    @@map("v_cadet_generaloverview")
+    @@schema("base")
+}
+
+view VDeficiencyByCadet {
+    id                   String    @unique @db.Char(36)
+    typeId               String    @map("typeId") @db.Char(36)
+    typeName             String    @map("typeName") @db.VarChar(20)
+    fkDeficiencyType     String    @map("fk_deficiencyType") @db.Char(36)
+    description          String    @db.VarChar(30)
+    comment              String
+    dateCreated          DateTime  @map("dateCreated") @db.Date
+    dateUpdated          DateTime  @map("dateUpdated") @db.Date
+    dateResolved         DateTime? @map("dateResolved") @db.Date
+    userCreated          String    @map("userCreated") @db.VarChar(10)
+    userUpdated          String    @map("userUpdated") @db.VarChar(10)
+    userResolved         String?   @map("userResolved") @db.VarChar(10)
+    fkInspectionCreated  String?   @map("fk_inspectionCreated") @db.Char(36)
+    fkInspectionResolved String?   @map("fk_inspectionResolved") @db.Char(36)
+    fkCadet              String?   @map("fk_cadet") @db.Char(36)
+    fkUniform            String?   @map("fk_uniform") @db.Char(36)
+    fkMaterial           String?   @map("fk_material") @db.Char(36)
+    cadet                Cadet?         @relation(fields: [fkCadet], references: [id])
+    deficiencyType       DeficiencyType @relation(fields: [fkDeficiencyType], references: [id])
+
+    @@map("v_deficiency_by_cadet")
+    @@schema("inspection")
 }

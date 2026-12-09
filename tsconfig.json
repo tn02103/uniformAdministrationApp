@@ -1,12 +1,11 @@
 {
   "compilerOptions": {
-    "target": "es2024",
     "lib": [
       "dom",
       "dom.iterable",
       "esnext"
     ],
-    "allowJs": false,
+    "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
@@ -35,7 +34,8 @@
       "@test-utils/prisma-mock": [
         "./vitest/setup-dal-unit.ts"
       ]
-    }
+    },
+    "target": "ES2017"
   },
   "include": [
     "**/*.ts",

@@ -17,7 +17,7 @@ export const getReportForDownload = async (
     associationId: string
 ): Promise<InspectionReview | null> => {
     const exists = await prisma.inspection.findFirst({
-        where: { id: inspectionId, fk_assosiation: associationId, timeEnd: { not: null } },
+        where: { id: inspectionId, organisationId: associationId, timeEnd: { not: null } },
         select: { id: true },
     });
 

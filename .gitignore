@@ -38,6 +38,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# agent session state
+.github/session/*.md
 .env
 .vscode/
 node_modules/
@@ -47,6 +50,7 @@ node_modules/
 tests/_playwrightConfig/testData/staticDataIds.json
 test-report.html
 prisma/generated/
+.agent-memory/
 .playwright-mcp/*
 test-results.json
 .github/session/*
