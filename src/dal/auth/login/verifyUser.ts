@@ -3,15 +3,19 @@ import { prisma } from "@/lib/db";
 import { sendUserBlockedEmail } from "@/lib/email/userBlockedEmail";
 import { LoginFormType } from "@/zod/auth";
 import { compare } from 'bcrypt';
+import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { UserLoginData } from ".";
 import { __unsecuredSendEmailVerifyCode } from "../email/verifyCode";
-import { verifyMFAToken } from "../helper";
+import { DeviceIdsCookie, verifyMFAToken } from "../helper";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 import { checkMFARequired } from "./checkMFARequired";
+import { registerDevice } from "./device";
 
 export type VerifyUserProps = {
     userData: UserLoginData;
     loginFormData: LoginFormType;
+    cookieList: ReadonlyRequestCookies;
+    accountCookie: DeviceIdsCookie | null;
 }
 /**
  * Retrieves the active user for a given email and organisation. Handles cases where user does not exists or is blocked.
@@ -19,8 +23,8 @@ export type VerifyUserProps = {
  * @returns returns a user, or the errorResponse if not found or blocked
  */
 export const verifyUser = async (props: VerifyUserProps): Promise<{ mfaMethod: null | "email" | "totp" }> => {
-    const { userData, loginFormData } = props;
-    const { user, organisationId, fingerprint, device } = userData;
+    const { userData, loginFormData, cookieList, accountCookie } = props;
+    const { user, organisationId, fingerprint } = userData;
     if (user.recDelete) {
         throw new AuthenticationException("User has been deleted", "AuthenticationFailed", LogDebugLevel.WARNING, userData);
     }
@@ -54,6 +58,23 @@ export const verifyUser = async (props: VerifyUserProps): Promise<{ mfaMethod: n
         throw new AuthenticationException("Failed login attempt: Invalid password", "AuthenticationFailed", LogDebugLevel.INFO, userData);
     }
 
+    // Register unknown devices only after the password was verified.
+    // The device must exist before the MFA challenge so the email code can be bound to it.
+    if (!userData.device) {
+        const { device, account } = await registerDevice({
+            userId: user.id,
+            organisationId,
+            userAgent: userData.agent,
+            ipAddress: userData.ipAddress,
+            cookieList,
+            accountCookie,
+        });
+        userData.device = device;
+        userData.account = account;
+        userData.deviceId = device.id;
+    }
+    const device = userData.device;
+
     // 2FA Check
     const { secondFactor } = loginFormData;
     if (secondFactor) {
@@ -66,7 +87,6 @@ export const verifyUser = async (props: VerifyUserProps): Promise<{ mfaMethod: n
     const { mfaMethod } = await checkMFARequired({
         userId: user.id,
         riskLevel: fingerprint.riskLevel,
-        device
     });
     if (mfaMethod === null) {
         return { mfaMethod: null };
@@ -76,7 +96,7 @@ export const verifyUser = async (props: VerifyUserProps): Promise<{ mfaMethod: n
         await __unsecuredSendEmailVerifyCode(organisationId, user.id, {
             userAgent: userData.agent,
             ipAddress: userData.ipAddress,
-            deviceId: userData.account?.deviceId ?? "unknown", // TODO - device needs to allready be created at this point, need to refactor to ensure this
+            deviceId: device.id,
         });
     }
     throw new TwoFactorRequiredException("Two factor authentication required", mfaMethod, userData);

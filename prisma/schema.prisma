@@ -120,6 +120,7 @@ model User {
     refreshTokens         RefreshToken[]
     organisation          Organisation         @relation(fields: [organisationId], references: [id], onUpdate: Restrict)
     devices               Device[]
+    sessions              Session[]
     auditLogs             AuditLog[]
     emailToken            EmailToken[]
     twoFactorApps         TwoFactorApp[]
@@ -143,6 +144,8 @@ model Device {
     lastIpAddress   String         @map("last_ip_address") @db.VarChar(45)
     valid           Boolean        @default(true)
     userAgent       String         @map("user_agent") @db.Text
+    /// sha256 (hex) of the device secret stored in the device cookie. The plaintext secret is never stored.
+    secretHash      String         @map("secret_hash") @db.Char(64)
     lastMFAAt       DateTime?      @map("last_mfa_login_at") @db.Timestamp(3)
     lastUsedMFAType MFAType?       @map("last_used_mfa_type")
     RefreshToken    RefreshToken[]
@@ -158,7 +161,9 @@ model Device {
 model Session {
     id                  String         @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
     deviceId            String         @map("device_id") @db.Char(36)
-    device              Device         @relation(fields: [deviceId], references: [id])
+    device              Device         @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+    userId              String         @map("user_id") @db.Char(36)
+    user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
     valid               Boolean        @default(true)
     sessionLifetime     DateTime?      @map("session_lifetime") @db.Timestamp(3)
     sessionRL           String         @map("session_rl") @db.Char(10)
@@ -168,6 +173,7 @@ model Session {
     elevatedSessionTill DateTime?      @map("elevated_session_till") @db.Timestamp(0)
     refreshTokens       RefreshToken[]
 
+    @@index([userId])
     @@schema("authentication")
 }
 

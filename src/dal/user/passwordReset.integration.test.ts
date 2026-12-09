@@ -102,7 +102,7 @@ describe("<User> adminTriggerPasswordReset", () => {
 
         const validSessions = await prisma.session.findMany({
             where: {
-                device: { userId: targetId },
+                userId: targetId,
                 valid: true,
             },
         });
@@ -115,7 +115,7 @@ describe("<User> adminTriggerPasswordReset", () => {
         // Admin's sessions should still be valid
         const adminValidSessions = await prisma.session.findMany({
             where: {
-                device: { userId: staticData.ids.userIds[0] },
+                userId: staticData.ids.userIds[0],
                 valid: true,
             },
         });

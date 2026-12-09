@@ -203,6 +203,7 @@ CREATE TABLE "authentication"."device" (
     "last_used_mfa_type" "authentication"."MFAType",
     "valid" BOOLEAN NOT NULL DEFAULT true,
     "user_agent" TEXT NOT NULL,
+    "secret_hash" CHAR(64) NOT NULL,
 
     CONSTRAINT "device_pkey" PRIMARY KEY ("id")
 );
@@ -247,6 +248,7 @@ CREATE TABLE "authentication"."EmailToken" (
 CREATE TABLE "authentication"."Session" (
     "id" CHAR(36) NOT NULL DEFAULT gen_random_uuid(),
     "device_id" CHAR(36) NOT NULL,
+    "user_id" CHAR(36) NOT NULL,
     "valid" BOOLEAN NOT NULL DEFAULT true,
     "session_lifetime" TIMESTAMP(3),
     "session_rl" CHAR(10) NOT NULL,
@@ -354,7 +356,13 @@ ALTER TABLE "authentication"."refresh_token" ADD CONSTRAINT "refresh_token_rotat
 ALTER TABLE "authentication"."refresh_token" ADD CONSTRAINT "refresh_token_session_id_fkey" FOREIGN KEY ("session_id") REFERENCES "authentication"."Session"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "authentication"."Session" ADD CONSTRAINT "Session_device_id_fkey" FOREIGN KEY ("device_id") REFERENCES "authentication"."device"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "authentication"."Session" ADD CONSTRAINT "Session_device_id_fkey" FOREIGN KEY ("device_id") REFERENCES "authentication"."device"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- CreateIndex
+CREATE INDEX "Session_user_id_idx" ON "authentication"."Session"("user_id");
+
+-- AddForeignKey
+ALTER TABLE "authentication"."Session" ADD CONSTRAINT "Session_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "authentication"."user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- CreateIndex
 CREATE UNIQUE INDEX "EmailToken_token_user_id_key" ON "authentication"."EmailToken"("token", "user_id");

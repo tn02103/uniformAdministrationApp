@@ -95,7 +95,7 @@ const IPS = {
 const flushRedis = () => redis!.flushall();
 
 describe('refreshAccessToken Integration Tests', () => {
-    let testUserId: string;
+    const testUserId = staticData.ids.userIds[0];
 
     // Stable per-run constants — device / token DB rows are recreated each beforeEach
     const testDeviceId = randomUUID();
@@ -109,15 +109,12 @@ describe('refreshAccessToken Integration Tests', () => {
         deviceId: testDeviceId,
         refreshToken: testRefreshToken,
         organisationId: staticData.organisationId,
+        userId: testUserId,
     });
 
     // ===== STATIC DATA LIFECYCLE =====
     beforeAll(async () => {
         await staticData.resetData();
-        const user = await prisma.user.findFirst({
-            where: { organisationId: staticData.organisationId },
-        });
-        testUserId = user!.id;
     });
 
     afterAll(async () => {
@@ -154,11 +151,13 @@ describe('refreshAccessToken Integration Tests', () => {
                 id: testDeviceId,
                 userId: testUserId,
                 name: 'Test Device',
+                secretHash: authMockData.deviceSecretHash,
                 lastUsedAt: new Date(),
                 lastIpAddress: authMockData.ipAddress,
                 userAgent: JSON.stringify(authMockData.userAgent),
                 sessions: {
                     create: {
+                        userId: testUserId,
                         sessionRL: 'LOW',
                         lastLoginAt: new Date(),
                         lastIpAddress: authMockData.ipAddress,
@@ -275,6 +274,7 @@ describe('refreshAccessToken Integration Tests', () => {
                 deviceId: testDeviceId,
                 refreshToken: newTokenValue!,
                 organisationId: staticData.organisationId,
+                userId: testUserId,
             });
             mockCookiesGet.mockImplementation((name: string) => newCookieFactory().get(name));
             // Fresh idempotency key so Redis does not return the cached first result
@@ -370,6 +370,7 @@ describe('refreshAccessToken Integration Tests', () => {
                 deviceId: testDeviceId,
                 refreshToken: testRefreshToken,
                 organisationId: wrongOrgId, // mismatches the user's real org
+                userId: testUserId,
             });
             mockCookiesGet.mockImplementation((name: string) => wrongOrgCookieFactory().get(name));
 
@@ -596,6 +597,7 @@ describe('refreshAccessToken Integration Tests', () => {
                 deviceId: testDeviceId,
                 refreshToken: wrongToken,
                 organisationId: staticData.organisationId,
+                userId: testUserId,
             });
             mockCookiesGet.mockImplementation((name: string) => wrongCookieFactory().get(name));
 

@@ -330,6 +330,7 @@ describe('refreshToken - Unit Tests', () => {
             expect(mockPrisma.refreshToken.findFirst).toHaveBeenCalledWith({
                 where: {
                     deviceId: 'device-id-123',
+                    userId: 'user-id-123',
                     status: 'active',
                 },
                 include: {

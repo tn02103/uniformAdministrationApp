@@ -198,7 +198,7 @@ describe("changePassword", () => {
 
             expect(prismaMock.session.updateMany).toHaveBeenCalledWith({
                 where: {
-                    device: { userId: mockUserId },
+                    userId: mockUserId,
                     valid: true,
                     NOT: { id: mockSessionId },
                 },
@@ -213,7 +213,7 @@ describe("changePassword", () => {
 
             expect(prismaMock.session.updateMany).toHaveBeenCalledWith({
                 where: {
-                    device: { userId: mockUserId },
+                    userId: mockUserId,
                     valid: true,
                 },
                 data: { valid: false },

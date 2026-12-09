@@ -45,7 +45,7 @@ export const applyPasswordChange = async (
 
         await tx.session.updateMany({
             where: {
-                device: { userId },
+                userId,
                 valid: true,
                 ...(currentSessionId ? { NOT: { id: currentSessionId } } : {}),
             },

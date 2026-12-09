@@ -4,7 +4,7 @@ import { isValid } from "date-fns";
 import dayjs from "dayjs";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { DBRefreshToken } from "./refreshAccessToken";
-import { DeviceIdsCookieAccount, FingerprintValidationResult, RiskLevel, UserAgent, validateDeviceFingerprint } from "../helper";
+import { deviceSecretMatches, DeviceIdsCookieAccount, FingerprintValidationResult, RiskLevel, UserAgent, validateDeviceFingerprint } from "../helper";
 import { AuthConfig } from "../config";
 import { sha256Hex } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
@@ -86,6 +86,18 @@ export const verifyRefreshToken = async (props: verificationsProp): Promise<Fing
     }
 
     // ##### VALIDATE DEVICE FROM DB ####
+    // A device is bound to (browser, user): deviceId, userId and device secret must all match
+    if (account.userId !== dbToken.userId
+        || dbToken.device.userId !== dbToken.userId
+        || !dbToken.device.valid
+        || !deviceSecretMatches(account.deviceSecret, dbToken.device.secretHash)) {
+        throw new AuthenticationException(
+            "Device validation failed. The device of the account cookie does not match the device of the refresh token",
+            "AuthenticationFailed",
+            LogDebugLevel.WARNING,
+            logData
+        );
+    }
     if (account.organisationId !== dbToken.user.organisationId) {
         throw new AuthenticationException(
             "Organisation ID mismatch. The last used organisation Id in the account cookie does not match the user's organisation Id",

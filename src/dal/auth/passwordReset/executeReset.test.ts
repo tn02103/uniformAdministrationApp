@@ -141,7 +141,7 @@ describe("executePasswordReset", () => {
     it("invalidates all valid sessions for the user", async () => {
         await executePasswordReset(validInput);
         expect(prismaMock.session.updateMany).toHaveBeenCalledWith({
-            where: { device: { userId: "user-456" }, valid: true },
+            where: { userId: "user-456", valid: true },
             data: { valid: false },
         });
     });

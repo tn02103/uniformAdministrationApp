@@ -1,4 +1,5 @@
 import { AnonymizationMode, OrganisationConfiguration, Cadet, CadetStatus, Deregistration, Prisma, Redirect, StorageUnit, Uniform } from "@/prisma/client";
+import { createHash } from "crypto";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat.js";
 import utc from "dayjs/plugin/utc.js";
@@ -711,6 +712,8 @@ export default class StaticDataGenerator {
 
     device() {
         const { userIds, deviceIds } = this.ids;
+        // Device secrets are only stored hashed. Static devices use a deterministic secret per device id.
+        const secretHash = (deviceId: string) => createHash('sha256').update(`static-device-secret-${deviceId}`, 'utf8').digest('hex');
         const baseDate = dayjs();
 
         return [
@@ -801,11 +804,12 @@ export default class StaticDataGenerator {
                 valid: true,
                 userAgent: 'Mozilla/5.0 (Linux; Android 13; SM-G973F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36'
             }
-        ] satisfies Prisma.DeviceCreateManyInput[];
+        ].map(device => ({ ...device, secretHash: secretHash(device.id) })) satisfies Prisma.DeviceCreateManyInput[];
     }
 
     session() {
         const { deviceIds, sessionIds } = this.ids;
+        const devices = this.device();
         const baseDate = dayjs();
 
         return [
@@ -919,7 +923,11 @@ export default class StaticDataGenerator {
                 lastIpAddress: '192.168.1.170',
                 userAgent: 'Mozilla/5.0 (Linux; Android 13; SM-G973F) AppleWebKit/537.36'
             }
-        ] satisfies Prisma.SessionCreateManyInput[];
+        ].map(session => ({
+            ...session,
+            // A session belongs to the user of its device
+            userId: devices.find(d => d.id === session.deviceId)!.userId,
+        })) satisfies Prisma.SessionCreateManyInput[];
     }
 
 

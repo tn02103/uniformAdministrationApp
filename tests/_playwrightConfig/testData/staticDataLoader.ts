@@ -232,6 +232,7 @@ class StaticDataCleanup {
     }
     async user() {
         await this.deleteSessions();
+        await this.deleteEmailTokens();
         await this.deleteDevices();
         await this.deleteUsers();
         await this.loader.users();
@@ -386,6 +387,7 @@ class StaticDataCleanup {
 
         await this.deleteCadet();
         await this.deleteSessions();
+        await this.deleteEmailTokens();
         await this.deleteDevices();
         await this.deleteUsers();
         await this.deleteOrganisation();
@@ -449,7 +451,10 @@ class StaticDataCleanup {
         where: { organisationId: this.organisationId }
     });
     private deleteSessions = () => prisma.session.deleteMany({
-        where: { device: { user: { organisationId: this.organisationId } } }
+        where: { user: { organisationId: this.organisationId } }
+    });
+    private deleteEmailTokens = () => prisma.emailToken.deleteMany({
+        where: { user: { organisationId: this.organisationId } }
     });
     private deleteDevices = () => prisma.device.deleteMany({
         where: { user: { organisationId: this.organisationId } }

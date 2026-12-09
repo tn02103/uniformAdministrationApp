@@ -3,6 +3,7 @@ import { AuthRole } from "@/lib/AuthRoles";
 import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
 import { MFAType } from "@/prisma/client";
+import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { ReadonlyHeaders } from "next/dist/server/web/spec-extension/adapters/headers";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { userAgent } from "next/server";
@@ -16,9 +17,16 @@ import { LogDebugLevel } from "./LogDebugLeve.enum";
 // ########## SCHEMAS AND TYPES ##########
 export type UserAgent = ReturnType<typeof userAgent>;
 
+/**
+ * One entry of the device cookie. A device is bound to the tuple (browser, user),
+ * so the cookie holds one entry per (organisation, user).
+ * `deviceSecret` is a random value; only its sha256 hash is stored in `Device.secretHash`.
+ */
 const DeviceIdsCookieAccountSchema = z.object({
     deviceId: z.string().uuid(),
+    deviceSecret: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
     organisationId: z.string().uuid(),
+    userId: z.string().uuid(),
     lastUsedAt: z.string().datetime(),
 });
 const DeviceIdsCookieSchema = z.object({
@@ -133,38 +141,83 @@ export const calculateSessionLifetime = (context: {
 export type GetAccountProps = {
     cookieList: ReadonlyRequestCookies;
     organisationId?: string;
+    userId?: string;
 }
 export type GetDeviceAccountFromCookiesReturn = {
     account: DeviceIdsCookieAccount | null;
     accountCookie: DeviceIdsCookie | null;
 }
 /**
- * Gets device accounts from cookies. If organisationId is provided it will return the account for that organisation.
- * @param param0 
- * @returns 
+ * Parses the device cookie. A missing or malformed cookie is treated as "no device".
+ * If organisationId and userId are provided, the account entry of that user is returned.
+ * The returned account is NOT validated against the database: use it only together with a device secret check.
  */
-export const getDeviceAccountFromCookies = ({ cookieList, organisationId }: GetAccountProps): GetDeviceAccountFromCookiesReturn => {
-    const accountCookieString = cookieList.get(AuthConfig.deviceCookie);
-    const accountCookie: DeviceIdsCookie | null = accountCookieString ?
-        DeviceIdsCookieSchema.parse(JSON.parse(accountCookieString.value)) :
-        null;
-
-    if (accountCookie && organisationId) {
-        if (accountCookie.lastUsed.organisationId === organisationId) {
-            return {
-                accountCookie,
-                account: accountCookie.lastUsed
-            };
-        } else {
-            return {
-                account: accountCookie.otherAccounts.find(x => x.organisationId === organisationId) ?? null,
-                accountCookie
-            };
-        }
-    } else if (accountCookie) {
+export const getDeviceAccountFromCookies = ({ cookieList, organisationId, userId }: GetAccountProps): GetDeviceAccountFromCookiesReturn => {
+    const accountCookie = parseDeviceCookie(cookieList.get(AuthConfig.deviceCookie)?.value);
+    if (!accountCookie) {
+        return { account: null, accountCookie: null };
+    }
+    if (!organisationId || !userId) {
         return { account: null, accountCookie };
     }
-    return { account: null, accountCookie: null };
+
+    const account = [accountCookie.lastUsed, ...accountCookie.otherAccounts]
+        .find(x => x.organisationId === organisationId && x.userId === userId) ?? null;
+    return { account, accountCookie };
+}
+
+const parseDeviceCookie = (value: string | undefined): DeviceIdsCookie | null => {
+    if (!value) return null;
+    try {
+        const parsed = DeviceIdsCookieSchema.safeParse(JSON.parse(value));
+        return parsed.success ? parsed.data : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Writes `account` into the device cookie. Any other entry of the same (organisation, user) is replaced.
+ * Keeps at most `AuthConfig.maxDeviceCookieAccounts` entries, dropping the least recently used ones.
+ *
+ * `asLastUsed` (default true) makes `account` the lastUsed entry. The refresh flow reads only lastUsed, so it must
+ * only change once a login is complete. With `asLastUsed: false` the current lastUsed entry of another user is kept
+ * (e.g. a login that stops at the MFA step must not log out the user currently logged in on this browser).
+ */
+export const setDeviceAccountCookie = ({ cookieList, accountCookie, account, asLastUsed = true }: {
+    cookieList: ReadonlyRequestCookies;
+    accountCookie: DeviceIdsCookie | null;
+    account: DeviceIdsCookieAccount;
+    asLastUsed?: boolean;
+}) => {
+    const isSameAccount = (x: DeviceIdsCookieAccount) => x.organisationId === account.organisationId && x.userId === account.userId;
+    const keptLastUsed = (!asLastUsed && accountCookie && !isSameAccount(accountCookie.lastUsed))
+        ? accountCookie.lastUsed
+        : null;
+
+    const otherAccounts = [
+        ...(keptLastUsed ? [account] : []),
+        ...(accountCookie ? [accountCookie.lastUsed, ...accountCookie.otherAccounts] : [])
+            .filter(x => !isSameAccount(x) && x !== keptLastUsed),
+    ]
+        .sort((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt))
+        .slice(0, AuthConfig.maxDeviceCookieAccounts - 1);
+
+    const cookie: DeviceIdsCookie = { lastUsed: keptLastUsed ?? account, otherAccounts };
+    cookieList.set(AuthConfig.deviceCookie, JSON.stringify(cookie), { httpOnly: true, secure: true, path: '/', sameSite: 'strict' });
+}
+
+/** Generates a new random device secret (32 bytes, base64url). */
+export const generateDeviceSecret = () => randomBytes(32).toString("base64url");
+
+/** sha256 hex hash of a device secret. Only this hash is stored in the database. */
+export const hashDeviceSecret = (secret: string) => createHash("sha256").update(secret, "utf8").digest("hex");
+
+/** Timing-safe comparison of a plaintext device secret with the stored hash. */
+export const deviceSecretMatches = (secret: string, storedHash: string): boolean => {
+    const expected = Buffer.from(storedHash, "utf8");
+    const actual = Buffer.from(hashDeviceSecret(secret), "utf8");
+    return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
 export enum RiskLevel {
@@ -283,7 +336,7 @@ export const getUserMFAConfig = async (userId: string) => {
 
 export const verifyMFAToken = async (token: string, userId: string, appId: string, organisationId: string, logData: AuthenticationExceptionData): Promise<void> => {
     if (appId === "email") {
-        return verifyEmailCode(organisationId, userId, token);
+        return verifyEmailCode(organisationId, userId, token, logData.deviceId);
     }
     return __unsecuredVerifyTwoFactorCode(organisationId, userId, token, appId, logData);
 }

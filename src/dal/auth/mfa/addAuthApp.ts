@@ -3,8 +3,9 @@ import { AuthRole } from "@/lib/AuthRoles"
 import { prisma } from "@/lib/db";
 import { TOTP } from "otpauth";
 import z from "zod"
-import { getDeviceAccountFromCookies, getIPAddress, logSecurityAuditEntry } from "../helper";
-import { cookies, headers } from "next/headers";
+import { getIPAddress, logSecurityAuditEntry } from "../helper";
+import { getIronSession } from "@/lib/ironSession";
+import { headers } from "next/headers";
 import { userAgent } from "next/server";
 import { SAReturnType } from "@/dal/_helper/testHelper";
 import dayjs from "@/lib/dayjs";
@@ -34,11 +35,11 @@ export const add = async (props: AddPropType): AddAuthAppReturnType => genericSA
     const userId = data.userId || id;
     // VALIDATE USER
     const headerList = await headers();
-    const cookieList = await cookies();
     const ipAddress = getIPAddress(headerList);
-    const { accountCookie } = getDeviceAccountFromCookies({ cookieList, organisationId });
+    // deviceId of the current session: validated at login (deviceId, userId and device secret)
+    const { deviceId } = await getIronSession();
     const agent = userAgent({ headers: headerList });
-    if (!accountCookie?.lastUsed) throw new Error('Device not recognized. Please login again.');
+    if (!deviceId) throw new Error('Device not recognized. Please login again.');
 
     // Remove unverified apps
     await client.twoFactorApp.deleteMany({
@@ -93,7 +94,7 @@ export const add = async (props: AddPropType): AddAuthAppReturnType => genericSA
         ipAddress,
         organisationId,
         userId: id,
-        deviceId: accountCookie.lastUsed.deviceId,
+        deviceId,
         action: "CREATE_2FA_APP",
         success: true,
         details: `Created new 2FA app for user ${user.username} (${user.id})`,
@@ -145,17 +146,17 @@ export const verify = async (props: VerifyPropType): VerifyReturnType => generic
     const userId = data.userId || id;
     // VALIDATE USER
     const headerList = await headers();
-    const cookieList = await cookies();
     const ipAddress = getIPAddress(headerList);
-    const { accountCookie } = getDeviceAccountFromCookies({ cookieList, organisationId });
+    // deviceId of the current session: validated at login (deviceId, userId and device secret)
+    const { deviceId } = await getIronSession();
     const agent = userAgent({ headers: headerList });
-    if (!accountCookie?.lastUsed) throw new Error('Device not recognized. Please login again.');
+    if (!deviceId) throw new Error('Device not recognized. Please login again.');
 
     const logAudit = (success: boolean, details: string, debugLevel: LogDebugLevel) => logSecurityAuditEntry({
         ipAddress,
         organisationId,
         userId: id,
-        deviceId: accountCookie.lastUsed.deviceId,
+        deviceId,
         action: "VERIFY_2FA_APP",
         success,
         details,

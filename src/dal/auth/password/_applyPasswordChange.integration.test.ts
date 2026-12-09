@@ -108,7 +108,7 @@ describe("applyPasswordChange", () => {
             await applyPasswordChange(testUserId, "NewPass1!", undefined, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
 
             const sessions = await prisma.session.findMany({
-                where: { device: { userId: testUserId } },
+                where: { userId: testUserId },
                 select: { id: true, valid: true },
             });
             for (const session of sessions) {

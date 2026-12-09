@@ -5,10 +5,11 @@ import { getIronSession } from "@/lib/ironSession";
 import { Prisma, Session } from "@/prisma/client";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { UserLoginData } from ".";
-import { calculateSessionLifetime, DeviceIdsCookie, DeviceIdsCookieAccount, logSecurityAuditEntry, RiskLevel, UserAgent } from "../helper";
+import { calculateSessionLifetime, DeviceIdsCookie, DeviceIdsCookieAccount, logSecurityAuditEntry, RiskLevel, setDeviceAccountCookie, UserAgent } from "../helper";
 import { AuthConfig } from "../config";
 import { issueNewAccessToken, issueNewRefreshToken } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LoginDevice } from "./device";
 
 // ############## POST AUTHENTICATION ##################
 type HandleSuccessfulLoginProps = {
@@ -21,9 +22,17 @@ export const handleSuccessfulLogin = async (props: HandleSuccessfulLoginProps): 
     const { userLoginData, cookieList, accountCookie, mfaMethod } = props;
     const { user, organisationId, ipAddress, agent, fingerprint } = userLoginData;
 
-    // Register new device if it does not exists
+    const { device, account: deviceAccount } = userLoginData;
+    if (!device || !deviceAccount) {
+        // verifyUser registers unknown devices, so this should never happen
+        throw new AuthenticationException("No validated device after successful authentication", "UnknownError", LogDebugLevel.CRITICAL, userLoginData);
+    }
+    const isNewDevice = device.sessions.length === 0;
+
     const [account, dbSession] = await handleDeviceUsage({
-        account: userLoginData.account,
+        device,
+        account: deviceAccount,
+        isNewDevice,
         accountCookie,
         organisationId: organisationId,
         userAgent: agent,
@@ -35,7 +44,7 @@ export const handleSuccessfulLogin = async (props: HandleSuccessfulLoginProps): 
     });
 
     const sessionEOL = calculateSessionLifetime({
-        isNewDevice: account.deviceId === userLoginData.account?.deviceId,
+        isNewDevice,
         lastPWValidation: new Date(),
         mfa: mfaMethod ? {
             lastValidation: new Date(),
@@ -95,8 +104,10 @@ export const handleSuccessfulLogin = async (props: HandleSuccessfulLoginProps): 
 };
 
 type HandleDeviceUsageProps = {
+    device: LoginDevice;
+    account: DeviceIdsCookieAccount;
+    isNewDevice: boolean;
     accountCookie: DeviceIdsCookie | null;
-    account: DeviceIdsCookieAccount | null;
     organisationId: string;
     userAgent: UserAgent;
     ipAddress: string;
@@ -106,40 +117,30 @@ type HandleDeviceUsageProps = {
     riskLevel: RiskLevel;
 }
 /**
- * Creates or updates a device usage entry and updates the auth cookie accordingly.
+ * Updates the validated device, reuses or creates the session and updates the device cookie.
  * @param props 
- * @returns The current device account information.
+ * @returns The current device account information and the session.
  */
 const handleDeviceUsage = async (props: HandleDeviceUsageProps): Promise<[DeviceIdsCookieAccount, Session]> => {
-    const { accountCookie, organisationId, userAgent, ipAddress, userId, cookieList, mfaMethod, riskLevel } = props;
-    let { account } = props;
+    const { device, isNewDevice, accountCookie, userAgent, ipAddress, userId, cookieList, mfaMethod, riskLevel } = props;
 
-    // ##### UPDATE OR CREATE DEVICE ENTRY #####
-    const updateData = {
-        lastIpAddress: ipAddress,
-        lastUsedAt: new Date(),
-        userAgent: JSON.stringify(userAgent),
-        lastMFAAt: mfaMethod ? new Date() : undefined,
-        lastUsedMFAType: mfaMethod ? (mfaMethod === "totp" ? "totp" : "email") : undefined,
-    } satisfies Prisma.DeviceUpdateInput
-    const dbDevice = await prisma.device.upsert({
-        where: {
-            id: account?.deviceId ?? "unknown-device-id",
-            valid: true,
-        },
-        update: updateData,
-        create: {
-            ...updateData,
-            userId: userId,
-            name: `${userAgent.os.name} ${userAgent.os.version} - ${userAgent.browser.name}`,
-        }
+    // ##### UPDATE DEVICE ENTRY #####
+    await prisma.device.update({
+        where: { id: device.id, userId },
+        data: {
+            lastIpAddress: ipAddress,
+            lastUsedAt: new Date(),
+            userAgent: JSON.stringify(userAgent),
+            lastMFAAt: mfaMethod ? new Date() : undefined,
+            lastUsedMFAType: mfaMethod ? (mfaMethod === "totp" ? "totp" : "email") : undefined,
+        } satisfies Prisma.DeviceUpdateInput,
     });
-    const isNewDevice = !account || account.deviceId !== dbDevice.id;
 
     // ##### VALIDATE ACTIVE SESSION #####
     const activeSession = isNewDevice ? null : await prisma.session.findFirst({
         where: {
-            deviceId: dbDevice.id,
+            deviceId: device.id,
+            userId,
             valid: true,
             refreshTokens: {
                 some: {
@@ -165,41 +166,23 @@ const handleDeviceUsage = async (props: HandleDeviceUsageProps): Promise<[Device
     } else {
         session = await prisma.session.create({
             data: {
-                deviceId: dbDevice.id,
+                deviceId: device.id,
+                userId,
                 valid: true,
                 userAgent: JSON.stringify(userAgent),
                 lastLoginAt: new Date(),
                 sessionRL: isNewDevice ? "newDevice" : String(riskLevel),
                 lastIpAddress: ipAddress,
             }
-        })
+        });
     }
 
     // ##### UPDATE AUTH COOKIE #####
-    account = {
-        deviceId: dbDevice.id,
-        organisationId: organisationId,
+    const account: DeviceIdsCookieAccount = {
+        ...props.account,
         lastUsedAt: new Date().toISOString(),
-    }
-
-    if (accountCookie?.lastUsed.organisationId === organisationId) {
-        cookieList.set(AuthConfig.deviceCookie, JSON.stringify({
-            lastUsed: {
-                ...account,
-                lastUsedAt: new Date().toISOString(),
-            },
-            otherAccounts: accountCookie.otherAccounts,
-        }), { httpOnly: true, secure: true, path: '/', sameSite: 'strict' });
-    } else {
-        const otherAccounts = accountCookie ? accountCookie.otherAccounts.filter(x => x.organisationId !== organisationId) : [];
-        cookieList.set(AuthConfig.deviceCookie, JSON.stringify({
-            lastUsed: {
-                ...account,
-                lastUsedAt: new Date().toISOString(),
-            },
-            otherAccounts: otherAccounts,
-        }), { httpOnly: true, secure: true, path: '/', sameSite: 'strict' });
-    }
+    };
+    setDeviceAccountCookie({ cookieList, accountCookie, account });
 
     return [account, session];
 }

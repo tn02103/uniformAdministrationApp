@@ -110,7 +110,7 @@ export const executePasswordReset = async (data: ResetPasswordDALType) => {
 
             // Invalidate all valid sessions for this user
             await client.session.updateMany({
-                where: { device: { userId: resetRecord.userId }, valid: true },
+                where: { userId: resetRecord.userId, valid: true },
                 data: { valid: false },
             });
         });

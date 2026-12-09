@@ -49,6 +49,9 @@ export const mockUserAgentVariants = {
 
 export const authMockData = {
     deviceId: 'device-id-123',
+    /** plaintext device secret (43 chars base64url) and its sha256 hex hash */
+    deviceSecret: 'dGVzdC1kZXZpY2Utc2VjcmV0LWZvci11bml0LXRlc3R',
+    deviceSecretHash: '0b732daa4decb75ee7d955bbedb08a2e1bb93f03c8231008c1f9105932bcc263',
     organisationId: 'org-id-123',
     sessionId: 'session-id-123',
     userId: 'user-id-123',
@@ -82,6 +85,7 @@ export const createMockDBToken = (overrides?: DeepPartial<DBRefreshToken>): DBRe
     session: {
         id: authMockData.sessionId,
         deviceId: authMockData.deviceId,
+        userId: authMockData.userId,
         lastIpAddress: authMockData.ipAddress,
         sessionLifetime: dayjs().add(7, 'days').toDate(), // 7 days
         sessionRL: 'LOW',
@@ -119,6 +123,7 @@ export const createMockDBToken = (overrides?: DeepPartial<DBRefreshToken>): DBRe
     device: {
         id: authMockData.deviceId,
         userId: authMockData.userId,
+        secretHash: authMockData.deviceSecretHash,
         name: "TestDevice",
         description: "This is a test device",
         valid: true,
@@ -137,7 +142,9 @@ export const createMockDBToken = (overrides?: DeepPartial<DBRefreshToken>): DBRe
 export const getDeviceAccountFromCookieReturnMock = (overwrites?: Partial<DeviceIdsCookie>): GetDeviceAccountFromCookiesReturn => {
     const account = {
         deviceId: authMockData.deviceId,
+        deviceSecret: authMockData.deviceSecret,
         organisationId: authMockData.organisationId,
+        userId: authMockData.userId,
         lastUsedAt: new Date().toISOString(),
         ...overwrites?.lastUsed,
     };
@@ -198,12 +205,14 @@ export const getNextHeaderMock = (overwrites?: HeaderOverwrites): HeaderList => 
 }
 
 type CookieList = Awaited<ReturnType<typeof cookies>>;
-export const getCookieMockFactory = (defaultValues: { deviceId: string, organisationId: string, refreshToken: string }) => {
+export const getCookieMockFactory = (defaultValues: { deviceId: string, organisationId: string, refreshToken: string, userId?: string, deviceSecret?: string }) => {
     const { deviceId, organisationId, refreshToken } = defaultValues;
     const defaultDeviceCookie: DeviceIdsCookie = {
         lastUsed: {
             deviceId,
+            deviceSecret: defaultValues.deviceSecret ?? authMockData.deviceSecret,
             organisationId,
+            userId: defaultValues.userId ?? authMockData.userId,
             lastUsedAt: new Date().toISOString(),
         },
         otherAccounts: []

@@ -4,13 +4,14 @@ import { AuthenticationException, AuthenticationExceptionData, ExceptionType, Tw
 import { prisma } from "@/lib/db";
 import { getIronSession } from "@/lib/ironSession";
 import { emailSchema, LoginFormSchema, LoginFormType } from "@/zod/auth";
-import { Device, Organisation, User } from "@/prisma/client";
+import { Organisation, User } from "@/prisma/client";
 import { cookies, headers } from "next/headers";
 import { userAgent } from "next/server";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import { setTimeout } from "timers/promises";
 import { DeviceIdsCookieAccount, FingerprintValidationResult, getDeviceAccountFromCookies, getIPAddress, logSecurityAuditEntry, RiskLevel, UserAgent, validateDeviceFingerprint } from "../helper";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { getValidatedDevice, LoginDevice } from "./device";
 import { handleSuccessfulLogin } from "./handleSuccessfulLogin";
 import { verifyUser } from "./verifyUser";
 import z from "zod";
@@ -62,9 +63,11 @@ export type UserLoginData = AuthenticationExceptionData & {
     organisation: Organisation;
     ipAddress: string;
     agent: UserAgent;
+    /** Cookie account of the validated device. null if the device is unknown */
     account: DeviceIdsCookieAccount | null;
     fingerprint: FingerprintValidationResult;
-    device: Device | null;
+    /** Device validated by deviceId, userId and device secret. null if the device is unknown */
+    device: LoginDevice | null;
 }
 
 export const Login = async (props: LoginFormType): Promise<LoginReturnType> => {
@@ -119,24 +122,18 @@ export const Login = async (props: LoginFormType): Promise<LoginReturnType> => {
             throw new AuthenticationException(`Failed login attempt: Organisation with id ${formData.organisationId} not found`, "AuthenticationFailed", LogDebugLevel.WARNING, loginLogData);
         }
 
-        const { account, accountCookie } = getDeviceAccountFromCookies({ cookieList, organisationId: formData.organisationId });
         loginLogData.organisationId = organisation.id;
-        loginLogData.deviceId = account?.deviceId;
         if (!user) {
-            await consumeIpLimiter(ipAddress, 1, agent, account?.deviceId);
+            await consumeIpLimiter(ipAddress, 1, agent);
             throw new AuthenticationException(`Failed login attempt: User with identifier ${formData.identifier} not found`, "AuthenticationFailed", LogDebugLevel.INFO, loginLogData);
         }
         loginLogData.userId = user.id;
 
-        const dbDevice = !account ? null : await prisma.device.findUnique({
-            where: {
-                id: account.deviceId,
-                valid: true
-            },
-            include: {
-                sessions: true,
-            }
-        });
+        // A device is the tuple (browser, user): it is only known if deviceId, userId and device secret match
+        const { account: cookieAccount, accountCookie } = getDeviceAccountFromCookies({ cookieList, organisationId: organisation.id, userId: user.id });
+        const dbDevice = await getValidatedDevice(cookieAccount, user.id);
+        const account = dbDevice ? cookieAccount : null;
+        loginLogData.deviceId = dbDevice?.id;
 
         let fingerprint: FingerprintValidationResult;
         if (dbDevice && account) {
@@ -175,9 +172,11 @@ export const Login = async (props: LoginFormType): Promise<LoginReturnType> => {
         const { mfaMethod } = await verifyUser({
             userData: UserLoginData,
             loginFormData: formData,
+            cookieList,
+            accountCookie,
         }).catch((e) => {
             if (e instanceof AuthenticationException && e.exceptionType !== "TwoFactorRequired") {
-                consumeIpLimiter(ipAddress, 1, agent, account?.deviceId);
+                consumeIpLimiter(ipAddress, 1, agent, UserLoginData.device?.id);
             }
             throw e;
         });

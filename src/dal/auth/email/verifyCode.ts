@@ -2,9 +2,9 @@ import { AuthenticationException, AuthenticationExceptionData } from "@/errors/A
 import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
 import { sendTokenViaEmail } from "@/lib/email/emailToken";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { userAgent } from "next/server";
-import { getDeviceAccountFromCookies, getIPAddress, logSecurityAuditEntry, RiskLevel, UserAgent, validateDeviceFingerprint } from "../helper";
+import { getIPAddress, logSecurityAuditEntry, RiskLevel, UserAgent, validateDeviceFingerprint } from "../helper";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 
 export const __unsecuredSendEmailVerifyCode = async (organisationId: string, userId: string, data: { userAgent: UserAgent, ipAddress: string, deviceId: string }) => {
@@ -51,13 +51,15 @@ export const __unsecuredSendEmailVerifyCode = async (organisationId: string, use
 };
 
 
-export const verifyEmailCode = async (organisationId: string, userId: string, token: string): Promise<void> => {
+/**
+ * Verifies an email MFA code.
+ * @param deviceId id of the device validated during login (deviceId, userId and device secret matched). The code is bound to this device.
+ */
+export const verifyEmailCode = async (organisationId: string, userId: string, token: string, deviceId: string | undefined): Promise<void> => {
     const headerList = await headers();
-    const cookieList = await cookies();
     const ipAddress = getIPAddress(headerList);
-    const { accountCookie } = getDeviceAccountFromCookies({ cookieList, organisationId });
     const agent = userAgent({ headers: headerList });
-    if (!accountCookie?.lastUsed) throw new AuthenticationException(
+    if (!deviceId) throw new AuthenticationException(
         'Device not recognized. Please login again.',
         "AuthenticationFailed",
         LogDebugLevel.WARNING,
@@ -69,7 +71,7 @@ export const verifyEmailCode = async (organisationId: string, userId: string, to
         ipAddress,
         organisationId,
         userAgent: agent,
-        deviceId: accountCookie.lastUsed.deviceId,
+        deviceId,
     } satisfies AuthenticationExceptionData;
 
     const tokenEntry = await prisma.emailToken.findFirst({
@@ -105,7 +107,7 @@ export const verifyEmailCode = async (organisationId: string, userId: string, to
         current: {
             userAgent: agent,
             ipAddress: ipAddress,
-            deviceId: accountCookie.lastUsed.deviceId,
+            deviceId,
         },
         expected: {
             userAgent: tokenEntry.userAgent,

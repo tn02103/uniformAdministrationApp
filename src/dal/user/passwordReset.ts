@@ -53,7 +53,7 @@ export const adminTriggerPasswordReset = (data: AdminTriggerPasswordResetInput) 
                         data: { status: "revoked" },
                     }),
                     prisma.session.updateMany({
-                        where: { device: { userId }, valid: true },
+                        where: { userId, valid: true },
                         data: { valid: false },
                     }),
                     prisma.user.update({
