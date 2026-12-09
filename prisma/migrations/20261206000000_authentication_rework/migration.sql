@@ -229,19 +229,23 @@ CREATE TABLE "authentication"."audit_log" (
 
 
 -- CreateTable
-CREATE TABLE "authentication"."EmailToken" (
-    "id" TEXT NOT NULL DEFAULT gen_random_uuid(),
-    "token" CHAR(6) NOT NULL,
+CREATE TABLE "authentication"."login_challenge" (
+    "id" CHAR(36) NOT NULL DEFAULT gen_random_uuid(),
     "user_id" CHAR(36) NOT NULL,
-    "end_of_live" TIMESTAMP(3) NOT NULL,
-    "device_id" CHAR(36) NOT NULL,
+    "organisation_id" CHAR(36) NOT NULL,
+    "methods" TEXT[],
+    "secret_hash" CHAR(64) NOT NULL,
+    "code_hash" CHAR(64),
+    "attempts" INTEGER NOT NULL DEFAULT 0,
+    "resend_count" INTEGER NOT NULL DEFAULT 0,
+    "expires_at" TIMESTAMP(3) NOT NULL,
+    "consumed_at" TIMESTAMP(3),
+    "burned_at" TIMESTAMP(3),
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "ip_address" VARCHAR(45) NOT NULL,
     "user_agent" TEXT NOT NULL,
-    "used_at" TIMESTAMP(3),
-    "used_ip_address" VARCHAR(45),
-    "used_user_agent" TEXT,
 
-    CONSTRAINT "EmailToken_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "login_challenge_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -268,6 +272,8 @@ CREATE TABLE "authentication"."TwoFactorApp" (
     "user_id" CHAR(36) NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "verified_at" TIMESTAMP(3),
+    "last_used_step" INTEGER,
+    "last_used_at" TIMESTAMP(3),
 
     CONSTRAINT "TwoFactorApp_pkey" PRIMARY KEY ("id")
 );
@@ -365,16 +371,16 @@ CREATE INDEX "Session_user_id_idx" ON "authentication"."Session"("user_id");
 ALTER TABLE "authentication"."Session" ADD CONSTRAINT "Session_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "authentication"."user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- CreateIndex
-CREATE UNIQUE INDEX "EmailToken_token_user_id_key" ON "authentication"."EmailToken"("token", "user_id");
-
--- CreateIndex
 CREATE UNIQUE INDEX "TwoFactorApp_app_name_user_id_key" ON "authentication"."TwoFactorApp"("app_name", "user_id");
 
 -- AddForeignKey
-ALTER TABLE "authentication"."EmailToken" ADD CONSTRAINT "EmailToken_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "authentication"."user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "authentication"."EmailToken" ADD CONSTRAINT "EmailToken_device_id_fkey" FOREIGN KEY ("device_id") REFERENCES "authentication"."device"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
 ALTER TABLE "authentication"."TwoFactorApp" ADD CONSTRAINT "TwoFactorApp_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "authentication"."user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- CreateIndex
+CREATE INDEX "login_challenge_user_id_idx" ON "authentication"."login_challenge"("user_id");
+
+-- AddForeignKey
+ALTER TABLE "authentication"."login_challenge" ADD CONSTRAINT "login_challenge_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "authentication"."user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "authentication"."login_challenge" ADD CONSTRAINT "login_challenge_organisation_id_fkey" FOREIGN KEY ("organisation_id") REFERENCES "authentication"."organisation"("id") ON DELETE CASCADE ON UPDATE CASCADE;

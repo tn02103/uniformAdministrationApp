@@ -1,11 +1,11 @@
 import { Page, test as setup, APIRequestContext } from 'playwright/test';
 import { StaticData } from './testData/staticDataLoader';
-import { LoginFormType } from '@/zod/auth';
+import { LoginPasswordFormType } from "@/zod/auth";
 
 setup.use({ storageState: { cookies: [], origins: [] } });
 export type authenticatedFixture = { page: Page, staticData: StaticData }
 
-async function loginWithRetry(request: APIRequestContext, baseURL: string = 'http://localhost:3021', body: LoginFormType, maxRetries = 3): Promise<void> {
+async function loginWithRetry(request: APIRequestContext, baseURL: string = 'http://localhost:3021', body: LoginPasswordFormType, maxRetries = 3): Promise<void> {
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         const response = await request.post(`${baseURL ?? 'http://localhost:3021'}/api/auth/login`, {
             data: JSON.stringify(body),

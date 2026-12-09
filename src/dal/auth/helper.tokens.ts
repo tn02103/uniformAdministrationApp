@@ -1,7 +1,7 @@
 import { AuthenticationException, AuthenticationExceptionData } from "@/errors/Authentication";
 import { prisma } from "@/lib/db";
 import { IronSession } from "@/lib/ironSession";
-import { Organisation, User } from "@/prisma/client";
+import { Organisation, Prisma, User } from "@/prisma/client";
 import crypto, { createHash } from 'crypto';
 import dayjs from "dayjs";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
@@ -36,6 +36,58 @@ export const issueNewAccessToken = async (props: IssueNewAccessTokenProps) => {
     ironSession.sessionId = sessionId;
     ironSession.deviceId = deviceId;
     await ironSession.save();
+}
+
+// ############## CREATE REFRESH TOKEN (login) ##################
+type CreateLoginRefreshTokenProps = {
+    userId: string;
+    deviceId: string;
+    sessionId: string;
+    ipAddress: string;
+    endOfLife: Date;
+}
+/**
+ * Creates the refresh token of a new login (new token family) inside the caller's transaction.
+ * Revokes the other active tokens of this user on this device. Does not set the cookie: the caller sets it
+ * with `setRefreshTokenCookie` after the transaction committed.
+ * @returns the plaintext refresh token
+ */
+export const __unsecuredCreateLoginRefreshToken = async (client: Prisma.TransactionClient, props: CreateLoginRefreshTokenProps): Promise<string> => {
+    const { userId, deviceId, sessionId, ipAddress, endOfLife } = props;
+    await client.refreshToken.updateMany({
+        where: {
+            deviceId,
+            userId,
+            status: "active",
+            endOfLife: { gt: new Date() },
+        },
+        data: { status: "revoked" },
+    });
+
+    const token = crypto.randomBytes(64).toString('base64url');
+    await client.refreshToken.create({
+        data: {
+            userId,
+            deviceId,
+            sessionId,
+            token: sha256Hex(token),
+            endOfLife,
+            issuerIpAddress: ipAddress,
+            tokenFamilyId: crypto.randomUUID(),
+            status: "active",
+        }
+    });
+    return token;
+}
+
+export const setRefreshTokenCookie = (cookieList: ReadonlyRequestCookies, token: string, endOfLife: Date) => {
+    cookieList.set(AuthConfig.refreshTokenCookie, token, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'strict',
+        expires: endOfLife,
+        path: '/api/auth/refresh',
+    });
 }
 
 // ############## ISSUE REFRESH TOKEN ##################

@@ -28,6 +28,7 @@ model Organisation {
     redirect                    Redirect[]
     auditLog                    AuditLog[]
     passwordResetTokens         PasswordResetToken[]
+    loginChallenges             LoginChallenge[]
     resignationProcessTemplates ResignationProcessTemplate[]
     resignationProcesses        ResignationProcess[]
 
@@ -122,9 +123,9 @@ model User {
     devices               Device[]
     sessions              Session[]
     auditLogs             AuditLog[]
-    emailToken            EmailToken[]
     twoFactorApps         TwoFactorApp[]
     passwordResetTokens   PasswordResetToken[]
+    loginChallenges       LoginChallenge[]
 
     @@unique([username, organisationId])
     @@index([organisationId])
@@ -150,7 +151,6 @@ model Device {
     lastUsedMFAType MFAType?       @map("last_used_mfa_type")
     RefreshToken    RefreshToken[]
     AuditLog        AuditLog[]
-    EmailToken      EmailToken[]
     sessions        Session[]
 
     @@index([userId])
@@ -200,32 +200,45 @@ model AuditLog {
     @@schema("authentication")
 }
 
-model EmailToken {
-    id            String    @id @default(dbgenerated("gen_random_uuid()"))
-    token         String    @db.Char(6)
-    userId        String    @map("user_id") @db.Char(36)
-    endOfLive     DateTime  @map("end_of_live")
-    user          User      @relation(fields: [userId], references: [id])
-    deviceId      String    @map("device_id") @db.Char(36)
-    device        Device    @relation(fields: [deviceId], references: [id])
-    ipAddress     String    @map("ip_address") @db.VarChar(45)
-    userAgent     String    @map("user_agent") @db.Text
-    usedAt        DateTime? @map("used_at")
-    usedIpAddress String?   @map("used_ip_address") @db.VarChar(45)
-    usedUserAgent String?   @map("used_user_agent") @db.Text
+/// Pre-auth MFA challenge of a login (#755). Created after the password was verified, bound to the browser
+/// by the httpOnly challenge cookie `<id>.<secret>`. Only sha256 hashes of the secret and of the email code are stored.
+model LoginChallenge {
+    id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    userId         String       @map("user_id") @db.Char(36)
+    organisationId String       @map("organisation_id") @db.Char(36)
+    /// Allowed second factors: "email" and/or ids of verified TwoFactorApps
+    methods        String[]
+    /// sha256 (hex) of the challenge secret from the challenge cookie
+    secretHash     String       @map("secret_hash") @db.Char(64)
+    /// sha256 (hex) of the current email code; null if no code was sent or after the challenge was consumed
+    codeHash       String?      @map("code_hash") @db.Char(64)
+    attempts       Int          @default(0)
+    resendCount    Int          @default(0) @map("resend_count")
+    expiresAt      DateTime     @map("expires_at") @db.Timestamp(3)
+    consumedAt     DateTime?    @map("consumed_at") @db.Timestamp(3)
+    burnedAt       DateTime?    @map("burned_at") @db.Timestamp(3)
+    createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamp(3)
+    ipAddress      String       @map("ip_address") @db.VarChar(45)
+    userAgent      String       @map("user_agent") @db.Text
+    user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+    organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
 
-    @@unique([token, userId])
+    @@index([userId])
+    @@map("login_challenge")
     @@schema("authentication")
 }
 
 model TwoFactorApp {
-    id         String    @id @default(dbgenerated("gen_random_uuid()"))
-    secret     String
-    appName    String    @map("app_name") @db.VarChar(20)
-    userId     String    @map("user_id") @db.Char(36)
-    user       User      @relation(fields: [userId], references: [id])
-    createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamp(3)
-    verifiedAt DateTime? @map("verified_at") @db.Timestamp(3)
+    id           String    @id @default(dbgenerated("gen_random_uuid()"))
+    secret       String
+    appName      String    @map("app_name") @db.VarChar(20)
+    userId       String    @map("user_id") @db.Char(36)
+    user         User      @relation(fields: [userId], references: [id])
+    createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamp(3)
+    verifiedAt   DateTime? @map("verified_at") @db.Timestamp(3)
+    /// Last TOTP time step used for a login; a step is accepted only once (replay protection, #755)
+    lastUsedStep Int?      @map("last_used_step")
+    lastUsedAt   DateTime? @map("last_used_at") @db.Timestamp(3)
 
     @@unique([appName, userId])
     @@schema("authentication")
@@ -572,13 +585,13 @@ model CadetInspection {
 }
 
 model DeficiencyType {
-    id             String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
-    organisationId String                   @map("organisation_id") @db.Char(36)
-    name           String                   @db.VarChar(20)
-    dependent      deficiencytype_dependent
-    relation       deficiencytype_relation?
-    disabledDate   DateTime?                @map("disabled_date") @db.Date
-    disabledUser   String?                  @map("disabled_user") @db.VarChar(10)
+    id                 String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    organisationId     String                   @map("organisation_id") @db.Char(36)
+    name               String                   @db.VarChar(20)
+    dependent          deficiencytype_dependent
+    relation           deficiencytype_relation?
+    disabledDate       DateTime?                @map("disabled_date") @db.Date
+    disabledUser       String?                  @map("disabled_user") @db.VarChar(10)
     deficiencyList     Deficiency[]
     vDeficiencyByCadet VDeficiencyByCadet[]
     organisation       Organisation             @relation(fields: [organisationId], references: [id], onUpdate: Restrict)
@@ -678,23 +691,23 @@ view VCadetGeneraloverview {
 }
 
 view VDeficiencyByCadet {
-    id                   String    @unique @db.Char(36)
-    typeId               String    @map("typeId") @db.Char(36)
-    typeName             String    @map("typeName") @db.VarChar(20)
-    fkDeficiencyType     String    @map("fk_deficiencyType") @db.Char(36)
-    description          String    @db.VarChar(30)
+    id                   String         @unique @db.Char(36)
+    typeId               String         @map("typeId") @db.Char(36)
+    typeName             String         @map("typeName") @db.VarChar(20)
+    fkDeficiencyType     String         @map("fk_deficiencyType") @db.Char(36)
+    description          String         @db.VarChar(30)
     comment              String
-    dateCreated          DateTime  @map("dateCreated") @db.Date
-    dateUpdated          DateTime  @map("dateUpdated") @db.Date
-    dateResolved         DateTime? @map("dateResolved") @db.Date
-    userCreated          String    @map("userCreated") @db.VarChar(10)
-    userUpdated          String    @map("userUpdated") @db.VarChar(10)
-    userResolved         String?   @map("userResolved") @db.VarChar(10)
-    fkInspectionCreated  String?   @map("fk_inspectionCreated") @db.Char(36)
-    fkInspectionResolved String?   @map("fk_inspectionResolved") @db.Char(36)
-    fkCadet              String?   @map("fk_cadet") @db.Char(36)
-    fkUniform            String?   @map("fk_uniform") @db.Char(36)
-    fkMaterial           String?   @map("fk_material") @db.Char(36)
+    dateCreated          DateTime       @map("dateCreated") @db.Date
+    dateUpdated          DateTime       @map("dateUpdated") @db.Date
+    dateResolved         DateTime?      @map("dateResolved") @db.Date
+    userCreated          String         @map("userCreated") @db.VarChar(10)
+    userUpdated          String         @map("userUpdated") @db.VarChar(10)
+    userResolved         String?        @map("userResolved") @db.VarChar(10)
+    fkInspectionCreated  String?        @map("fk_inspectionCreated") @db.Char(36)
+    fkInspectionResolved String?        @map("fk_inspectionResolved") @db.Char(36)
+    fkCadet              String?        @map("fk_cadet") @db.Char(36)
+    fkUniform            String?        @map("fk_uniform") @db.Char(36)
+    fkMaterial           String?        @map("fk_material") @db.Char(36)
     cadet                Cadet?         @relation(fields: [fkCadet], references: [id])
     deficiencyType       DeficiencyType @relation(fields: [fkDeficiencyType], references: [id])
 
