@@ -71,7 +71,10 @@ export const add = async (props: AddPropType): AddAuthAppReturnType => genericSA
             }
         }
     }
-    const useSecret = (process.env.STAGE === "local" || process.env.STAGE === "dev") && process.env.TEST_2FA_APP_SECRET; // Allow fixed secret in local env for testing
+    const useSecret = (
+        String(process.env.STAGE).toLowerCase() === "local"
+        || String(process.env.STAGE).toLowerCase() === "dev"
+    ) && process.env.TEST_2FA_APP_SECRET; // Allow fixed secret in local env for testing
 
     // CREATE APP
     const totp = new TOTP({
