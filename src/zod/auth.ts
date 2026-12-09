@@ -25,16 +25,20 @@ export const twoFactorCodeSchema = z.string()
 
 // ####### EXPORT FORM-SCHEMAS #######
 // LOGIN
-export const LoginFormSchema = z.object({
+/** Password step of the login */
+export const LoginPasswordFormSchema = z.object({
     organisationId: requiredString.uuid(),
     identifier: requiredString,
     password: requiredString,
-    secondFactor: z.object({
-        token: twoFactorCodeSchema,
-        method: z.union([z.string().uuid(), z.enum(["email"])])
-    }).optional(),
 });
-export type LoginFormType = z.infer<typeof LoginFormSchema>;
+export type LoginPasswordFormType = z.infer<typeof LoginPasswordFormSchema>;
+
+/** MFA step of the login: the challenge comes from the httpOnly challenge cookie, the password is not resent */
+export const LoginMfaFormSchema = z.object({
+    method: z.union([z.literal("email"), z.string().uuid()]),
+    code: twoFactorCodeSchema,
+});
+export type LoginMfaFormType = z.infer<typeof LoginMfaFormSchema>;
 
 // SELF SERVICE PASSWORD CHANGE
 export const SelfServiceChangePasswordFormSchema = z.object({

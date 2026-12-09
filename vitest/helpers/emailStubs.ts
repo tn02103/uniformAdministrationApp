@@ -21,3 +21,6 @@ export const sendPasswordResetEmail = async () => {};
 
 // passwordChangedEmail.tsx stubs
 export const sendPasswordChangedEmail = async () => {};
+
+// passwordCompromisedEmail.tsx stubs
+export const sendPasswordCompromisedEmail = async () => {};
