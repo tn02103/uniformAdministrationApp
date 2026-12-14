@@ -206,8 +206,8 @@ jobs:
           # One manifest per tag: attestations would add untagged versions to the GHCR package.
           provenance: false
           sbom: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # No build cache on purpose: only the deps layers could be reused (~25 s), but saving the cache took longer
+          # than that and filled most of the 10 GB GitHub Actions cache.
 
       - name: Promote image
         if: steps.exists.outputs.image == 'false' && inputs.promote-from != ''

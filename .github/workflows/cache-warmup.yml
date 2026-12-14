@@ -1,0 +1,29 @@
+# Saves the node_modules cache (setup-project) on develop and epic branches.
+# GitHub cache entries saved in a PR can only be read by that same PR; entries of the base branch can be read by all
+# PRs into it. Without an entry on the base branch, every PR with a new lockfile runs npm ci and saves its own copy.
+# On a cache hit (lockfile unchanged) the job only restores the cache and saves nothing.
+name: Cache warmup
+
+on:
+  push:
+    branches:
+      - 'develop'
+      - 'epic/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cache-warmup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node-modules:
+    name: node_modules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7
+      - name: Setup project
+        uses: ./.github/actions/setup-project
