@@ -54,6 +54,8 @@ strategy: Recreate
 # -- Parameters for strategy=RollingUpdate (maxSurge, maxUnavailable). Ignored for Recreate.
 # Empty = Kubernetes defaults (25% / 25%).
 rollingUpdate: {}
+# -- Old ReplicaSets the Deployment keeps for `kubectl rollout undo`. 0 = no rollback via kubectl.
+revisionHistoryLimit: 3
 
 cronJobs:
   anonymization:
