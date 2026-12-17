@@ -49,11 +49,17 @@ One image and one Helm chart for all stages; all configuration comes from runtim
 | Dev | every push to `develop` | `X.Y.Z-<sha>-snapshot` | commit to the ArgoCD repo (only if `DEV_AUTO_DEPLOY` is `true`) |
 | Beta | hand: **Release Beta** | `X.Y.Z-beta.N` | PR in the ArgoCD repo, merge it |
 | Pro | hand: **Release Pro** | `X.Y.Z`, same image as the beta | PR in the ArgoCD repo, merge it |
+| PR preview | label `preview` on a PR | image `pr-<number>-<sha8>` | ArgoCD finds the PR itself: `https://pr-<number>.dev.uniformadmin.com` |
 
 `package.json` holds the **next** version as `X.Y.Z-snapshot`. Releases are Git tags (`vX.Y.Z-beta.N`, `vX.Y.Z`); tags and published versions are never overwritten.
 
 - **How to release:** [docs/playbooks/release.md](docs/playbooks/release.md)
 - **Something failed:** [docs/playbooks/troubleshooting.md](docs/playbooks/troubleshooting.md)
+
+### PR previews
+Add the label **`preview`** to a PR (not from a fork) to get its own instance at `https://pr-<number>.dev.uniformadmin.com`
+with seed data. It follows every new commit. Remove the label or close the PR to delete it. The link appears in the
+PR's preview comment and as **View deployment**. Details: [docs/preview.md](docs/preview.md).
 
 ### Workflows
 | Workflow | Trigger | Does |
@@ -62,7 +68,8 @@ One image and one Helm chart for all stages; all configuration comes from runtim
 | [Dev snapshot](.github/workflows/dev-snapshot.yml) | push to `develop`, hand | publish snapshot, deploy Dev, clean up GHCR |
 | [Release Beta](.github/workflows/release-beta.yml) | hand (`bump`, `dry-run`) | checks, tag, publish, ArgoCD PR |
 | [Release Pro](.github/workflows/release-pro.yml) | hand (`beta`, `dry-run`) | tag, promote image, GitHub Release, ArgoCD PR, branch upkeep |
-| [Clean up GHCR](.github/workflows/snapshot-cleanup.yml) | after Dev snapshot, daily, hand (`dry-run`) | deletes snapshots after 30 days (keeps the newest 5) and betas 30 days after their Pro release |
+| [Clean up GHCR](.github/workflows/snapshot-cleanup.yml) | after Dev snapshot, daily, hand (`dry-run`) | deletes snapshots after 30 days (keeps the newest 5), betas 30 days after their Pro release, and left-over PR preview images |
+| [PR preview](.github/workflows/preview.yml), [status](.github/workflows/preview-status.yml), [cleanup](.github/workflows/preview-cleanup.yml) | PR with label `preview`; status from ArgoCD; PR closed/unlabeled | build preview image, link in the PR, clean up ([docs/preview.md](docs/preview.md)) |
 | [publish.yml](.github/workflows/publish.yml), [argocd-pr.yml](.github/workflows/argocd-pr.yml) | called only | build/publish image and chart; open ArgoCD PR |
 
 ### Configuration
@@ -78,6 +85,7 @@ Settings → Secrets and variables → Actions (repository level).
 | `ARGOCD_BETA_FILE` | variable | Beta | Same for Beta |
 | `ARGOCD_PRO_FILE` | variable | Pro | Same for Pro |
 | `DEV_AUTO_DEPLOY` | variable | Dev | `true` = deploy Dev automatically; otherwise Dev snapshots are only published |
+| `PREVIEW_DOMAIN` | variable, optional | PR previews | Previews run at `pr-<number>.<PREVIEW_DOMAIN>`. Default: `dev.uniformadmin.com`. Must match the ArgoCD ApplicationSet |
 
 Publishing to GHCR needs none of these. One-time settings:
 - **Packages:** after the first publish, set `uniform-administration` and `charts/uniform-administration` on GHCR to **public**.
@@ -85,6 +93,7 @@ Publishing to GHCR needs none of these. One-time settings:
 - **Branch protection:** if `develop` or `releases/*` are protected, let `github-actions` push to them (next snapshot version, merge of release branches).
 - **Environments** `beta` and `pro` are created by the first run. Add required reviewers there if releases need an approval.
 - After the first Pro release: delete the old branch `release`.
+- **PR previews:** create the label `preview` (see [docs/preview.md](docs/preview.md)). The environment `preview` is created by the first preview; add no protection rules to it.
 
 
 ## Playwright

@@ -1,0 +1,89 @@
+# PR preview cleanup (docs/preview.md). ArgoCD deletes the instance itself as soon as the PR is closed or loses the
+# label `preview`. This workflow cleans up the GitHub side:
+#   label `preview` removed: the PR's deployments become inactive, the preview comment says "stopped".
+#   PR closed:               the same, and the PR's preview images `pr-<number>-*` are deleted from GHCR.
+# Images that are left over anyway (e.g. pushed after the PR was closed) are deleted by snapshot-cleanup.yml.
+# Uses only GITHUB_TOKEN.
+#   vars.PREVIEW_DOMAIN   optional, the host is pr-<number>.<PREVIEW_DOMAIN> (default dev.uniformadmin.com)
+name: PR preview cleanup
+
+on:
+  pull_request:
+    types: [closed, unlabeled]
+
+permissions: {}
+
+# Same group as the build in preview.yml: closing the PR or removing the label cancels a running build, and
+# adding the label again cancels a running cleanup. Removing any other label gets its own group.
+concurrency:
+  group: >-
+    preview-${{ github.event.pull_request.number }}-${{
+    (github.event.action == 'closed' || github.event.label.name == 'preview') && 'build' || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  cleanup:
+    name: Clean up preview
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && (github.event.action == 'closed' || github.event.label.name == 'preview')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+      pull-requests: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      URL: https://pr-${{ github.event.pull_request.number }}.${{ vars.PREVIEW_DOMAIN || 'dev.uniformadmin.com' }}
+      ACTION: ${{ github.event.action }}
+    steps:
+      - name: Check out scripts
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Deactivate deployments
+        run: .github/scripts/preview-deployments.sh deactivate
+
+      # Only a PR that had a preview has the comment; no new comment is created.
+      - name: Update comment
+        run: |
+          state=$([[ "$ACTION" == closed ]] && echo removed || echo stopped)
+          STATE="$state" CREATE=false .github/scripts/preview-comment.sh
+
+      - name: Delete preview images
+        if: github.event.action == 'closed'
+        run: |
+          owner="$GITHUB_REPOSITORY_OWNER"
+          case "$(gh api "/users/$owner" --jq .type)" in
+            Organization) base="/orgs/$owner" ;;
+            *) base="/users/$owner" ;;
+          esac
+          url="$base/packages/container/uniform-administration/versions"
+
+          if ! gh api --paginate "$url" --jq '.[] | @json' > versions.jsonl 2> error.txt; then
+            if grep -q "HTTP 404" error.txt; then
+              echo "Package uniform-administration does not exist, nothing to delete."
+              exit 0
+            fi
+            cat error.txt
+            exit 1
+          fi
+
+          # Only versions whose tags ALL belong to this PR; release and snapshot versions never match.
+          jq -r --arg pattern "^pr-$PR-[0-9a-f]{8}$" '
+              (.metadata.container.tags // []) as $tags
+              | select(($tags | length) > 0 and ($tags | all(test($pattern))))
+              | "\(.id) \($tags | join(","))"
+            ' versions.jsonl > delete.txt
+
+          echo "Preview images of PR #$PR to delete: $(wc -l < delete.txt)"
+          while read -r id tags; do
+            echo "Deleting $tags"
+            gh api -X DELETE "$url/$id" --silent
+            echo "- deleted \`$tags\`" >> "$GITHUB_STEP_SUMMARY"
+          done < delete.txt

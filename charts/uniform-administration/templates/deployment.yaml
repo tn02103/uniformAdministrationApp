@@ -12,6 +12,7 @@ metadata:
     {{- include "uniform-administration.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
   strategy:
     type: {{ .Values.strategy }}
     {{- if and (eq .Values.strategy "RollingUpdate") .Values.rollingUpdate }}

@@ -41,7 +41,7 @@ Deployment, Service, Ingress (Traefik) and ConfigMap. **No database and no Secre
 | Other env vars | `env` (`STAGE`, `SITE_URL`, …), rendered into the ConfigMap |
 | Migrations | initContainer with the same image. `migration.mode: deploy` (Beta, Pro) runs `prisma migrate deploy`; `reset` (Dev) resets and seeds on **every pod start** and needs `replicaCount: 1`. If it fails, the app does not start. |
 | Probes | Liveness `/api/version` (no database, so a database outage never restarts the pod). Readiness `/api/health/ready`: `503` while the database does not answer within 2 s, and the pod gets no traffic. |
-| Updates | `strategy: Recreate` (default). `RollingUpdate` needs no other change, but migrations must then be compatible with the version still running. |
+| Updates | `strategy: Recreate` (default). `RollingUpdate` needs no other change, but migrations must then be compatible with the version still running. `revisionHistoryLimit` (default `3`) sets how many old ReplicaSets are kept. |
 | Version | `version` / `appVersion` in `Chart.yaml` are placeholders; CI sets both to the published version. The image tag defaults to `appVersion`, so one value in ArgoCD sets both. |
 
 Check the chart locally:
