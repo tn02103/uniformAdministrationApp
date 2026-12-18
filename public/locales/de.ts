@@ -783,6 +783,7 @@ export default {
                 reset2FA: "2FA zurücksetzen",
                 "reset2FA.notAvailable": "Noch nicht verfügbar",
                 logoutEverywhere: "Auf allen Geräten abmelden",
+                "logoutEverywhere.ownUser": "Nutzen Sie \"Von allen anderen Geräten abmelden\" auf Ihrer Profilseite",
                 logoutEverywhereConfirm: "{user} auf allen Geräten abmelden? Alle aktiven Sitzungen dieses Benutzers werden beendet.",
                 delete: "Benutzer {user} löschen",
                 deleteWarning: {
@@ -1194,14 +1195,15 @@ export default {
             noDevices: "Keine vertrauenswürdigen Geräte",
             lastUsed: "Zuletzt verwendet",
             addedOn: "Hinzugefügt am",
-            logoutAll: "Von allen Geräten abmelden",
-            logoutAllConfirm: {
-                header: "Von allen Geräten abmelden",
-                message: "Sind Sie sicher? Sie werden auf allen Geräten abgemeldet.",
+            logoutOthers: "Von allen anderen Geräten abmelden",
+            logoutOthersConfirm: {
+                header: "Von allen anderen Geräten abmelden",
+                message: "Sind Sie sicher? Alle anderen Geräte werden abgemeldet. Auf diesem Gerät bleiben Sie angemeldet.",
             },
-            logoutAllFailed: {
+            logoutOthersSuccess: "Auf allen anderen Geräten abgemeldet",
+            logoutOthersFailed: {
                 header: "Abmelden fehlgeschlagen",
-                message: "Die Abmeldung von allen Geräten ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+                message: "Die anderen Geräte konnten nicht abgemeldet werden. Bitte versuchen Sie es erneut.",
             },
             inactive: "Inaktiv",
         },

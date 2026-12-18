@@ -772,10 +772,16 @@ describe("<UserOffcanvas />", () => {
             );
         });
 
-        it("is not shown for the admin's own user", () => {
+        it("is disabled with an info tooltip for the admin's own user", async () => {
+            const user = userEvent.setup();
             renderOffcanvas(mockUser.id);
 
-            expect(screen.queryByTestId("btn_logoutEverywhere")).toBeNull();
+            const button = screen.getByTestId("btn_logoutEverywhere");
+            expect(button).toBeDisabled();
+
+            await user.hover(screen.getByTestId("div_logoutEverywhere_ownUser"));
+            expect(await screen.findByText("admin.user.actions.logoutEverywhere.ownUser")).toBeInTheDocument();
+            expect(mockSimpleWarningModal).not.toHaveBeenCalled();
         });
     });
 

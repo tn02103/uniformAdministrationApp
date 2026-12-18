@@ -49,7 +49,8 @@ export type Props = {
  *   `adminTriggerPasswordReset`. On success displays the one-time temp password in a message
  *   modal; on failure shows an error modal.
  * - **Log out on all devices**: opens a `simpleWarningModal` to confirm the action, then calls
- *   `adminLogoutUserEverywhere`. Not shown for the admin's own user (they use the profile page).
+ *   `adminLogoutUserEverywhere`. Disabled with a tooltip for the admin's own user, who uses
+ *   "Log out from all other devices" on the profile page instead.
  * - **Reset 2FA**: button is rendered but permanently disabled (not yet implemented).
  *
  * Form behaviour:
@@ -370,8 +371,24 @@ export const UserOffcanvas = ({
                                     {t('admin.user.actions.resetPassword')}
                                 </Button>
                             </Col>
-                            {!isOwnRecord && (
-                                <Col xs="auto">
+                            <Col xs="auto">
+                                {isOwnRecord ? (
+                                    <OverlayTrigger
+                                        placement="top"
+                                        overlay={<Tooltip>{t('admin.user.actions.logoutEverywhere.ownUser')}</Tooltip>}
+                                    >
+                                        <span className="d-inline-block" data-testid="div_logoutEverywhere_ownUser">
+                                            <Button
+                                                type="button"
+                                                variant="outline-danger"
+                                                disabled
+                                                data-testid="btn_logoutEverywhere"
+                                            >
+                                                {t('admin.user.actions.logoutEverywhere')}
+                                            </Button>
+                                        </span>
+                                    </OverlayTrigger>
+                                ) : (
                                     <Button
                                         type="button"
                                         variant="outline-danger"
@@ -380,8 +397,8 @@ export const UserOffcanvas = ({
                                     >
                                         {t('admin.user.actions.logoutEverywhere')}
                                     </Button>
-                                </Col>
-                            )}
+                                )}
+                            </Col>
                             <Col xs="auto">
                                 <OverlayTrigger
                                     placement="top"

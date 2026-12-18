@@ -3,12 +3,13 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 import { useModal } from "@/components/modals/modalProvider";
+import { toast } from "react-toastify";
 import { DevicesSection } from "./DevicesSection";
 import type { OwnProfileData } from "@/dataFetcher/profile";
 
-const mockLogoutAllDevices = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/auth", () => ({
-    useAuth: () => ({ logoutAllDevices: mockLogoutAllDevices }),
+const mockLogoutOtherDevices = vi.hoisted(() => vi.fn());
+vi.mock("@/dal/auth", () => ({
+    userLogoutOtherDevices: mockLogoutOtherDevices,
 }));
 
 const { simpleWarningModal: mockSimpleWarningModal, simpleErrorModal: mockSimpleErrorModal } = vi.mocked(useModal)();
@@ -83,53 +84,48 @@ describe("DevicesSection", () => {
         });
     });
 
-    describe("logoutAll button", () => {
-        it("renders the logoutAll button", () => {
-            render(<DevicesSection devices={[makeDevice()]} />);
-            expect(
-                screen.getByRole("button", { name: "profile.devices.logoutAll" })
-            ).toBeInTheDocument();
-        });
+    describe("logoutOthers button", () => {
+        const getButton = () => screen.getByRole("button", { name: "profile.devices.logoutOthers" });
 
-        it("logoutAll button is enabled", () => {
+        it("renders an enabled logoutOthers button", () => {
             render(<DevicesSection devices={[makeDevice()]} />);
-            expect(
-                screen.getByRole("button", { name: "profile.devices.logoutAll" })
-            ).toBeEnabled();
+            expect(getButton()).toBeEnabled();
         });
 
         it("asks for confirmation and does not log out before it is confirmed", async () => {
             render(<DevicesSection devices={[makeDevice()]} />);
-            await userEvent.click(screen.getByRole("button", { name: "profile.devices.logoutAll" }));
+            await userEvent.click(getButton());
 
             expect(mockSimpleWarningModal).toHaveBeenCalledWith(expect.objectContaining({
-                header: "profile.devices.logoutAllConfirm.header",
-                message: "profile.devices.logoutAllConfirm.message",
+                header: "profile.devices.logoutOthersConfirm.header",
+                message: "profile.devices.logoutOthersConfirm.message",
             }));
-            expect(mockLogoutAllDevices).not.toHaveBeenCalled();
+            expect(mockLogoutOtherDevices).not.toHaveBeenCalled();
         });
 
-        it("logs out on all devices when the confirmation is accepted", async () => {
-            mockLogoutAllDevices.mockResolvedValue(undefined);
+        it("logs out the other devices and shows a success toast when confirmed", async () => {
+            mockLogoutOtherDevices.mockResolvedValue(undefined);
             render(<DevicesSection devices={[makeDevice()]} />);
-            await userEvent.click(screen.getByRole("button", { name: "profile.devices.logoutAll" }));
+            await userEvent.click(getButton());
 
             await (mockSimpleWarningModal as unknown as Mock).mock.calls[0][0].primaryFunction();
 
-            expect(mockLogoutAllDevices).toHaveBeenCalledTimes(1);
+            expect(mockLogoutOtherDevices).toHaveBeenCalledTimes(1);
+            expect(toast.success).toHaveBeenCalledWith("profile.devices.logoutOthersSuccess");
             expect(mockSimpleErrorModal).not.toHaveBeenCalled();
         });
 
         it("shows an error modal when the logout fails", async () => {
-            mockLogoutAllDevices.mockRejectedValue(new Error("failed"));
+            mockLogoutOtherDevices.mockRejectedValue(new Error("failed"));
             vi.spyOn(console, "error").mockImplementation(() => {});
             render(<DevicesSection devices={[makeDevice()]} />);
-            await userEvent.click(screen.getByRole("button", { name: "profile.devices.logoutAll" }));
+            await userEvent.click(getButton());
 
             await (mockSimpleWarningModal as unknown as Mock).mock.calls[0][0].primaryFunction();
 
+            expect(toast.success).not.toHaveBeenCalled();
             expect(mockSimpleErrorModal).toHaveBeenCalledWith(expect.objectContaining({
-                header: "profile.devices.logoutAllFailed.header",
+                header: "profile.devices.logoutOthersFailed.header",
             }));
         });
     });

@@ -1,7 +1,8 @@
 "use client";
 
 import { useModal } from "@/components/modals/modalProvider";
-import { useAuth } from "@/lib/auth";
+import { userLogoutOtherDevices } from "@/dal/auth";
+import { toast } from "react-toastify";
 import { useScopedI18n } from "@/lib/locales/client";
 import type { OwnProfileData } from "@/dataFetcher/profile";
 import { TooltipActionButton } from "@/components/Buttons/TooltipIconButton";
@@ -16,29 +17,29 @@ type Props = {
 /**
  * Displays the list of trusted devices associated with the user's account.
  *
- * "Log out from all devices" asks for confirmation, then ends all sessions of
- * the user and logs them out on this device too. Edit and delete actions are
- * placeholders pending future implementation.
+ * "Log out from all other devices" asks for confirmation, then ends all sessions
+ * of the user except the current one. Edit and delete actions are placeholders
+ * pending future implementation.
  *
  * @param devices - Array of trusted device records to display.
  */
 export const DevicesSection = ({ devices }: Props) => {
     const t = useScopedI18n("profile.devices");
     const modal = useModal();
-    const { logoutAllDevices } = useAuth();
 
-    const handleLogoutAll = () => modal.simpleWarningModal({
-        header: t("logoutAllConfirm.header"),
-        message: t("logoutAllConfirm.message"),
-        primaryOption: t("logoutAll"),
+    const handleLogoutOthers = () => modal.simpleWarningModal({
+        header: t("logoutOthersConfirm.header"),
+        message: t("logoutOthersConfirm.message"),
+        primaryOption: t("logoutOthers"),
         primaryFunction: async () => {
             try {
-                await logoutAllDevices();
+                await userLogoutOtherDevices();
+                toast.success(t("logoutOthersSuccess"));
             } catch (error) {
-                console.error("Logout from all devices failed:", error);
+                console.error("Logout from all other devices failed:", error);
                 modal.simpleErrorModal({
-                    header: t("logoutAllFailed.header"),
-                    message: t("logoutAllFailed.message"),
+                    header: t("logoutOthersFailed.header"),
+                    message: t("logoutOthersFailed.message"),
                 });
             }
         },
@@ -51,10 +52,10 @@ export const DevicesSection = ({ devices }: Props) => {
                 <button
                     type="button"
                     className="btn btn-outline-danger btn-sm"
-                    data-testid="btn_logoutAll"
-                    onClick={handleLogoutAll}
+                    data-testid="btn_logoutOthers"
+                    onClick={handleLogoutOthers}
                 >
-                    {t("logoutAll")}
+                    {t("logoutOthers")}
                 </button>
             </div>
             <div className="card-body">

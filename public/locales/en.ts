@@ -782,6 +782,7 @@ export default {
                 reset2FA: "Reset 2FA",
                 "reset2FA.notAvailable": "Not yet available",
                 logoutEverywhere: "Log out on all devices",
+                "logoutEverywhere.ownUser": "Use \"Log out from all other devices\" on your profile page",
                 logoutEverywhereConfirm: "Log {user} out on all devices? All active sessions of this user will be ended.",
                 delete: "Delete user {user}",
                 deleteWarning: {
@@ -1193,14 +1194,15 @@ export default {
             noDevices: "No trusted devices",
             lastUsed: "Last used",
             addedOn: "Added on",
-            logoutAll: "Log out from all devices",
-            logoutAllConfirm: {
-                header: "Log out from all devices",
-                message: "Are you sure? You will be logged out on all devices.",
+            logoutOthers: "Log out from all other devices",
+            logoutOthersConfirm: {
+                header: "Log out from all other devices",
+                message: "Are you sure? All other devices will be logged out. You stay logged in on this device.",
             },
-            logoutAllFailed: {
+            logoutOthersSuccess: "Logged out on all other devices",
+            logoutOthersFailed: {
                 header: "Logout failed",
-                message: "You could not be logged out on all devices. Please try again.",
+                message: "The other devices could not be logged out. Please try again.",
             },
             inactive: "Inactive",
         },
