@@ -223,15 +223,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                     state: "failed" as const
                 };
 
+                // Only a 401 ends the session (the server destroyed it). On 429/500 the session
+                // cookie is still there and the login page would send the user straight back,
+                // so keep the state and retry at the next interval.
+                const authenticationFailed = response.status === 401;
                 setAuthState(prev => ({
                     ...prev,
                     lastAccessTokenRefresh: errorState,
                     isRefreshing: false,
-                    isAuthenticated: false
+                    isAuthenticated: authenticationFailed ? false : prev.isAuthenticated,
                 }));
 
-                // Redirect to login
-                router.push(`/${params.locale}/login`);
+                if (authenticationFailed) {
+                    router.push(`/${params.locale}/login`);
+                }
             }
         } catch {
             setAuthState(prev => ({

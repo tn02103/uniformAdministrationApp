@@ -1,8 +1,8 @@
 "use server";
 
 import { getDeviceAccountFromCookies } from "@/dal/auth/helper";
+import { getValidSessionUser } from "@/dal/auth/session/getValidSessionUser";
 import { prisma } from "@/lib/db";
-import { getIronSession } from "@/lib/ironSession";
 import { getI18n, getScopedI18n } from "@/lib/locales/config";
 import { Metadata } from "next";
 import { setStaticParamsLocale } from "next-international/server";
@@ -22,9 +22,9 @@ const LoginPage = async ({ params }: { params: Promise<{ locale: string }> }) =>
     const { locale } = await params;
     setStaticParamsLocale(locale);
 
-    const session = await getIronSession();
-    if (session.user) {
-        // User is already logged in, redirect to their app home
+    // Only a session backed by the DB counts as logged in. A stale cookie would otherwise
+    // be sent to /app, whose layout sends it back here (redirect loop).
+    if (await getValidSessionUser()) {
         return redirect(`/${locale}/app/`);
     }
 
