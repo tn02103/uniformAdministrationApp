@@ -1,15 +1,14 @@
-import { RateLimiterMemory, RateLimiterRes } from "rate-limiter-flexible";
+import { createRateLimiter, RateLimiter, RateLimiterRes } from "../rateLimiter";
 import { logSecurityAuditEntry, UserAgent } from "../helper";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 
 /*
  * Rate limits of the login flow.
- * In-memory stand-ins until the Redis-backed limiter of #510 replaces the internals:
- * call sites stay the same, only this file changes.
+ * Stored in Redis when available (shared by all instances), otherwise in memory (see ../rateLimiter).
  */
 
 // ##### IP limit (shared by the password step, the MFA step and the email resend) #####
-const ipLimiter = new RateLimiterMemory({
+const ipLimiter = createRateLimiter({
     keyPrefix: "login_ip",
     points: 15, // 15 failed attempts allowed
     duration: 60 * 5, // reset after 5 minutes
@@ -52,7 +51,7 @@ type LimitResult = {
     firstHit: boolean;
 };
 
-const consumeAll = async (limiters: RateLimiterMemory[], key: string): Promise<LimitResult> => {
+const consumeAll = async (limiters: RateLimiter[], key: string): Promise<LimitResult> => {
     let allowed = true;
     let firstHit = false;
     for (const limiter of limiters) {
@@ -71,16 +70,16 @@ const consumeAll = async (limiters: RateLimiterMemory[], key: string): Promise<L
 
 /** Challenge creation per user: identical for email and TOTP users */
 const challengeCreationLimiters = [
-    new RateLimiterMemory({ keyPrefix: "login_challenge_15m", points: 5, duration: 15 * 60 }),
-    new RateLimiterMemory({ keyPrefix: "login_challenge_day", points: 20, duration: 24 * 60 * 60 }),
+    createRateLimiter({ keyPrefix: "login_challenge_15m", points: 5, duration: 15 * 60 }),
+    createRateLimiter({ keyPrefix: "login_challenge_day", points: 20, duration: 24 * 60 * 60 }),
 ];
 /** Email code sends per user: new challenges and resends */
 const emailSendLimiters = [
-    new RateLimiterMemory({ keyPrefix: "login_email_15m", points: 5, duration: 15 * 60 }),
-    new RateLimiterMemory({ keyPrefix: "login_email_day", points: 20, duration: 24 * 60 * 60 }),
+    createRateLimiter({ keyPrefix: "login_email_15m", points: 5, duration: 15 * 60 }),
+    createRateLimiter({ keyPrefix: "login_email_day", points: 20, duration: 24 * 60 * 60 }),
 ];
 /** Failed attempts (password or MFA code) per user */
-const userFailureLimiter = new RateLimiterMemory({ keyPrefix: "login_user_failures", points: 10, duration: 15 * 60 });
+const userFailureLimiter = createRateLimiter({ keyPrefix: "login_user_failures", points: 10, duration: 15 * 60 });
 
 export const consumeChallengeCreationLimit = (userId: string) => consumeAll(challengeCreationLimiters, userId);
 export const consumeEmailSendLimit = (userId: string) => consumeAll(emailSendLimiters, userId);

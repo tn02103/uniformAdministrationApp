@@ -6,12 +6,13 @@ import { SelfServiceChangePasswordDALSchema, SelfServiceChangePasswordDALType } 
 import { compare as passwordCompare } from "bcrypt";
 import { headers } from "next/headers";
 import { userAgent } from "next/server";
-import { RateLimiterMemory } from "rate-limiter-flexible";
 import { getIPAddress, logSecurityAuditEntry } from "../helper";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { createRateLimiter } from "../rateLimiter";
 import { applyPasswordChange } from "./_applyPasswordChange";
 
-const userRateLimiter = new RateLimiterMemory({
+const userRateLimiter = createRateLimiter({
+    keyPrefix: "change_password_user",
     points: 5,
     duration: 60 * 15, // 15 minutes
 });

@@ -4,6 +4,8 @@ import { sendPasswordResetEmail } from "@/lib/email/passwordResetEmail";
 import { logSecurityAuditEntry } from "@/dal/auth/helper";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
 import crypto from "crypto";
+import { RateLimiterRes } from "rate-limiter-flexible";
+import { scopedKey } from "@/dal/auth/rateLimiter";
 
 vi.mock("@/lib/email/passwordResetEmail", () => ({
     sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
@@ -41,14 +43,25 @@ vi.mock("timers/promises", () => ({
     setTimeout: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("rate-limiter-flexible", () => ({
-    RateLimiterMemory: vi.fn().mockImplementation(function () {
-        return {
-            get: vi.fn().mockResolvedValue(null),
-            consume: vi.fn().mockResolvedValue({ remainingPoints: 4 }),
-        };
-    }),
-}));
+// One mock per limiter, by keyPrefix, so the IP and email limits can be controlled separately
+const limiters = vi.hoisted(() => new Map<string, { keyPrefix: string; points: number; get: ReturnType<typeof vi.fn>; consume: ReturnType<typeof vi.fn> }>());
+vi.mock("@/dal/auth/rateLimiter", async (importActual) => {
+    const actual = await importActual<typeof import("@/dal/auth/rateLimiter")>();
+    return {
+        ...actual,
+        createRateLimiter: ({ keyPrefix, points }: { keyPrefix: string; points: number }) => {
+            const limiter = { keyPrefix, points, get: vi.fn(), consume: vi.fn() };
+            limiters.set(keyPrefix, limiter);
+            return limiter;
+        },
+    };
+});
+const ipLimiter = () => limiters.get("password_reset_request_ip")!;
+const emailLimiter = () => limiters.get("password_reset_request_email")!;
+
+/** Rejection of rate-limiter-flexible when a limit is exceeded */
+const limitExceeded = (consumedPoints: number) =>
+    Object.assign(new RateLimiterRes(), { consumedPoints, remainingPoints: 0 });
 
 const mockSendPasswordResetEmail = vi.mocked(sendPasswordResetEmail);
 const mockRandomBytes = vi.mocked(crypto.randomBytes);
@@ -75,6 +88,52 @@ describe("requestPasswordReset", () => {
         prismaMock.passwordResetToken.create.mockResolvedValue({} as never);
         prismaMock.auditLog.create.mockResolvedValue({} as never);
         mockLogAuditEntry.mockResolvedValue(undefined);
+        ipLimiter().consume.mockResolvedValue({ remainingPoints: 4 });
+        emailLimiter().consume.mockResolvedValue({ remainingPoints: 2 });
+    });
+
+    describe("rate limiting", () => {
+        it("returns tooManyRequests when the IP limit is exceeded", async () => {
+            ipLimiter().consume.mockRejectedValue(limitExceeded(6));
+            const result = await requestPasswordReset(validInput);
+            expect(result).toEqual({ success: false, error: "tooManyRequests" });
+            expect(emailLimiter().consume).not.toHaveBeenCalled();
+            expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
+        });
+
+        it("scopes the email limit to organisationId + normalised email", async () => {
+            await requestPasswordReset({ ...validInput, email: "Test@Example.com" });
+            expect(emailLimiter().consume).toHaveBeenCalledWith(scopedKey(validInput.organisationId, "test@example.com"), 1);
+        });
+
+        it("counts the email limit for unknown addresses too", async () => {
+            prismaMock.user.findFirst.mockResolvedValue(null);
+            await requestPasswordReset(validInput);
+            expect(emailLimiter().consume).toHaveBeenCalledTimes(1);
+        });
+
+        it("silently skips the email when the email limit is exceeded", async () => {
+            emailLimiter().consume.mockRejectedValue(limitExceeded(5));
+            const result = await requestPasswordReset(validInput);
+            expect(result).toEqual({ success: true });
+            expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
+            expect(mockSendPasswordResetEmail).not.toHaveBeenCalled();
+            expect(prismaMock.passwordResetToken.create).not.toHaveBeenCalled();
+        });
+
+        it("audit-logs only the first request that exceeds the email limit", async () => {
+            emailLimiter().consume.mockRejectedValueOnce(limitExceeded(4));
+            emailLimiter().consume.mockRejectedValueOnce(limitExceeded(5));
+            await requestPasswordReset(validInput);
+            await requestPasswordReset(validInput);
+            expect(mockLogAuditEntry).toHaveBeenCalledTimes(1);
+            expect(mockLogAuditEntry).toHaveBeenCalledWith(expect.objectContaining({
+                action: "PASSWORD_RESET_REQUEST",
+                success: false,
+                debugLevel: LogDebugLevel.WARNING,
+                organisationId: validInput.organisationId,
+            }));
+        });
     });
 
     it("returns { success: true } when user does not exist (enumeration prevention)", async () => {

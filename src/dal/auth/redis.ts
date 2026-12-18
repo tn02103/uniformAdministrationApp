@@ -1,50 +1,55 @@
 import Redis from 'ioredis';
 
-let redis: Redis | null = null;
-let redisEnabled = false;
-let connectionAttempted = false;
+/** Longest pause between two reconnect attempts. */
+export const REDIS_MAX_RETRY_DELAY_MS = 5000;
 
-// Check if Redis is enabled via environment variable
-if (process.env.REDIS_ENABLED === 'true') {
-    redisEnabled = true;
-    
+/**
+ * Reconnect delay: 200ms, 400ms, ... capped at REDIS_MAX_RETRY_DELAY_MS.
+ * Never gives up, so the app returns to Redis on its own after a Redis restart.
+ */
+export const redisRetryStrategy = (times: number): number =>
+    Math.min(times * 200, REDIS_MAX_RETRY_DELAY_MS);
+
+let redis: Redis | null = null;
+const redisEnabled = process.env.REDIS_ENABLED === 'true';
+
+if (redisEnabled) {
     if (process.env.REDIS_HOST) {
+        let wasReady = false;
         redis = new Redis({
             host: process.env.REDIS_HOST,
             port: parseInt(process.env.REDIS_PORT || '6379'),
-            password: process.env.REDIS_PASSWORD,
+            password: process.env.REDIS_PASSWORD || undefined,
             lazyConnect: true,
-            retryStrategy: (times) => {
-                // Stop retrying after 3 attempts
-                if (times > 3) {
-                    console.error('Redis: Max connection attempts reached. Continuing without Redis.');
-                    return null;
-                }
-                // Exponential backoff: 50ms, 100ms, 200ms
-                return Math.min(times * 50, 200);
-            },
-            maxRetriesPerRequest: 3,
+            retryStrategy: redisRetryStrategy,
+            // Fail fast while disconnected: callers fall back to memory instead of waiting for a reconnect.
+            enableOfflineQueue: false,
+            maxRetriesPerRequest: 1,
+            connectTimeout: 5000,
         });
-        
+
         redis.on('error', (error) => {
-            console.error('Redis connection error:', error.message);
-            // Don't throw - allow app to continue without Redis
+            // Only logged while connected; reconnect attempts would flood the log.
+            if (wasReady) {
+                console.error('Redis connection error:', error.message);
+            }
         });
-        
-        redis.on('connect', () => {
+
+        redis.on('ready', () => {
+            wasReady = true;
             console.info('Redis connected successfully');
-            connectionAttempted = true;
         });
-        
+
         redis.on('close', () => {
-            console.warn('Redis connection closed');
+            if (wasReady) {
+                wasReady = false;
+                console.warn('Redis connection closed. Reconnecting in the background; features using Redis fall back until then.');
+            }
         });
-        
-        // Attempt initial connection
+
         redis.connect().catch((error) => {
             console.error('Redis: Failed to establish initial connection:', error.message);
-            console.error('Redis: Application will continue without Redis features');
-            connectionAttempted = true;
+            console.error('Redis: Application continues without Redis and keeps retrying in the background');
         });
     } else {
         console.error('Redis: REDIS_ENABLED is true but REDIS_HOST is not set');
@@ -58,13 +63,6 @@ export const isRedisAvailable = (): boolean => {
     if (!redisEnabled) return false;
     if (!redis) return false;
     return redis.status === 'ready';
-};
-
-/**
- * Check if Redis was enabled but failed to connect
- */
-export const isRedisConfiguredButUnavailable = (): boolean => {
-    return redisEnabled && connectionAttempted && !isRedisAvailable();
 };
 
 export { redis };
