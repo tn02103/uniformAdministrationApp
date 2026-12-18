@@ -2,10 +2,9 @@ import { AuthenticationExceptionData } from "@/errors/Authentication";
 import { DbDevice, DbTransactionClient, DbUser, prisma } from "@/lib/db";
 import { Organisation, Prisma } from "@/prisma/client";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
-import { deviceSecretMatches, DeviceIdsCookie, DeviceIdsCookieAccount, FingerprintValidationResult, generateDeviceSecret, getDeviceAccountFromCookies, hashDeviceSecret, RiskLevel, UserAgent, validateDeviceFingerprint } from "../helper";
+import { deviceSecretMatches, DeviceIdsCookie, DeviceIdsCookieAccount, generateDeviceSecret, getDeviceAccountFromCookies, hashDeviceSecret, UserAgent } from "../helper";
 
 const deviceInclude = {
-    include: { sessions: true },
     // needed to verify the device secret of the cookie
     omit: { secretHash: false },
 } satisfies Prisma.DeviceDefaultArgs;
@@ -81,7 +80,6 @@ export type UserLoginData = AuthenticationExceptionData & {
     agent: UserAgent;
     /** Cookie account of the validated device. null if the device is unknown */
     account: DeviceIdsCookieAccount | null;
-    fingerprint: FingerprintValidationResult;
     /** Device validated by deviceId, userId and device secret. null if the device is unknown */
     device: LoginDevice | null;
     /** Parsed device cookie (all accounts of this browser) */
@@ -105,13 +103,6 @@ export const resolveLoginContext = async ({ cookieList, user, organisation, ipAd
     const device = await getValidatedDevice(cookieAccount, user.id);
     const account = device ? cookieAccount : null;
 
-    const fingerprint: FingerprintValidationResult = (device && account)
-        ? await validateDeviceFingerprint({
-            current: { ipAddress, userAgent: agent, deviceId: account.deviceId },
-            expected: { ipAddress: device.lastIpAddress, deviceId: device.id, userAgent: device.userAgent },
-        })
-        : { riskLevel: RiskLevel.LOW, reasons: [] };
-
     return {
         ipAddress,
         userAgent: agent,
@@ -122,7 +113,6 @@ export const resolveLoginContext = async ({ cookieList, user, organisation, ipAd
         organisation,
         agent,
         account,
-        fingerprint,
         device,
         accountCookie,
     };

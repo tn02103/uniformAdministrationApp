@@ -28,7 +28,8 @@ describe("<User> getUserList", () => {
     });
 
     it("should not return soft-deleted users", async () => {
-        const [softDeletedUserId] = staticData.ids.userIds;
+        // not userIds[0]: that is the caller, and a deleted caller is rejected by genericSAValidator
+        const softDeletedUserId = staticData.ids.userIds[3];
 
         await prisma.user.update({
             where: { id: softDeletedUserId },

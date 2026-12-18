@@ -1,7 +1,6 @@
 import { AuthRole } from "@/lib/AuthRoles";
 import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
-import { MFAType } from "@/prisma/client";
 import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { ReadonlyHeaders } from "next/dist/server/web/spec-extension/adapters/headers";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
@@ -40,7 +39,7 @@ export const getIPAddress = (headers: ReadonlyHeaders) => {
 export type SecurityActionTypes = "LOGIN_ATTEMPT" | "LOGIN_MFA_CHALLENGE" | "LOGIN_MFA_VERIFY" | "LOGIN_MFA_RESEND_CODE"
     | "REFRESH_ACCESS_TOKEN" | "LOGOUT" | "CREATE_2FA_APP"
     | "VERIFY_2FA_APP" | "REMOVE_2FA_APP" | "SET_DEFAULT_2FA_METHOD" | "TOGGLE_2FA" | "CHANGE_PASSWORD" | "FORCED_CHANGE_PASSWORD" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET_EXECUTE"
-    | "PASSWORD_RESET_VALIDATE" | "ADMIN_PASSWORD_RESET" | "LOGOUT_OTHER_DEVICES" | "ADMIN_LOGOUT_ALL_DEVICES";
+    | "PASSWORD_RESET_VALIDATE" | "ADMIN_PASSWORD_RESET" | "LOGOUT_OTHER_DEVICES" | "ADMIN_LOGOUT_ALL_DEVICES" | "SESSION_VALIDATION";
 
 type LogSecurityAuditEntryData = {
     action: SecurityActionTypes;
@@ -78,61 +77,36 @@ export const logSecurityAuditEntry = async (data: LogSecurityAuditEntryData) => 
     });
 }
 
-export const calculateSessionLifetime = (context: {
-    isNewDevice: boolean;
-    fingerprintRisk: RiskLevel;
-    mfa?: {
-        lastValidation: Date;
-        type: MFAType;
+// ########## SESSION LIFETIME ##########
+/** Idle timeout of a session in days: depends only on whether the login used a second factor. */
+export const getSessionIdleDays = (mfaUsed: boolean): number =>
+    mfaUsed ? AuthConfig.session.mfa.idleDays : AuthConfig.session.password.idleDays;
+
+/**
+ * Absolute end of life of a new session, fixed at login (Session.absoluteEOL).
+ * Password only: 30 days, password + MFA: 90 days, admins capped at 30 days.
+ */
+export const calculateSessionAbsoluteEOL = ({ mfaUsed, role, now = new Date() }: {
+    mfaUsed: boolean;
+    role: AuthRole;
+    now?: Date;
+}): Date => {
+    const { password, mfa, adminMaxAbsoluteDays } = AuthConfig.session;
+    let days = mfaUsed ? mfa.absoluteDays : password.absoluteDays;
+    if (role >= AuthRole.admin) {
+        days = Math.min(days, adminMaxAbsoluteDays);
     }
-    lastPWValidation: Date;
-    userRole: AuthRole;
-}): Date | null => {
-    // Base lifetime in days
-    let baseDays = AuthConfig.sessionAgesInDays.no2FA; // Conservative default
+    return dayjs(now).add(days, "days").toDate();
+}
 
-    // Authentication method bonus
-    if (context.mfa?.type === MFAType.totp) {
-        baseDays = AuthConfig.sessionAgesInDays.totp2FA;
-    } else if (context.mfa?.type === 'email') {
-        baseDays = AuthConfig.sessionAgesInDays.email2FA;
-    }
-
-    // Device trust penalty
-    if (context.isNewDevice) {
-        baseDays = Math.min(baseDays, AuthConfig.sessionAgesInDays.newDevice);
-    }
-
-    // Risk-based reduction
-    const riskMultipliers = {
-        [RiskLevel.LOW]: 1.0,
-        [RiskLevel.MEDIUM]: 0.7,
-        [RiskLevel.HIGH]: 0.3,
-        [RiskLevel.SEVERE]: 0 // Force re-auth
-    };
-
-    baseDays *= riskMultipliers[context.fingerprintRisk];
-
-    // Admin users get shorter sessions for security
-    if (context.userRole >= AuthRole.admin) {
-        baseDays *= 0.7;
-    }
-
-    // Hard limits based on last authentication
-    const daysSincePasswordAuth = dayjs().diff(context.lastPWValidation, 'days');
-
-    if (daysSincePasswordAuth >= AuthConfig.sessionAgesInDays.requirePasswordReauth) {
-        baseDays = 0; // Force password re-authentication
-    }
-    if (baseDays === 0) {
-        return null;
-    }
-    if (baseDays * 24 < 8) {
-        baseDays = 8 / 24; // Minimum 8 hours
-    }
-
-    return dayjs(context.lastPWValidation).add(baseDays * 24, 'hours').toDate();
-};
+/**
+ * End of life of a new refresh token of the session: min(absoluteEOL, now + idle timeout).
+ * A session is never extended beyond its absoluteEOL.
+ */
+export const calculateRefreshTokenEOL = (session: { mfaUsed: boolean; absoluteEOL: Date }, now: Date = new Date()): Date => {
+    const idleEOL = dayjs(now).add(getSessionIdleDays(session.mfaUsed), "days");
+    return idleEOL.isBefore(session.absoluteEOL) ? idleEOL.toDate() : new Date(session.absoluteEOL);
+}
 
 
 export type GetAccountProps = {
@@ -223,89 +197,22 @@ export const sha256HashMatches = (value: string, storedHash: string): boolean =>
 /** Timing-safe comparison of a plaintext device secret with the stored hash. */
 export const deviceSecretMatches = (secret: string, storedHash: string): boolean => sha256HashMatches(secret, storedHash);
 
-export enum RiskLevel {
-    "LOW" = 0,
-    "MEDIUM" = 1,
-    "HIGH" = 2,
-    "SEVERE" = 3,
-}
-export type FingerprintValidationResult = {
-    riskLevel: RiskLevel,
-    reasons: string[];
-}
 /**
- * Validates the device fingerprint based on several criteria. 
- * @param ipAddress 
- * @param device 
- * @param deviceCookie 
- * @param currentIP 
- * @param currentUA 
- * @returns 
+ * Binary check whether a request comes from a different kind of client than the stored user agent:
+ * browser name, OS name or device type differ. Version updates are ignored.
+ * An unparsable stored user agent counts as changed.
+ * @param stored - JSON string of the stored user agent (as written by JSON.stringify(userAgent(...)))
  */
-export const validateDeviceFingerprint = async ({ current, expected }: {
-    current: {
-        ipAddress: string;
-        userAgent: UserAgent;
-        deviceId: string;
-    };
-    expected: {
-        ipAddress: string;
-        userAgent: string;
-        deviceId: string;
-    };
-}): Promise<FingerprintValidationResult> => {
-    const reasons: string[] = [];
-    let riskLevel: FingerprintValidationResult["riskLevel"] = RiskLevel.LOW;
-
-    // 1. CRITICAL: Device ID must match
-    if (expected.deviceId !== current.deviceId) {
-        return {
-            riskLevel: RiskLevel.SEVERE,
-            reasons: ['Device ID mismatch']
-        };
-    }
-
-    // 4. IP Address check (informational)
-    if (expected.ipAddress !== current.ipAddress) {
-        reasons.push('IP address changed');
-        // Mobile users change IPs frequently - don't elevate risk
-    }
-
-    // 2. Parse stored user agent
-    let storedUA;
+export const userAgentFamilyChanged = (stored: string, current: UserAgent): boolean => {
+    let storedUA: Partial<UserAgent>;
     try {
-        storedUA = JSON.parse(expected.userAgent);
+        storedUA = JSON.parse(stored);
     } catch {
-        return {
-            riskLevel: RiskLevel.SEVERE,
-            reasons: ['Invalid stored user agent']
-        };
+        return true;
     }
-
-    // 3. User Agent validation
-    // Critical properties that shouldn't change
-    if (storedUA.os?.name !== current.userAgent.os?.name) {
-        reasons.push('OS name changed');
-        riskLevel = RiskLevel.SEVERE;
-    } else if (storedUA.os?.version !== current.userAgent.os?.version) {
-        reasons.push('OS version updated');
-        riskLevel = RiskLevel.HIGH;
-    }
-
-    if (storedUA.device?.type !== current.userAgent.device?.type) {
-        reasons.push('Device type changed');
-        riskLevel = RiskLevel.SEVERE;
-    }
-
-    if (storedUA.browser?.name !== current.userAgent.browser?.name) {
-        reasons.push('Browser name changed');
-        riskLevel = RiskLevel.SEVERE;
-    } else if (storedUA.browser?.version !== current.userAgent.browser?.version) {
-        reasons.push('Browser version updated');
-        if (riskLevel === RiskLevel.LOW) riskLevel = RiskLevel.MEDIUM;
-    }
-
-    return { riskLevel, reasons };
+    return storedUA.browser?.name !== current.browser?.name
+        || storedUA.os?.name !== current.os?.name
+        || storedUA.device?.type !== current.device?.type;
 }
 
 export const getUserMFAConfig = async (userId: string) => {

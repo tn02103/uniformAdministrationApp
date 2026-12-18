@@ -6,7 +6,7 @@
  * - Rate limiting
  * - Cookie and input validation
  * - Token verification orchestration
- * - Session lifetime calculation
+ * - Refresh token end of life from the fixed session lifetime (#509)
  * - Token issuance
  * - Redis caching
  * - Error handling and session destruction
@@ -29,10 +29,9 @@ import {
     getMockUserAgent,
     getNextHeaderMockFactory
 } from '../__testHelpers__/mockData';
-import { AuthConfig } from '../config';
 import {
-    calculateSessionLifetime, getDeviceAccountFromCookies,
-    getIPAddress, logSecurityAuditEntry, RiskLevel
+    calculateRefreshTokenEOL, getDeviceAccountFromCookies,
+    getIPAddress, logSecurityAuditEntry
 } from '../helper';
 import {
     issueNewAccessToken,
@@ -44,7 +43,7 @@ import {
     storeCachedResult,
     tryAcquireLockWithPolling,
 } from './idempotency.redis';
-import { refreshToken, type DBRefreshToken } from './refreshAccessToken';
+import { refreshToken } from './refreshAccessToken';
 import { verifyRefreshToken } from './verifyRefreshToken';
 
 // Hoisted mock instance for the rate limiter (must be before vi.mock calls)
@@ -60,16 +59,10 @@ vi.mock('./idempotency.redis', () => ({
     releaseLock: vi.fn(),
 }));
 vi.mock('../helper', () => ({
-    calculateSessionLifetime: vi.fn(),
+    calculateRefreshTokenEOL: vi.fn(),
     getDeviceAccountFromCookies: vi.fn(),
     getIPAddress: vi.fn(),
     logSecurityAuditEntry: vi.fn(),
-    RiskLevel: {
-        LOW: 0,
-        MEDIUM: 1,
-        HIGH: 2,
-        SEVERE: 3,
-    },
 }));
 vi.mock('../helper.tokens', () => ({
     issueNewAccessToken: vi.fn(),
@@ -96,7 +89,7 @@ const mockVerifyRefreshToken = vi.mocked(verifyRefreshToken);
 const mockTryAcquireLockWithPolling = vi.mocked(tryAcquireLockWithPolling);
 const mockStoreCachedResult = vi.mocked(storeCachedResult);
 const mockReleaseLock = vi.mocked(releaseLock);
-const mockCalculateSessionLifetime = vi.mocked(calculateSessionLifetime);
+const mockCalculateRefreshTokenEOL = vi.mocked(calculateRefreshTokenEOL);
 const mockLogSecurityAuditEntry = vi.mocked(logSecurityAuditEntry);
 const mockGetDeviceAccountFromCookies = vi.mocked(getDeviceAccountFromCookies);
 const mockGetIPAddress = vi.mocked(getIPAddress);
@@ -142,11 +135,8 @@ describe('refreshToken - Unit Tests', () => {
         mockGetDeviceAccountFromCookies.mockReturnValue(getDeviceAccountFromCookieReturnMock());
         mockGetIronSession.mockResolvedValue(mockSession as IronSession);
         mockLogSecurityAuditEntry.mockResolvedValue(undefined);
-        mockVerifyRefreshToken.mockResolvedValue({
-            riskLevel: RiskLevel.LOW,
-            reasons: [],
-        });
-        mockCalculateSessionLifetime.mockReturnValue(dayjs().add(7, 'days').toDate());
+        mockVerifyRefreshToken.mockResolvedValue(undefined);
+        mockCalculateRefreshTokenEOL.mockReturnValue(dayjs().add(7, 'days').toDate());
         mockIssueNewRefreshToken.mockResolvedValue('new-refresh-token-xyz');
         mockIssueNewAccessToken.mockResolvedValue(undefined);
         mockSha256Hex.mockReturnValue(testDBTokenEntity.token);
@@ -401,117 +391,26 @@ describe('refreshToken - Unit Tests', () => {
         });
     });
 
-    describe('Session Lifetime Calculation', () => {
-        it('should call calculateSessionLifetime with correct parameters', async () => {
+    describe('Refresh Token End of Life', () => {
+        it('should calculate the end of life from the session (fixed at login)', async () => {
             const dbToken = createMockDBToken();
             mockPrisma.refreshToken.findFirst.mockResolvedValue(dbToken);
 
             await refreshToken();
 
-            expect(mockCalculateSessionLifetime).toHaveBeenCalledWith({
-                lastPWValidation: dbToken.session.lastLoginAt,
-                mfa: {
-                    lastValidation: dbToken.device.lastMFAAt,
-                    type: dbToken.device.lastUsedMFAType,
-                },
-                fingerprintRisk: RiskLevel.LOW,
-                userRole: dbToken.user.role,
-                isNewDevice: false,
-            });
+            expect(mockCalculateRefreshTokenEOL).toHaveBeenCalledWith(dbToken.session);
         });
 
-        it('should handle calculateSessionLifetime with no MFA', async () => {
-            const dbToken = createMockDBToken({
-                token: "hashed-token-xyz",
-                device: {
-                    id: authMockData.deviceId,
-                    lastMFAAt: null,
-                    lastUsedMFAType: null,
-                },
-            });
-            mockPrisma.refreshToken.findFirst.mockResolvedValue(dbToken as any);
-            await refreshToken();
-            expect(mockCalculateSessionLifetime).toHaveBeenCalledWith({
-                lastPWValidation: dbToken.session.lastLoginAt,
-                mfa: undefined,
-                fingerprintRisk: RiskLevel.LOW,
-                userRole: dbToken.user.role,
-                isNewDevice: false,
-            });
-        });
-
-        it('should throw exception when EOL is null (password re-auth required)', async () => {
-            mockCalculateSessionLifetime.mockReturnValue(null);
-
-            const result = await refreshToken();
-
-            expect(result).toEqual({
-                status: 401,
-                message: 'Authentication failed',
-            });
-            expect(mockLogSecurityAuditEntry).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    success: false,
-                    details: expect.stringContaining('password re-authentication required'),
-                })
-            );
-        });
-
-        it('should throw exception for inactive session with insufficient EOL', async () => {
-            const dbToken = createMockDBToken({
-                token: "hashed-token-xyz",
-                issuedAt: dayjs().subtract(AuthConfig.inactiveCutoff + 10, 'minutes').toDate(),
-            });
-            mockPrisma.refreshToken.findFirst.mockResolvedValue(dbToken as unknown as DBRefreshToken);
-            mockCalculateSessionLifetime.mockReturnValue(
-                dayjs().add(1, 'hour').toDate() // Less than inactiveRefreshMinAge (120 minutes)
+        it('should not calculate an end of life when verification fails', async () => {
+            mockVerifyRefreshToken.mockRejectedValue(
+                new AuthenticationException('Session expired (idle)', 'AuthenticationFailed', LogDebugLevel.INFO, mockLogData)
             );
 
             const result = await refreshToken();
 
-            expect(result).toEqual({
-                status: 401,
-                message: 'Authentication failed',
-            });
-            expect(mockLogSecurityAuditEntry).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    success: false,
-                    details: expect.stringContaining('Inactive Session'),
-                })
-            );
-        });
-
-        it('should pass for inactive session with sufficient EOL', async () => {
-            const dbToken = createMockDBToken({
-                token: "hashed-token-xyz",
-                issuedAt: dayjs().subtract(AuthConfig.inactiveCutoff + 10, 'minutes').toDate(),
-            });
-            mockPrisma.refreshToken.findFirst.mockResolvedValue(dbToken as any);
-            mockCalculateSessionLifetime.mockReturnValue(
-                dayjs().add(AuthConfig.inactiveRefreshMinAge + 10, 'minutes').toDate()
-            );
-
-            const result = await refreshToken();
-
-            expect(result).toEqual({
-                status: 200,
-                message: 'Tokens refreshed successfully',
-            });
-        });
-
-        it('should pass for active session (recent issuedAt)', async () => {
-            const dbToken = createMockDBToken({
-                token: "hashed-token-xyz",
-                issuedAt: dayjs().subtract(10, 'minutes').toDate(),
-            });
-            mockPrisma.refreshToken.findFirst.mockResolvedValue(dbToken as any);
-
-            const result = await refreshToken();
-
-            expect(result).toEqual({
-                status: 200,
-                message: 'Tokens refreshed successfully',
-            });
+            expect(result).toEqual({ status: 401, message: 'Authentication failed' });
+            expect(mockCalculateRefreshTokenEOL).not.toHaveBeenCalled();
+            expect(mockIssueNewRefreshToken).not.toHaveBeenCalled();
         });
     });
 
@@ -520,7 +419,7 @@ describe('refreshToken - Unit Tests', () => {
             const dbToken = createMockDBToken();
             mockPrisma.refreshToken.findFirst.mockResolvedValue(dbToken);
             const calculatedEOL = dayjs().add(7, 'days').toDate();
-            mockCalculateSessionLifetime.mockReturnValue(calculatedEOL);
+            mockCalculateRefreshTokenEOL.mockReturnValue(calculatedEOL);
 
             await refreshToken();
 
@@ -567,20 +466,10 @@ describe('refreshToken - Unit Tests', () => {
             });
         });
 
-        it('should log security audit entry on success', async () => {
+        it('should not write an audit entry for a successful refresh', async () => {
             await refreshToken();
 
-            expect(mockLogSecurityAuditEntry).toHaveBeenCalledWith({
-                userId: 'user-id-123',
-                organisationId: 'org-id-123',
-                success: true,
-                ipAddress: '192.168.1.1',
-                details: 'Refresh token valid',
-                action: 'REFRESH_ACCESS_TOKEN',
-                userAgent: mockAgent,
-                deviceId: 'device-id-123',
-                debugLevel: LogDebugLevel.SUCCESS,
-            });
+            expect(mockLogSecurityAuditEntry).not.toHaveBeenCalled();
         });
     });
 
@@ -593,7 +482,7 @@ describe('refreshToken - Unit Tests', () => {
 
         it('should store cached result with complete metadata', async () => {
             const calculatedEOL = dayjs().add(7, 'days').toDate();
-            mockCalculateSessionLifetime.mockReturnValue(calculatedEOL);
+            mockCalculateRefreshTokenEOL.mockReturnValue(calculatedEOL);
             mockIssueNewRefreshToken.mockResolvedValue('new-refresh-token-xyz');
             mockSha256Hex.mockReturnValue('hashed-old-token');
 
@@ -796,9 +685,8 @@ describe('refreshToken - Unit Tests', () => {
             }) as () => any);
             mockVerifyRefreshToken.mockImplementation(async () => {
                 callOrder.push('verifyToken');
-                return { riskLevel: RiskLevel.LOW, reasons: [] };
             });
-            mockCalculateSessionLifetime.mockImplementation(() => {
+            mockCalculateRefreshTokenEOL.mockImplementation(() => {
                 callOrder.push('calculateLifetime');
                 return dayjs().add(7, 'days').toDate();
             });
@@ -839,7 +727,7 @@ describe('refreshToken - Unit Tests', () => {
             expect(mockGetDeviceAccountFromCookies).toHaveBeenCalledTimes(1);
             expect(mockPrisma.refreshToken.findFirst).toHaveBeenCalledTimes(1);
             expect(mockVerifyRefreshToken).toHaveBeenCalledTimes(1);
-            expect(mockCalculateSessionLifetime).toHaveBeenCalledTimes(1);
+            expect(mockCalculateRefreshTokenEOL).toHaveBeenCalledTimes(1);
             expect(mockIssueNewRefreshToken).toHaveBeenCalledTimes(1);
             expect(mockIssueNewAccessToken).toHaveBeenCalledTimes(1);
         });

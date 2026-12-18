@@ -4,8 +4,7 @@ import { isValid } from "date-fns";
 import dayjs from "dayjs";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { DBRefreshToken } from "./refreshAccessToken";
-import { deviceSecretMatches, DeviceIdsCookieAccount, FingerprintValidationResult, RiskLevel, UserAgent, validateDeviceFingerprint } from "../helper";
-import { AuthConfig } from "../config";
+import { deviceSecretMatches, DeviceIdsCookieAccount, UserAgent } from "../helper";
 import { sha256Hex } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 import { handleRefreshTokenReuse } from "./handleReuse";
@@ -19,7 +18,14 @@ type verificationsProp = {
     account: DeviceIdsCookieAccount;
     logData: AuthenticationExceptionData;
 }
-export const verifyRefreshToken = async (props: verificationsProp): Promise<FingerprintValidationResult> => {
+/**
+ * Verifies a refresh request. Throws an AuthenticationException if the refresh is not allowed.
+ *
+ * The session lifetime is fixed at login (#509): a refresh is refused once the session reached its absoluteEOL
+ * or the refresh token expired (the session was idle longer than its idle timeout).
+ * A pending forced password change (`changePasswordOnLogin`) does NOT block the refresh: it is enforced by genericSAValidator.
+ */
+export const verifyRefreshToken = async (props: verificationsProp): Promise<void> => {
     const { agent, ipAddress, sendToken, dbToken, account, logData } = props;
     const sendTokenHash = sha256Hex(sendToken);
     const dbHashBuffer = Buffer.from(dbToken.token, 'utf8');
@@ -30,9 +36,6 @@ export const verifyRefreshToken = async (props: verificationsProp): Promise<Fing
     if (!hashesMatch) {
         throw new AuthenticationException("Refresh token hash does not match", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
     }
-    if (dbToken.status === 'revoked') {
-        throw new AuthenticationException("Refresh token has been revoked", "AuthenticationFailed", LogDebugLevel.CRITICAL, logData);
-    }
     if (dbToken.usedAt || dbToken.status === "rotated") {
         await handleRefreshTokenReuse({
             token: dbToken,
@@ -41,37 +44,34 @@ export const verifyRefreshToken = async (props: verificationsProp): Promise<Fing
             logData,
         });
     }
+    // ##### SESSION REVOKED / EXPIRED (INFO) ####
+    // checked before the token status: a token revoked together with its session (logout, logout-all, lockout) is a normal revocation
     if (!dbToken.session.valid) {
-        throw new AuthenticationException("Session is no longer valid", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
+        throw new AuthenticationException("Session has been revoked", "AuthenticationFailed", LogDebugLevel.INFO, logData);
+    }
+    if (dbToken.status === 'revoked') {
+        throw new AuthenticationException("Refresh token has been revoked", "AuthenticationFailed", LogDebugLevel.CRITICAL, logData);
+    }
+    if (!isValid(dbToken.endOfLife) || !isValid(dbToken.session.absoluteEOL)) {
+        throw new AuthenticationException("Refresh token or session end of life is invalid", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
+    }
+    if (dayjs(dbToken.session.absoluteEOL).isBefore()) {
+        throw new AuthenticationException(
+            `Session expired (absolute): the session reached its absolute end of life ${dayjs().diff(dbToken.session.absoluteEOL, 'seconds')} seconds ago`,
+            "AuthenticationFailed",
+            LogDebugLevel.INFO,
+            logData
+        );
+    }
+    if (dayjs(dbToken.endOfLife).isBefore()) {
+        throw new AuthenticationException(
+            `Session expired (idle): the refresh token expired ${dayjs().diff(dbToken.endOfLife, 'seconds')} seconds ago`,
+            "AuthenticationFailed",
+            LogDebugLevel.INFO,
+            logData
+        );
     }
 
-    if (!isValid(dbToken.endOfLife)) {
-        throw new AuthenticationException("Refresh token end of life is invalid", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
-    }
-
-    if (dayjs().add(AuthConfig.inactiveRefreshMinAge, "minutes").isAfter(dbToken.endOfLife)) {
-        // EOL may be to short for inactive sessions. Only valid if session is active
-        if (dayjs(dbToken.endOfLife).isBefore()) {
-            // expired
-            throw new AuthenticationException(
-                `Refresh token has expired. The token expired ${dayjs().diff(dbToken.endOfLife, 'seconds')} seconds ago`,
-                "AuthenticationFailed",
-                LogDebugLevel.INFO,
-                logData
-            );
-        }
-
-
-        if (dayjs(dbToken.issuedAt).add(AuthConfig.inactiveCutoff, "minutes").isBefore()) {
-            // inactive session
-            throw new AuthenticationException(
-                `Refresh token has expired due to inactive session. Not enough remaining lifetime to reactivate the session.`,
-                "AuthenticationFailed",
-                LogDebugLevel.INFO,
-                logData
-            );
-        }
-    }
     if (!dbToken.user.active) {
         throw new AuthenticationException("User is not active", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
     }
@@ -80,9 +80,6 @@ export const verifyRefreshToken = async (props: verificationsProp): Promise<Fing
     }
     if (dbToken.user.recDelete) {
         throw new AuthenticationException("User is deleted", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
-    }
-    if (dbToken.user.changePasswordOnLogin) {
-        throw new AuthenticationException("User has to change. No refresh possible", "AuthenticationFailed", LogDebugLevel.INFO, logData);
     }
 
     // ##### VALIDATE DEVICE FROM DB ####
@@ -106,32 +103,4 @@ export const verifyRefreshToken = async (props: verificationsProp): Promise<Fing
             logData
         );
     }
-
-    // ##### VALIDATE FINGERPRINT ####
-    const fingerprintValidation = await validateDeviceFingerprint({
-        expected: {
-            ipAddress: dbToken.issuerIpAddress,
-            deviceId: dbToken.device.id,
-            userAgent: dbToken.session.userAgent,
-        },
-        current: {
-            ipAddress,
-            userAgent: agent,
-            deviceId: account.deviceId,
-        }
-    });
-
-    if (fingerprintValidation.riskLevel >= RiskLevel.HIGH) {
-        throw new AuthenticationException(
-            `Device fingerprint validation failed. 
-            Risk level: ${fingerprintValidation.riskLevel}
-                 Reasons: ${fingerprintValidation.reasons.join(", ")}`,
-            "AuthenticationFailed",
-            fingerprintValidation.riskLevel === RiskLevel.SEVERE ? LogDebugLevel.CRITICAL : LogDebugLevel.INFO,
-            logData
-        );
-    }
-
-    return fingerprintValidation;
-
 }

@@ -5,4 +5,5 @@ declare global {
     var __ORGANISATION__: string | undefined;
     var __USERNAME__: string | undefined;
     var __USERID__: string | undefined;
+    var __SESSIONID__: string | undefined;
 }
