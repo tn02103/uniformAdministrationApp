@@ -72,7 +72,7 @@ test.describe("Login with a second factor (#755)", () => {
             await expect(loginPage.alert_mfaInfo).toHaveText(german.login.info.emailCodeSent);
             await expect(loginPage.btn_resendCode).toBeVisible();
             // no device before the login is complete
-            expect(await prisma.device.count({ where: { userId } })).toBe(devicesBefore);
+            await expect.poll(() => prisma.device.count({ where: { userId } })).toBe(devicesBefore);
         });
 
         // Only the hash of the email code is stored: the test replaces it with the hash of a known code
@@ -90,7 +90,7 @@ test.describe("Login with a second factor (#755)", () => {
             await loginPage.txt_code.fill("123456");
             await loginPage.btn_login.click();
             await expect(page).toHaveURL(/\/de\/(app|test\d+)\/cadet/);
-            expect(await prisma.device.count({ where: { userId } })).toBe(devicesBefore + 1);
+            await expect.poll(() => prisma.device.count({ where: { userId } })).toBe(devicesBefore + 1);
         });
     });
 

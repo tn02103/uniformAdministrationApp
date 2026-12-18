@@ -1134,7 +1134,7 @@ export default {
             subject: "Security notice: failed login to your account",
             heading: "Was this you?",
             greeting: "Hello {name},",
-            body: "Your password was entered correctly, but the second factor failed. If this was not you, change your password.",
+            body: "Your password was entered correctly, but the second factor failed repeatedly. If this was not you, change your password.",
             securityNotice: "If you are not able to change your password, please contact your administrator immediately.",
         },
     },

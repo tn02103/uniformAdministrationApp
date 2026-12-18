@@ -1135,7 +1135,7 @@ export default {
             subject: "Sicherheitshinweis: fehlgeschlagene Anmeldung bei Ihrem Konto",
             heading: "Waren Sie das?",
             greeting: "Guten Tag {name},",
-            body: "Ihr Passwort wurde korrekt eingegeben, aber der zweite Faktor ist fehlgeschlagen. Falls Sie das nicht waren, ändern Sie Ihr Passwort.",
+            body: "Ihr Passwort wurde korrekt eingegeben, aber der zweite Faktor ist wiederholt fehlgeschlagen. Falls Sie das nicht waren, ändern Sie Ihr Passwort.",
             securityNotice: "Falls Sie Ihr Passwort nicht ändern können, wenden Sie sich bitte umgehend an Ihren Administrator.",
         },
     },
