@@ -781,6 +781,9 @@ export default {
                 resetPasswordConfirm: "Generate a temporary password for {user}? All active sessions will be terminated.",
                 reset2FA: "Reset 2FA",
                 "reset2FA.notAvailable": "Not yet available",
+                logoutEverywhere: "Log out on all devices",
+                "logoutEverywhere.ownUser": "Use \"Log out from all other devices\" on your profile page",
+                logoutEverywhereConfirm: "Log {user} out on all devices? All active sessions of this user will be ended.",
                 delete: "Delete user {user}",
                 deleteWarning: {
                     header: "Delete user {user}",
@@ -790,10 +793,12 @@ export default {
             success: {
                 deleted: "User deleted successfully",
                 passwordReset: "Temporary password generated",
+                loggedOutEverywhere: "User logged out on all devices",
                 saved: "User updated successfully",
             },
             error: {
                 passwordReset: "Resetting the password failed",
+                logoutEverywhere: "Logging the user out on all devices failed",
                 delete: "Deleting the user failed",
                 create: "Creating the user failed",
                 save: "Updating the user failed",
@@ -1210,7 +1215,13 @@ export default {
             noDevices: "No trusted devices",
             lastUsed: "Last used",
             addedOn: "Added on",
-            logoutAll: "Log out from all devices",
+            logoutOthers: "Log out from all other devices",
+            logoutOthersConfirm: {
+                header: "Log out from all other devices",
+                message: "Are you sure? All other devices will be logged out. You stay logged in on this device.",
+            },
+            logoutOthersSuccess: "Logged out on all other devices",
+            logoutOthersFailed: "The other devices could not be logged out. Please try again.",
             inactive: "Inactive",
         },
         changePassword: {

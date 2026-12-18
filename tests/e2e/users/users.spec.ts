@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/db";
 import { expect } from "playwright/test";
 import { UserAdministrationPage } from "../../_playwrightConfig/pages/admin/user/userAdministration.page";
-import { adminTest, managerTest } from "../../_playwrightConfig/setup";
+import { adminTest, loginOnSecondDevice, managerTest, refreshFromDevice } from "../../_playwrightConfig/setup";
 import { compareSync } from "bcrypt";
+import german from "../../../public/locales/de";
 
 type Fixture = {
     userPage: UserAdministrationPage;
@@ -232,5 +233,55 @@ test.describe('User administration page', () => {
             expect(dbUser?.changePasswordOnLogin).toBe(true);
             expect(compareSync(tempPassword!, dbUser!.password)).toBe(true);
         });
+    });
+
+    test('admin logs a user out on all devices', async ({ userPage, browser, baseURL, staticData }) => {
+        const users = await staticData.data.users();
+        const targetUser = users[1]; // test3 - Verwaltung
+        const targetDevice = await loginOnSecondDevice(browser, baseURL, targetUser.email, staticData.organisationId);
+
+        try {
+            await test.step('target device can refresh before the action', async () => {
+                expect(await refreshFromDevice(targetDevice, baseURL)).toBe(200);
+            });
+
+            await test.step('open offcanvas, click log out on all devices and confirm', async () => {
+                await userPage.btn_openUser(targetUser.username).click();
+                await expect(userPage.oc_heading(targetUser.name)).toBeVisible();
+                await userPage.oc_btn_logoutEverywhere.click();
+                await expect(userPage.messageModal.div_popup).toContainText(targetUser.name);
+                await userPage.messageModal.btn_save.click();
+                await expect(userPage.page.getByText(german.admin.user.success.loggedOutEverywhere)).toBeVisible();
+            });
+
+            await test.step('db: target user has no valid sessions or active refresh tokens, admin is unaffected', async () => {
+                const [targetSessions, targetTokens, adminSessions, auditEntry] = await Promise.all([
+                    prisma.session.count({ where: { userId: targetUser.id, valid: true } }),
+                    prisma.refreshToken.count({ where: { userId: targetUser.id, status: 'active' } }),
+                    prisma.session.count({ where: { userId: users[0].id, valid: true } }),
+                    prisma.auditLog.findFirst({ where: { userId: targetUser.id, action: 'ADMIN_LOGOUT_ALL_DEVICES' } }),
+                ]);
+                expect(targetSessions).toBe(0);
+                expect(targetTokens).toBe(0);
+                expect(adminSessions).toBeGreaterThan(0);
+                expect(auditEntry?.details).toContain(`Admin ${users[0].username}`);
+            });
+
+            await test.step('target device can no longer refresh', async () => {
+                expect(await refreshFromDevice(targetDevice, baseURL)).toBe(401);
+            });
+        } finally {
+            await targetDevice.close();
+        }
+    });
+
+    test('log out on all devices is disabled with a hint for the own user', async ({ userPage, staticData }) => {
+        const users = await staticData.data.users();
+        await userPage.btn_openUser(users[0].username).click();
+        await expect(userPage.oc_heading(users[0].name)).toBeVisible();
+
+        await expect(userPage.oc_btn_logoutEverywhere).toBeDisabled();
+        await userPage.offcanvas.getByTestId('div_logoutEverywhere_ownUser').hover();
+        await expect(userPage.page.getByRole('tooltip')).toHaveText(german.admin.user.actions['logoutEverywhere.ownUser']);
     });
 });

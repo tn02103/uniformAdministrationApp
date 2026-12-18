@@ -782,6 +782,9 @@ export default {
                 resetPasswordConfirm: "Für {user} ein temporäres Passwort generieren? Alle aktiven Sitzungen werden beendet.",
                 reset2FA: "2FA zurücksetzen",
                 "reset2FA.notAvailable": "Noch nicht verfügbar",
+                logoutEverywhere: "Auf allen Geräten abmelden",
+                "logoutEverywhere.ownUser": "Nutzen Sie \"Von allen anderen Geräten abmelden\" auf Ihrer Profilseite",
+                logoutEverywhereConfirm: "{user} auf allen Geräten abmelden? Alle aktiven Sitzungen dieses Benutzers werden beendet.",
                 delete: "Benutzer {user} löschen",
                 deleteWarning: {
                     header: "Nutzer {user} löschen",
@@ -791,10 +794,12 @@ export default {
             success: {
                 deleted: "Nutzer erfolgreich gelöscht",
                 passwordReset: "Temporäres Passwort wurde erstellt",
+                loggedOutEverywhere: "Benutzer wurde auf allen Geräten abgemeldet",
                 saved: "Nutzer erfolgreich aktualisiert",
             },
             error: {
                 passwordReset: "Das Zurücksetzen des Passworts ist fehlgeschlagen",
+                logoutEverywhere: "Das Abmelden des Benutzers auf allen Geräten ist fehlgeschlagen",
                 delete: "Das Löschen des Nutzers ist fehlgeschlagen",
                 create: "Das Anlegen des Nutzers ist fehlgeschlagen",
                 save: "Das Aktualisieren des Nutzers ist fehlgeschlagen",
@@ -1211,7 +1216,13 @@ export default {
             noDevices: "Keine vertrauenswürdigen Geräte",
             lastUsed: "Zuletzt verwendet",
             addedOn: "Hinzugefügt am",
-            logoutAll: "Von allen Geräten abmelden",
+            logoutOthers: "Von allen anderen Geräten abmelden",
+            logoutOthersConfirm: {
+                header: "Von allen anderen Geräten abmelden",
+                message: "Sind Sie sicher? Alle anderen Geräte werden abgemeldet. Auf diesem Gerät bleiben Sie angemeldet.",
+            },
+            logoutOthersSuccess: "Auf allen anderen Geräten abgemeldet",
+            logoutOthersFailed: "Die anderen Geräte konnten nicht abgemeldet werden. Bitte versuchen Sie es erneut.",
             inactive: "Inaktiv",
         },
         changePassword: {

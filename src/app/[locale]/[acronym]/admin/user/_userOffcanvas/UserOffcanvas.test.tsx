@@ -26,12 +26,14 @@ const mockAdminTriggerPasswordReset = vi.hoisted(() => vi.fn());
 const mockUpdateUser = vi.hoisted(() => vi.fn());
 const mockDeleteUser = vi.hoisted(() => vi.fn());
 const mockCreateUser = vi.hoisted(() => vi.fn());
+const mockAdminLogoutUserEverywhere = vi.hoisted(() => vi.fn());
 
 vi.mock("@/dal/user", () => ({
     adminTriggerPasswordReset: mockAdminTriggerPasswordReset,
     updateUser: mockUpdateUser,
     deleteUser: mockDeleteUser,
     createUser: mockCreateUser,
+    adminLogoutUserEverywhere: mockAdminLogoutUserEverywhere,
 }));
 
 // Modal mocks come from vitest/setup-components.tsx — no local vi.mock needed.
@@ -41,6 +43,7 @@ const {
     simpleYesNoModal: mockSimpleYesNoModal,
     showMessageModal: mockShowMessageModal,
     simpleErrorModal: mockSimpleErrorModal,
+    simpleWarningModal: mockSimpleWarningModal,
 } = vi.mocked(useModal)();
 
 describe("<UserOffcanvas />", () => {
@@ -717,6 +720,68 @@ describe("<UserOffcanvas />", () => {
                     );
                 });
             });
+        });
+    });
+
+    describe("adminLogoutUserEverywhere", () => {
+        const renderOffcanvas = (currentUserId?: string) => render(
+            <UserOffcanvas
+                editable={false}
+                user={mockUser}
+                setSelectedUserId={mockSetSelectedUserId}
+                setEditable={mocksetEditable}
+                mutate={mockMutate}
+                currentUserId={currentUserId}
+            />
+        );
+
+        it("asks for confirmation before logging the user out", async () => {
+            const user = userEvent.setup();
+            renderOffcanvas("admin-1");
+
+            await user.click(screen.getByTestId("btn_logoutEverywhere"));
+
+            expect(mockSimpleWarningModal).toHaveBeenCalledWith(expect.objectContaining({
+                header: "admin.user.actions.logoutEverywhere",
+            }));
+            expect(mockAdminLogoutUserEverywhere).not.toHaveBeenCalled();
+        });
+
+        it("calls adminLogoutUserEverywhere with the user id on confirm and shows a success toast", async () => {
+            mockAdminLogoutUserEverywhere.mockResolvedValue(undefined);
+            const user = userEvent.setup();
+            renderOffcanvas("admin-1");
+
+            await user.click(screen.getByTestId("btn_logoutEverywhere"));
+            await (mockSimpleWarningModal as unknown as Mock).mock.calls[0][0].primaryFunction();
+
+            expect(mockAdminLogoutUserEverywhere).toHaveBeenCalledWith({ userId: mockUser.id });
+            expect(toast.success).toHaveBeenCalledWith("admin.user.success.loggedOutEverywhere");
+        });
+
+        it("shows an error modal when the action fails", async () => {
+            mockAdminLogoutUserEverywhere.mockRejectedValue(new Error("failed"));
+            const user = userEvent.setup();
+            renderOffcanvas("admin-1");
+
+            await user.click(screen.getByTestId("btn_logoutEverywhere"));
+            await (mockSimpleWarningModal as unknown as Mock).mock.calls[0][0].primaryFunction();
+
+            expect(mockSimpleErrorModal).toHaveBeenCalledWith(
+                expect.objectContaining({ header: "admin.user.error.logoutEverywhere" })
+            );
+        });
+
+        it("is disabled with an info tooltip for the admin's own user", async () => {
+            const user = userEvent.setup();
+            renderOffcanvas(mockUser.id);
+
+            const button = screen.getByTestId("btn_logoutEverywhere");
+            expect(button).toBeDisabled();
+
+            await user.hover(screen.getByTestId("div_logoutEverywhere_ownUser"));
+            expect(await screen.findByText("admin.user.actions.logoutEverywhere.ownUser")).toBeInTheDocument();
+            expect(mockSimpleWarningModal).not.toHaveBeenCalled();
         });
     });
 

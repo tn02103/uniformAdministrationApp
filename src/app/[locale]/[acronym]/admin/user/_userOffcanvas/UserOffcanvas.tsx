@@ -6,7 +6,7 @@ import { InputFormField } from "@/components/fields/InputFormField";
 import { SelectFormField } from "@/components/fields/SelectFormField";
 import { ToggleFormField } from "@/components/fields/ToggleFormField";
 import { useModal } from "@/components/modals/modalProvider";
-import { adminTriggerPasswordReset, createUser, deleteUser, updateUser } from "@/dal/user";
+import { adminLogoutUserEverywhere, adminTriggerPasswordReset, createUser, deleteUser, updateUser } from "@/dal/user";
 import { AuthRole } from "@/lib/AuthRoles";
 import { useI18n } from "@/lib/locales/client";
 import { SAFormHandler } from "@/lib/SAFormHandler";
@@ -48,6 +48,9 @@ export type Props = {
  * - **Reset Password**: opens a `simpleYesNoModal` to confirm the action, then calls
  *   `adminTriggerPasswordReset`. On success displays the one-time temp password in a message
  *   modal; on failure shows an error modal.
+ * - **Log out on all devices**: opens a `simpleWarningModal` to confirm the action, then calls
+ *   `adminLogoutUserEverywhere`. Disabled with a tooltip for the admin's own user, who uses
+ *   "Log out from all other devices" on the profile page instead.
  * - **Reset 2FA**: button is rendered but permanently disabled (not yet implemented).
  *
  * Form behaviour:
@@ -188,6 +191,27 @@ export const UserOffcanvas = ({
             },
         });
     }, [isNewUser, user, modal, t, showTempPasswordModal]);
+
+    const handleLogoutEverywhere = useCallback(() => {
+        if (isNewUser || !user) return;
+
+        modal?.simpleWarningModal({
+            header: t('admin.user.actions.logoutEverywhere'),
+            message: t('admin.user.actions.logoutEverywhereConfirm', { user: user.name }),
+            primaryOption: t('admin.user.actions.logoutEverywhere'),
+            primaryFunction: async () => {
+                try {
+                    await adminLogoutUserEverywhere({ userId: user.id });
+                    toast.success(t('admin.user.success.loggedOutEverywhere'));
+                } catch {
+                    modal?.simpleErrorModal({
+                        header: t('admin.user.error.logoutEverywhere'),
+                        message: t('admin.user.error.logoutEverywhere'),
+                    });
+                }
+            },
+        });
+    }, [isNewUser, user, modal, t]);
 
     const handleDelete = async () => {
         if (isNewUser || !user) return;
@@ -346,6 +370,34 @@ export const UserOffcanvas = ({
                                 >
                                     {t('admin.user.actions.resetPassword')}
                                 </Button>
+                            </Col>
+                            <Col xs="auto">
+                                {isOwnRecord ? (
+                                    <OverlayTrigger
+                                        placement="top"
+                                        overlay={<Tooltip>{t('admin.user.actions.logoutEverywhere.ownUser')}</Tooltip>}
+                                    >
+                                        <span className="d-inline-block" data-testid="div_logoutEverywhere_ownUser">
+                                            <Button
+                                                type="button"
+                                                variant="outline-danger"
+                                                disabled
+                                                data-testid="btn_logoutEverywhere"
+                                            >
+                                                {t('admin.user.actions.logoutEverywhere')}
+                                            </Button>
+                                        </span>
+                                    </OverlayTrigger>
+                                ) : (
+                                    <Button
+                                        type="button"
+                                        variant="outline-danger"
+                                        onClick={handleLogoutEverywhere}
+                                        data-testid="btn_logoutEverywhere"
+                                    >
+                                        {t('admin.user.actions.logoutEverywhere')}
+                                    </Button>
+                                )}
                             </Col>
                             <Col xs="auto">
                                 <OverlayTrigger

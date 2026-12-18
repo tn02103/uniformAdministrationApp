@@ -1,5 +1,8 @@
 "use client";
 
+import { useModal } from "@/components/modals/modalProvider";
+import { userLogoutOtherDevices } from "@/dal/auth";
+import { toast } from "react-toastify";
 import { useScopedI18n } from "@/lib/locales/client";
 import type { OwnProfileData } from "@/dataFetcher/profile";
 import { TooltipActionButton } from "@/components/Buttons/TooltipIconButton";
@@ -14,13 +17,30 @@ type Props = {
 /**
  * Displays the list of trusted devices associated with the user's account.
  *
- * Edit, delete, and "log out from all devices" actions are present as
- * placeholders pending future implementation.
+ * "Log out from all other devices" asks for confirmation, then ends all sessions
+ * of the user except the current one. Edit and delete actions are placeholders
+ * pending future implementation.
  *
  * @param devices - Array of trusted device records to display.
  */
 export const DevicesSection = ({ devices }: Props) => {
     const t = useScopedI18n("profile.devices");
+    const modal = useModal();
+
+    const handleLogoutOthers = () => modal.simpleWarningModal({
+        header: t("logoutOthersConfirm.header"),
+        message: t("logoutOthersConfirm.message"),
+        primaryOption: t("logoutOthers"),
+        primaryFunction: async () => {
+            try {
+                await userLogoutOtherDevices();
+                toast.success(t("logoutOthersSuccess"));
+            } catch (error) {
+                console.error("Logout from all other devices failed:", error);
+                toast.error(t("logoutOthersFailed"));
+            }
+        },
+    });
 
     return (
         <div className="card mb-4" data-testid="section-devices">
@@ -29,10 +49,10 @@ export const DevicesSection = ({ devices }: Props) => {
                 <button
                     type="button"
                     className="btn btn-outline-danger btn-sm"
-                    disabled
-                    onClick={() => {}}
+                    data-testid="btn_logoutOthers"
+                    onClick={handleLogoutOthers}
                 >
-                    {t("logoutAll")}
+                    {t("logoutOthers")}
                 </button>
             </div>
             <div className="card-body">

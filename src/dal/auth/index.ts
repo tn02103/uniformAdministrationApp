@@ -7,6 +7,7 @@ import { Login } from "./login";
 import { LoginMfa } from "./login/mfaStep";
 import { ResendLoginEmailCode } from "./login/resendEmailCode";
 import { logout } from "./logout";
+import { logoutOtherDevices } from "./logoutOtherDevices";
 import { changePassword } from "./password/changePassword";
 import { forcedChangePassword as _forcedChangePassword } from "./password/forcedChangePassword";
 import { getOwnProfileData as getProfileData } from "./profile/get";
@@ -18,6 +19,7 @@ export const userLogin = Login;
 export const userLoginMfa = LoginMfa;
 export const resendLoginEmailCode = ResendLoginEmailCode;
 export const userLogout = logout;
+export const userLogoutOtherDevices = logoutOtherDevices;
 
 export const addTwoFactorApp = add;
 export const verifyTwoFactorAuthApp = verify;
