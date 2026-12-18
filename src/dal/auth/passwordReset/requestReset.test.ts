@@ -24,6 +24,10 @@ vi.mock("next/server", () => ({
     userAgent: vi.fn().mockReturnValue({}),
 }));
 
+vi.mock("@/lib/siteUrl", () => ({
+    getSiteUrl: vi.fn().mockResolvedValue("https://uniform.example.org"),
+}));
+
 vi.mock("crypto", async (importOriginal) => {
     const actual = await importOriginal<typeof import("crypto")>();
     return {
@@ -145,7 +149,7 @@ describe("requestPasswordReset", () => {
         await requestPasswordReset(validInput);
         expect(mockSendPasswordResetEmail).toHaveBeenCalledWith(
             expect.objectContaining({ id: "user-123" }),
-            expect.stringContaining("/reset-password?token=")
+            `https://uniform.example.org/de/reset-password?token=${Buffer.alloc(32, "a").toString("base64url")}`
         );
     });
 
