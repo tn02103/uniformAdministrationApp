@@ -1,8 +1,7 @@
 import { isToday, runServerActionTest } from "@/dal/_helper/testHelper";
-import { staticData,  } from "../../../../vitest/setup-dal-integration";
+import { staticData } from "../../../../vitest/setup-dal-integration";
 import { markDeleted } from "./delete";
 import { prisma } from "@/lib/db";
-
 const groupId = staticData.ids.materialGroupIds[1];
 describe('validate deletion', () => {
     afterAll(async () => staticData.cleanup.materialConfig());
@@ -44,7 +43,7 @@ describe('validate deletion', () => {
     it('delets group', async () => {
         const groupList = await prisma.materialGroup.findMany({
             where: {
-                fk_assosiation: staticData.fk_assosiation,
+                organisationId: staticData.organisationId,
             },
             orderBy: { description: 'asc' }
         });
@@ -57,7 +56,7 @@ describe('validate deletion', () => {
     it('updates sortOrders of others', async () => {
         const groupList = await prisma.materialGroup.findMany({
             where: {
-                fk_assosiation: staticData.fk_assosiation,
+                organisationId: staticData.organisationId,
             },
             orderBy: { description: 'asc' }
         });

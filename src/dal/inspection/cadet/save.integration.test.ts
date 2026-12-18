@@ -1,7 +1,7 @@
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { CadetInspectionFormSchema } from "@/zod/deficiency";
-import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { saveCadetInspection } from "./save";
 import dayjs from "@/lib/dayjs";
 
@@ -15,12 +15,12 @@ describe('saveCadetInspection Integration Tests', () => {
     beforeAll(async () => {
         global.__ROLE__ = AuthRole.inspector;
         global.__USERNAME__ = 'aabb';
-        global.__ASSOSIATION__ = data.assosiation.id;
+        global.__ORGANISATION__ = data.organisation.id;
     });
     afterAll(() => {
         global.__ROLE__ = undefined;
         global.__USERNAME__ = undefined;
-        global.__ASSOSIATION__ = undefined;
+        global.__ORGANISATION__ = undefined;
     })
 
     beforeEach(async () => {
@@ -119,7 +119,7 @@ describe('saveCadetInspection Integration Tests', () => {
             const deficiencies = await prisma.deficiency.findMany({
                 where: {
                     description: "This should fail",
-                    type: { fk_assosiation: data.assosiation.id }
+                    type: { organisationId: data.organisation.id }
                 }
             });
 
@@ -187,7 +187,7 @@ describe('saveCadetInspection Integration Tests', () => {
                 where: {
                     fk_deficiencyType: ids.deficiencyTypeIds[0],
                     comment: "Integration test uniform deficiency",
-                    type: { fk_assosiation: data.assosiation.id }
+                    type: { organisationId: data.organisation.id }
                 }
             });
 
@@ -231,7 +231,7 @@ describe('saveCadetInspection Integration Tests', () => {
                 where: {
                     fk_deficiencyType: ids.deficiencyTypeIds[3],
                     comment: "Integration test material deficiency 1",
-                    type: { fk_assosiation: data.assosiation.id }
+                    type: { organisationId: data.organisation.id }
                 }
             });
 
@@ -274,7 +274,7 @@ describe('saveCadetInspection Integration Tests', () => {
                 where: {
                     fk_deficiencyType: ids.deficiencyTypeIds[2],
                     comment: "Integration test cadet-uniform deficiency 2",
-                    type: { fk_assosiation: data.assosiation.id }
+                    type: { organisationId: data.organisation.id }
                 }
             });
 
@@ -382,7 +382,7 @@ describe('saveCadetInspection Integration Tests', () => {
 
     // Group 4: Association Security
     describe('Association Security', () => {
-        const {data: otherData} = wrongAssosiation;
+        const {data: otherData} = wrongOrganisation;
 
         const otherCadetId: string = otherData.cadets[1].id;
         const otherDeficiencyId: string = otherData.deficiencies[1].id!;
@@ -423,7 +423,7 @@ describe('saveCadetInspection Integration Tests', () => {
             });
 
             expect(createdDeficiencies).toHaveLength(1);
-            expect(createdDeficiencies[0].type.fk_assosiation).toBe(data.assosiation.id);
+            expect(createdDeficiencies[0].type.organisationId).toBe(data.organisation.id);
         });
 
         it('should not resolve deficiencies from other associations', async () => {

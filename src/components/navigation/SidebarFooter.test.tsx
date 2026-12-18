@@ -1,45 +1,24 @@
-import { logout } from '@/actions/auth';
-import { vi, type MockedFunction, type Mock } from 'vitest';
-import { fireEvent, getByRole, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, getByRole, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useRouter } from 'next/navigation';
-import { mutate } from 'swr';
+import { useAuth } from '@/lib/auth';
 import { useSessionStorage } from 'usehooks-ts';
 import { useModal } from '../modals/modalProvider';
 import { useSidebarContext } from './Sidebar';
 import { SidebarFooter } from './SidebarFooter';
-import { LOCAL_AUTH_KEY } from '@/lib/storageTypes';
 
 // Mock all dependencies
 vi.mock('./Sidebar', () => ({
     useSidebarContext: vi.fn(),
 }));
 
-vi.mock('@/actions/auth', () => ({
-    logout: vi.fn(),
+vi.mock('@/lib/auth', () => ({
+    useAuth: vi.fn(),
 }));
 
-vi.mock('swr', () => ({
-    mutate: vi.fn(),
-    useSWR: vi.fn(),
-}));
-
-// Mock localStorage
-const mockLocalStorage = {
-    getItem: vi.fn(),
-    setItem: vi.fn(),
-};
-Object.defineProperty(window, 'localStorage', {
-    value: mockLocalStorage,
-});
-
-
-const mockUseSidebarContext = useSidebarContext as MockedFunction<typeof useSidebarContext>;
-const mockUseModal = useModal as MockedFunction<typeof useModal>;
-const mockLogout = logout as MockedFunction<typeof logout>;
-const mockUseRouter = useRouter as MockedFunction<typeof useRouter>;
-const mockUseSessionStorage = useSessionStorage as MockedFunction<typeof useSessionStorage>;
-const mockMutate = mutate as MockedFunction<typeof mutate>;
+const mockUseSidebarContext = vi.mocked(useSidebarContext);
+const mockUseModal = vi.mocked(useModal);
+const mockUseAuth = vi.mocked(useAuth);
+const mockUseSessionStorage = vi.mocked(useSessionStorage);
 
 describe('SidebarFooter', () => {
     const defaultProps = {
@@ -56,27 +35,17 @@ describe('SidebarFooter', () => {
         isMobile: false,
     };
 
-    const defaultRouter = {
-        push: vi.fn(),
-        back: vi.fn(),
-        forward: vi.fn(),
-        refresh: vi.fn(),
-        replace: vi.fn(),
-        prefetch: vi.fn(),
-    };
-
     let user: ReturnType<typeof userEvent.setup>;
-    let setSidebarFixed: Mock;
+    let setSidebarFixed: any;
+    let mockLogout: ReturnType<typeof vi.fn<() => Promise<void>>>;
 
     beforeEach(() => {
         vi.clearAllMocks();
         user = userEvent.setup();
         setSidebarFixed = vi.fn();
+        mockLogout = vi.fn().mockResolvedValue(undefined);
         mockUseSidebarContext.mockReturnValue(defaultSidebarContext);
-         
-        mockUseRouter.mockReturnValue(defaultRouter as any);
-        mockLogout.mockResolvedValue(undefined);
-        mockLocalStorage.getItem.mockReturnValue(JSON.stringify({ authToken: 'test-token', lastLogin: new Date() }));
+        mockUseAuth.mockReturnValue({ logout: mockLogout, isAuthenticated: true, isRefreshing: false, refreshToken: vi.fn(), onLoginSuccess: vi.fn(), lastAccessTokenRefresh: { lastSuccess: null, lastTry: null, state: 'initial' } });
         mockUseSessionStorage.mockReturnValue([true, setSidebarFixed, vi.fn()]);
     });
 
@@ -279,7 +248,7 @@ describe('SidebarFooter', () => {
     });
 
     describe('Logout Functionality', () => {
-        test('calls logout action', async () => {
+        test('calls logout from useAuth', async () => {
             render(<SidebarFooter {...defaultProps} />);
 
             const menu = screen.getByTestId('btn_user_dropdown');
@@ -288,67 +257,6 @@ describe('SidebarFooter', () => {
             const logoutButton = screen.getByTestId('btn_logout');
             await user.click(logoutButton);
             expect(mockLogout).toHaveBeenCalled();
-        });
-
-        test('clears localStorage', async () => {
-            render(<SidebarFooter {...defaultProps} />);
-
-            const menu = screen.getByTestId('btn_user_dropdown');
-            await user.click(menu);
-
-            const logoutButton = screen.getByTestId('btn_logout');
-            await user.click(logoutButton);
-
-            await waitFor(() => {
-                expect(mockLocalStorage.setItem).toHaveBeenCalledWith(
-                    LOCAL_AUTH_KEY,
-                    JSON.stringify({ authToken: undefined, lastLogin: undefined })
-                );
-            });
-        });
-
-        test('navigates to login', async () => {
-            render(<SidebarFooter {...defaultProps} />);
-
-            const menu = screen.getByTestId('btn_user_dropdown');
-            await user.click(menu);
-
-            const logoutButton = screen.getByTestId('btn_logout');
-            await user.click(logoutButton);
-
-            await waitFor(() => {
-                expect(defaultRouter.push).toHaveBeenCalledWith('/login');
-            });
-        });
-
-        test('mutates SWR cache', async () => {
-            render(<SidebarFooter {...defaultProps} />);
-
-            const menu = screen.getByTestId('btn_user_dropdown');
-            await user.click(menu);
-
-            const logoutButton = screen.getByTestId('btn_logout');
-            await user.click(logoutButton);
-
-            await waitFor(() => {
-                expect(mockMutate).toHaveBeenCalledWith(expect.any(Function), undefined);
-            });
-        });
-
-        test('handles localStorage edge cases', async () => {
-            mockLocalStorage.getItem.mockReturnValue(null);
-            render(<SidebarFooter {...defaultProps} />);
-
-            const menu = screen.getByTestId('btn_user_dropdown');
-            await user.click(menu);
-
-            const logoutButton = screen.getByTestId('btn_logout');
-            await user.click(logoutButton);
-
-            // Should not throw error when localStorage item doesn't exist
-            await waitFor(() => {
-                expect(mockLogout).toHaveBeenCalled();
-            });
         });
     });
 

@@ -5,7 +5,7 @@
 export const LOCAL_AUTH_KEY = "local_auth_key";
 
 export type AuthItem = {
-    assosiationId: string;
+    organisationId: string;
     authToken?: string;
     lastLogin?: Date;
     deviceId: string;

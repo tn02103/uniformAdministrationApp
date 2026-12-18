@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { runServerActionTest } from "../../_helper/testHelper";
 import { getInspectionsByCadet } from "./getHistory";
 import { CadetInspectionHistoryRow } from "@/types/inspectionTypes";
@@ -114,23 +114,23 @@ describe('getInspectionsByCadet', () => {
 
     describe('org isolation', () => {
         it('rejects a request when the cadet belongs to a different organisation', async () => {
-            // Switch session to wrongAssosiation; cadet[0] belongs to staticData's org → validator rejects
-            global.__ASSOSIATION__ = wrongAssosiation.fk_assosiation;
+            // Switch session to wrongOrganisation; cadet[0] belongs to staticData's org → validator rejects
+            global.__ORGANISATION__ = wrongOrganisation.organisationId;
             const { success } = await runServerActionTest(
                 getInspectionsByCadet({ cadetId: ids.cadetIds[0] })
             );
-            global.__ASSOSIATION__ = staticData.fk_assosiation;
+            global.__ORGANISATION__ = staticData.organisationId;
 
             expect(success).toBeFalsy();
         });
 
         it('does not return inspections from another organisation when querying own cadet', async () => {
-            // A cadet from wrongAssosiation should not see staticData inspections
-            global.__ASSOSIATION__ = wrongAssosiation.fk_assosiation;
+            // A cadet from wrongOrganisation should not see staticData inspections
+            global.__ORGANISATION__ = wrongOrganisation.organisationId;
             const { success, result } = await runServerActionTest(
-                getInspectionsByCadet({ cadetId: wrongAssosiation.ids.cadetIds[0] })
+                getInspectionsByCadet({ cadetId: wrongOrganisation.ids.cadetIds[0] })
             );
-            global.__ASSOSIATION__ = staticData.fk_assosiation;
+            global.__ORGANISATION__ = staticData.organisationId;
 
             expect(success).toBeTruthy();
             const rows = result as CadetInspectionHistoryRow[];

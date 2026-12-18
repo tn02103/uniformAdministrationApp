@@ -12,7 +12,7 @@ import { createResignationProcessSchema, CreateResignationProcessInput } from "@
 export const __unsecuredProcessCadetEquipmentReturn = async (
     client: Prisma.TransactionClient,
     cadetId: string,
-    assosiation: string,
+    organisationId: string,
     username: string,
     selectedUniformIds: string[],
     selectedMaterialIds: string[],
@@ -26,7 +26,7 @@ export const __unsecuredProcessCadetEquipmentReturn = async (
                 uniform: {
                     is: {
                         id: { in: selectedUniformIds },
-                        type: { fk_assosiation: assosiation },
+                        type: { organisationId },
                         recdelete: null,
                     },
                 },
@@ -44,7 +44,7 @@ export const __unsecuredProcessCadetEquipmentReturn = async (
                 material: {
                     is: {
                         id: { in: selectedMaterialIds },
-                        materialGroup: { fk_assosiation: assosiation },
+                        materialGroup: { organisationId },
                     },
                 },
                 fk_cadet: cadetId,
@@ -59,7 +59,7 @@ export const __unsecuredProcessCadetEquipmentReturn = async (
         where: {
             fk_cadet: cadetId,
             dateResolved: null,
-            type: { fk_assosiation: assosiation },
+            type: { organisationId },
         },
         data: {
             dateResolved: now,
@@ -89,11 +89,11 @@ export const create = (data: CreateResignationProcessInput) =>
             cadetId: data.cadetId,
             resignationProcessTemplateId: data.resignationProcessTemplateId,
         }
-    ).then(([{ assosiation, username }, { cadetId, resignationProcessTemplateId, inspectorComment, preCheckedItemIds, finished, selectedUniformIds, selectedMaterialIds }]) =>
+    ).then(([{ organisationId, username }, { cadetId, resignationProcessTemplateId, inspectorComment, preCheckedItemIds, finished, selectedUniformIds, selectedMaterialIds }]) =>
         prisma.$transaction(async (client) => {
             const now = new Date();
-            const config = await client.assosiationConfiguration.findUniqueOrThrow({
-                where: { assosiationId: assosiation },
+            const config = await client.organisationConfiguration.findUniqueOrThrow({
+                where: { organisationId },
                 select: { resignationProcessEnabled: true, anonymizationMode: true },
             });
             if (!config.resignationProcessEnabled) {
@@ -101,7 +101,7 @@ export const create = (data: CreateResignationProcessInput) =>
             }
 
             const cadet = await client.cadet.findUniqueOrThrow({
-                where: { id: cadetId, fk_assosiation: assosiation, deletedAt: null },
+                where: { id: cadetId, organisationId, deletedAt: null },
             });
 
             if (cadet.status !== CadetStatus.ACTIVE) {
@@ -109,7 +109,7 @@ export const create = (data: CreateResignationProcessInput) =>
             }
 
             const checklistItems = await client.resignationChecklistItemTemplate.findMany({
-                where: { processTemplateId: resignationProcessTemplateId, fk_assosiation: assosiation },
+                where: { processTemplateId: resignationProcessTemplateId, organisationId },
             });
 
             const validPreCheckedItemIds = (preCheckedItemIds ?? []).filter((id) =>
@@ -122,7 +122,7 @@ export const create = (data: CreateResignationProcessInput) =>
             await __unsecuredProcessCadetEquipmentReturn(
                 client,
                 cadetId,
-                assosiation,
+                organisationId,
                 username,
                 selectedUniformIds ?? [],
                 selectedMaterialIds ?? [],
@@ -132,7 +132,7 @@ export const create = (data: CreateResignationProcessInput) =>
                 data: {
                     cadetId,
                     templateId: resignationProcessTemplateId,
-                    fk_assosiation: assosiation,
+                    organisationId,
                     inspectorComment: inspectorComment ?? null,
                     finishedAt: isFinished ? now : null,
                     checklistItems: {
@@ -153,7 +153,7 @@ export const create = (data: CreateResignationProcessInput) =>
             });
 
             await client.cadet.update({
-                where: { id: cadetId, fk_assosiation: assosiation, deletedAt: null },
+                where: { id: cadetId, organisationId, deletedAt: null },
                 data: {
                     status: isFinished ? CadetStatus.RESIGNED : CadetStatus.RESIGNING,
                     resignedAt: now,
@@ -161,10 +161,10 @@ export const create = (data: CreateResignationProcessInput) =>
             });
 
             if (isFinished && config.anonymizationMode === AnonymizationMode.IMMEDIATELY) {
-                await __unsecuredAnonymizeCadet(cadetId, assosiation, client);
+                await __unsecuredAnonymizeCadet(cadetId, organisationId, client);
                 // reload so the cleared inspectorComment is not returned to the caller
                 return client.resignationProcess.findUniqueOrThrow({
-                    where: { id: resignationProcess.id, fk_assosiation: assosiation },
+                    where: { id: resignationProcess.id, organisationId },
                 });
             }
 

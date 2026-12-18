@@ -49,6 +49,8 @@ export default {
             changePosition: "Position wechseln",
             changePassword: "Passwort ändern",
             ok: "Verstanden",
+            close: "Schließen",
+            reset: "Zurücksetzen",
             startInspection: "Inspektion Starten",
         },
         cadet: {
@@ -165,11 +167,13 @@ export default {
             },
             string: {
                 required: "Bitte ausfüllen",
+                emailValidation: "Bitte eine gültige E-Mail Adresse eingeben",
                 maxLength: "Es sind höchtens {value} Zeichen erlaubt",
                 lengthRequired: "Es wird eine Länge von {value} benötigt",
                 noSpecialChars: "Es dürfen keine Sonderzeichen genutzt werden",
                 commentValidation: "Nicht alle Zeichen die Sie genutzt haben sind erlaubt",
                 descriptionPattern: "Nur die Sonderzeichen -_ sind erlaubt",
+                numeric: "Es sind nur Zahlen erlaubt",
             },
             actions: {
                 changeSortorder: "Beim ändern der Reihnfolge ist ein unbekannter Fehler aufgetreten.",
@@ -193,6 +197,12 @@ export default {
                     pattern: "Der Nutzername darf keine Sonder oder Leerzeichen beinhalten",
                     duplicate: "Der Nutzername wird bereits von einem anderen Nutzer benutzt",
                 },
+                email: {
+                    duplicate: "Die E-Mail Adresse wird bereits von einem anderen Nutzer benutzt",
+                },
+                name: {
+                    pattern: "Der Name darf keine Sonderzeichen oder Zahlen beinhalten",
+                }
             },
             custom: {
                 nameDuplication: {
@@ -223,7 +233,15 @@ export default {
                     code: {
                         duplication: "Der Code wird bereits von einem anderen Redirect ihrer/ oder einer anderen Organisation benutzt.",
                     },
-                }
+                },
+                auth: {
+                    "2fa.appNameNotUnique": "Der Name wird bereits von einer ihrer anderen 2FA Apps benutzt",
+                    invalidCurrentPassword: "Das aktuelle Passwort ist falsch.",
+                    password: {
+                        mismatch: "Die Passwörter stimmen nicht überein",
+                    },
+
+                },
             },
         },
         success: {
@@ -242,14 +260,73 @@ export default {
     login: {
         header: "Login",
         label: {
-            assosiation: "Verein",
+            organisation: "Verein",
+            identifier: "E-Mail oder Nutzername",
             username: "Nutzername",
             password: "Password",
-            login: "Anmelden"
+            twoFactorCode: "2FA Code",
+            login: "Anmelden",
+            forgotPassword: "Passwort vergessen?",
+            mfaMethod: "Zweiter Faktor",
+            mfaMethodEmail: "Code per E-Mail",
+            mfaMethodTotp: "Authenticator-App: {name}",
+            resendCode: "Neuen Code senden",
+            backToLogin: "Zurück zum Login",
+        },
+        info: {
+            emailCodeSent: "Wir haben Ihnen einen Code per E-Mail gesendet. Er ist 10 Minuten gültig.",
+            totpCode: "Geben Sie den Code aus Ihrer Authenticator-App ein.",
+            codeResent: "Ein neuer Code wurde gesendet.",
         },
         error: {
             unknown: "Der Loginversuch ist fehlgeschlagen, bitte versuchen Sie es erneut.",
-            failed: "Nutzername oder Passwort sind ungültig"
+            failed: "Nutzername oder Passwort sind ungültig",
+            wrongCode: "Der Code ist ungültig.",
+            challengeClosed: "Ihre Anmeldung ist abgelaufen oder wurde abgebrochen. Bitte melden Sie sich erneut an.",
+            userBlocked: "Ihr Zugang wurde gesperrt. Bitte kontaktieren Sie den Administrator.",
+            tooManyRequests: "Zu viele fehlgeschlagene Loginversuche. Bitte versuchen Sie es später erneut.",
+        },
+    },
+    forgotPassword: {
+        header: "Passwort zurücksetzen",
+        label: {
+            organisation: "Verein",
+            email: "E-Mail-Adresse",
+            submit: "Link senden",
+        },
+        success: "Falls ein Konto mit dieser E-Mail-Adresse existiert, wurde ein Reset-Link gesendet.",
+        error: {
+            unknown: "Ein Fehler ist aufgetreten. Bitte versuche es erneut.",
+            tooManyRequests: "Zu viele Versuche. Bitte versuche es später erneut.",
+        },
+    },
+    forcedPasswordChange: {
+        header: "Passwort ändern erforderlich",
+        description: "Du musst dein Passwort ändern, bevor du fortfahren kannst.",
+        label: {
+            submit: "Passwort ändern",
+        },
+        success: "Passwort erfolgreich geändert.",
+        error: {
+            unknown: "Ein Fehler ist aufgetreten. Bitte versuche es erneut.",
+            tooManyRequests: "Zu viele Versuche. Bitte versuche es später erneut.",
+        },
+    },
+    resetPassword: {
+        header: "Neues Passwort festlegen",
+        label: {
+            newPassword: "Neues Passwort",
+            confirmPassword: "Passwort bestätigen",
+            submit: "Passwort zurücksetzen",
+            login: "Zum Login",
+            requestNewLink: "Neuen Reset-Link anfordern",
+        },
+        success: "Passwort erfolgreich zurückgesetzt. Du kannst dich jetzt anmelden.",
+        error: {
+            tokenInvalid: "Dieser Reset-Link ist ungültig, abgelaufen oder wurde bereits verwendet.",
+            passwordMismatch: "Die Passwörter stimmen nicht überein.",
+            unknown: "Ein Fehler ist aufgetreten. Bitte versuche es erneut.",
+            tooManyRequests: "Zu viele Versuche. Bitte versuche es später erneut.",
         },
     },
     notFound: {
@@ -569,6 +646,7 @@ export default {
             },
             dashboard: "Dashboard",
             redirects: "Weiterleitungen",
+            profile: "Profil"
         },
     },
     redirects: {
@@ -584,7 +662,7 @@ export default {
     admin: {
         uniform: {
             header: "Uniformadministration",
-            changeSizelistWarning: "Beim Ändern der ausgewählten Größenliste, kann bei Uniformteilen dieser Generation die Information der Größe verlohren gehen",
+            changeSizelistWarning: "Beim Ändern der ausgewählten Größenliste, kann bei Uniformteilen dieser Generation die Information der Größe verloren gehen",
             type: {
                 deleteModal: {
                     header: "Uniformtyp \"{type}\" löschen",
@@ -684,20 +762,53 @@ export default {
         user: {
             header: {
                 page: "Nutzerübersicht",
+            },
+            label: {
+                email: "E-Mail",
                 username: "Nutzername",
                 name: "Name",
-                role: "Role",
+                role: "Rolle",
                 status: "Status",
+                password: "Passwort",
+                activeStatus: "Aktiv",
             },
-            deleteWarning: {
-                header: "Nutzer {user} löschen",
-                message: "Soll der Nutzer wirklich gelöscht werden",
+            role: {
+                selfChange: {
+                    disabled: "Sie können Ihre eigene Rolle nicht ändern. Bitten Sie einen anderen Administrator, dies zu tun.",
+                },
+            },
+            actions: {
+                resetPassword: "Passwort zurücksetzen",
+                resetPasswordConfirm: "Für {user} ein temporäres Passwort generieren? Alle aktiven Sitzungen werden beendet.",
+                reset2FA: "2FA zurücksetzen",
+                "reset2FA.notAvailable": "Noch nicht verfügbar",
+                logoutEverywhere: "Auf allen Geräten abmelden",
+                "logoutEverywhere.ownUser": "Nutzen Sie \"Von allen anderen Geräten abmelden\" auf Ihrer Profilseite",
+                logoutEverywhereConfirm: "{user} auf allen Geräten abmelden? Alle aktiven Sitzungen dieses Benutzers werden beendet.",
+                delete: "Benutzer {user} löschen",
+                deleteWarning: {
+                    header: "Nutzer {user} löschen",
+                    message: "Soll der Nutzer wirklich gelöscht werden",
+                },
+            },
+            success: {
+                deleted: "Nutzer erfolgreich gelöscht",
+                passwordReset: "Temporäres Passwort wurde erstellt",
+                loggedOutEverywhere: "Benutzer wurde auf allen Geräten abgemeldet",
+                saved: "Nutzer erfolgreich aktualisiert",
             },
             error: {
-                changePassword: "Das Ändern des Passworts ist fehlgeschlagen",
+                passwordReset: "Das Zurücksetzen des Passworts ist fehlgeschlagen",
+                logoutEverywhere: "Das Abmelden des Benutzers auf allen Geräten ist fehlgeschlagen",
+                delete: "Das Löschen des Nutzers ist fehlgeschlagen",
+                create: "Das Anlegen des Nutzers ist fehlgeschlagen",
+                save: "Das Aktualisieren des Nutzers ist fehlgeschlagen",
             },
-            saved: "Nutzer erfolgreich aktualisiert",
-            created: "Nutzer erfolgreich erstellt",
+            tempPassword: {
+                label: "Das temporäre Passwort lautet:",
+                warning: "Dieses Passwort wird nur einmal angezeigt. Bitte notieren Sie es.",
+                copyPassword: "Passwort in Zwischenablage kopieren",
+            },
         },
         deficiency: {
             disabled: "deaktiviert am: ",
@@ -732,6 +843,26 @@ export default {
         },
         settings: {
             header: "Einstellungen",
+            twoFactorAuth: {
+                header: "Zwei-Faktor-Authentifizierung",
+                twoFactorAuthRule: "Regel für die Zwei-Faktor-Authentifizierung",
+                rules: {
+                    optional: {
+                        label: "Optional",
+                        description: "Jeder Benutzer kann die Zwei-Faktor-Authentifizierung selbst aktivieren oder deaktivieren.",
+                    },
+                    administrators: {
+                        label: "Pflicht für Administratoren",
+                        description: "Benutzer mit der Rolle Administrator müssen die Zwei-Faktor-Authentifizierung verwenden. Für alle anderen ist sie optional.",
+                    },
+                    required: {
+                        label: "Pflicht für alle",
+                        description: "Alle Benutzer müssen die Zwei-Faktor-Authentifizierung verwenden.",
+                    },
+                },
+                success: "Die Regel für die Zwei-Faktor-Authentifizierung wurde gespeichert.",
+                error: "Die Regel für die Zwei-Faktor-Authentifizierung konnte nicht gespeichert werden.",
+            },
             anonymization: {
                 header: "Anonymisierungsrichtlinie",
                 resignationProcessEnabled: "Austrittsprozess aktiviert",
@@ -941,7 +1072,7 @@ export default {
                     header: "Withdraw uniform part",
                     message: "Are you sure you want to withdraw the uniform part {type} {number}?"
                 },
-            },      
+            },
         },
         dangerConfirmation: {
             confirmation: {
@@ -952,34 +1083,6 @@ export default {
                 },
             },
         },
-        changePassword: {
-            header: {
-                change: "Passwort von {user} ändern",
-                create: "Bitte geben Sie ein Passwort ein",
-            },
-            requirement: {
-                message: "Das Passwort muss die folgenden Anforderungen erfüllen:",
-                1: "mindestens 8 Zeichen",
-                2: "große und kleine Zeichen",
-                3: "mindestens eine Zahl",
-            },
-            label: {
-                password: "Passwort",
-                confirmation: "Passwort wiederholen",
-            },
-            error: {
-                password: {
-                    required: "Bitte ein Passwort eingeben",
-                    minLength: "Das Passwort muss mindestens 8 Zeichen lang sein",
-                    pattern: "Das Passwort erfüllt nicht alle vorraussetzungen",
-                },
-                confirmation: {
-                    required: "Bitte bestätigen Sie das Passwort",
-                    invalid: "Die Passwörter stimmen nicht überein",
-                },
-            },
-            save: "Speichern",
-        },
         changeLanguage: {
             header: "Sprache wechseln",
             label: "Sprache",
@@ -989,6 +1092,161 @@ export default {
             },
             cancel: "Abbrechen",
             change: "Ändern",
+        },
+    },
+    emails: {
+        emailToken: {
+            subject: "Ihr Verifizierungscode",
+            heading: "Ihr Verifizierungscode",
+            body: "Ihr Verifizierungscode lautet: {token}",
+            validity: "Der Code ist 10 Minuten gültig.",
+        },
+        tokenReuseDetected: {
+            subject: "Sicherheitsbenachrichtigung: Verdächtige Aktivität erkannt",
+            greeting: "Guten Tag {name},",
+            line1: "Wir möchten dich darüber informieren, dass wir verdächtige Aktivitäten im Zusammenhang mit deinem Konto festgestellt haben.",
+            line2: "Es scheint, dass ein Refresh-Token, welcher deinem Konto zugeordnet ist, möglicherweise kompromittiert wurde.",
+            line3: "Aus Sicherheitsgründen haben wir alle aktiven Sitzungen und Refresh-Tokens für dein Konto widerrufen.",
+            line4: "Sollte dies widerholt auftreten, kontaktiere bitte umgehend deinen Administrator.",
+            closing: "Sicherheits-Team",
+            developerSubject: "Sicherheitswarnung: Verdächtige Token-Wiederverwendung erkannt",
+            developer: {
+                heading: "Benachrichtigung: Verdächtige Token-Wiederverwendung erkannt",
+                line1: "Das Benutzerkonto mit der E-Mail {userEmail} hat eine verdächtige Wiederverwendung eines Refresh-Tokens festgestellt.",
+                line2: "Alle aktiven Sitzungen und Refresh-Tokens für dieses Konto wurden widerrufen.",
+                notificationLabel: "Benutzer benachrichtigt:",
+                yes: "Ja",
+                no: "Nein (niedrige Sicherheit)",
+                line4: "Bitte überprüfen Sie die Sicherheitsprotokolle und kontaktieren Sie den Benutzer bei Bedarf.",
+            },
+        },
+        userBlocked: {
+            user: {
+                subject: "Ihr UniformAdmin Benutzerkonto wurde gesperrt",
+                line1: "Guten Tag {name},",
+                line2: "Ihr UniformAdmin Benutzerkonto wurde aufgrund von verdächtigen Aktivitäten gesperrt.",
+                line3: "Bitte kontaktieren Sie Ihren Administrator, um weitere Informationen zu erhalten und um den Zugang wiederherzustellen.",
+                closing: "Ihr UniformAdmin Team",
+            },
+            administrator: {
+                subject: "Benutzerkonto {name} wurde gesperrt",
+                line1: "Guten Tag Admin,",
+                line2: "Das Benutzerkonto {name} wurde aufgrund von verdächtigen Aktivitäten gesperrt.",
+                line3: "Bitte überprüfen Sie das Konto und kontaktieren Sie den Benutzer für weitere Informationen.",
+                closing: "Ihr UniformAdmin Team",
+            },
+        },
+        passwordReset: {
+            subject: "Passwort zurücksetzen",
+            heading: "Anfrage zum Zurücksetzen des Passworts",
+            body: "Klicke auf den folgenden Link, um dein Passwort zurückzusetzen. Der Link läuft in 1 Stunde ab.",
+            validity: "Falls du diese Anfrage nicht gestellt hast, informiere uns bitte hierüber.",
+            linkText: "Passwort zurücksetzen",
+        },
+        passwordChanged: {
+            subject: "Ihr Passwort wurde geändert",
+            heading: {
+                reset: "Passwort zurückgesetzt",
+                change: "Passwort geändert",
+            },
+            greeting: "Guten Tag {name},",
+            body: {
+                reset: "Das Passwort Ihres UniformAdmin-Kontos wurde erfolgreich zurückgesetzt. Falls Sie diese Aktion nicht selbst initiiert haben, wenden Sie sich bitte umgehend an Ihren Administrator.",
+                change: "Das Passwort Ihres UniformAdmin-Kontos wurde soeben erfolgreich von Ihnen geändert.",
+            },
+            securityNotice: "Falls Sie diese Änderung nicht vorgenommen haben, wenden Sie sich umgehend an Ihren Administrator oder sichern Sie Ihr E-Mail-Konto.",
+        },
+        passwordCompromised: {
+            subject: "Sicherheitshinweis: fehlgeschlagene Anmeldung bei Ihrem Konto",
+            heading: "Waren Sie das?",
+            greeting: "Guten Tag {name},",
+            body: "Ihr Passwort wurde korrekt eingegeben, aber der zweite Faktor ist wiederholt fehlgeschlagen. Falls Sie das nicht waren, ändern Sie Ihr Passwort.",
+            securityNotice: "Falls Sie Ihr Passwort nicht ändern können, wenden Sie sich bitte umgehend an Ihren Administrator.",
+        },
+    },
+    profile: {
+        security: "Sicherheit",
+        accountInfo: {
+            title: "Kontoinformationen",
+            name: "Name",
+            username: "Benutzername",
+            email: "E-Mail",
+            role: "Rolle",
+            organisation: "Organisation",
+            active: "Aktiv",
+            password: {
+                title: "Passwort",
+                changeButton: "Passwort ändern",
+            },
+        },
+        twoFactor: {
+            title: "Zwei-Faktor-Authentifizierung",
+            active: "Aktiv",
+            enabled: "2FA aktiviert",
+            disabled: "2FA deaktiviert",
+            enableToggle: "Aktivieren",
+            disableToggle: "Deaktivieren",
+            confirmDisable: {
+                header: "Zwei-Faktor-Authentifizierung deaktivieren",
+                message: "Soll die Zwei-Faktor-Authentifizierung wirklich deaktiviert werden? Dies verringert die Sicherheit Ihres Kontos.",
+            },
+            confirmRemoveApp: {
+                header: "TOTP-App entfernen",
+                message: "Soll diese TOTP-App wirklich entfernt werden? Sie kann dann nicht mehr zur Authentifizierung verwendet werden.",
+            },
+            apps: {
+                title: "TOTP-Apps",
+                remove: "Entfernen",
+                noApps: "Keine TOTP-Apps konfiguriert",
+                addNew: "TOTP-App hinzufügen",
+            },
+            defaultMethod: {
+                title: "Standardmethode",
+                email: "E-Mail",
+                changed: "Standardmethode erfolgreich geändert",
+            },
+            errors: {
+                toggleFailed: "Zwei-Faktor-Authentifizierung konnte nicht aktualisiert werden",
+                removeFailed: "TOTP-App konnte nicht entfernt werden",
+                defaultMethodFailed: "Standardmethode konnte nicht aktualisiert werden",
+            },
+        },
+        devices: {
+            title: "Vertrauenswürdige Geräte",
+            noDevices: "Keine vertrauenswürdigen Geräte",
+            lastUsed: "Zuletzt verwendet",
+            addedOn: "Hinzugefügt am",
+            logoutOthers: "Von allen anderen Geräten abmelden",
+            logoutOthersConfirm: {
+                header: "Von allen anderen Geräten abmelden",
+                message: "Sind Sie sicher? Alle anderen Geräte werden abgemeldet. Auf diesem Gerät bleiben Sie angemeldet.",
+            },
+            logoutOthersSuccess: "Auf allen anderen Geräten abgemeldet",
+            logoutOthersFailed: "Die anderen Geräte konnten nicht abgemeldet werden. Bitte versuchen Sie es erneut.",
+            inactive: "Inaktiv",
+        },
+        changePassword: {
+            title: "Passwort ändern",
+            currentPassword: "Aktuelles Passwort",
+            newPassword: "Neues Passwort",
+            confirmPassword: "Passwort bestätigen",
+            submit: "Passwort ändern",
+            cancel: "Abbrechen",
+            success: "Passwort erfolgreich geändert.",
+            error: {
+                invalidCurrentPassword: "Das aktuelle Passwort ist falsch.",
+                tooManyRequests: "Zu viele Fehlversuche. Bitte versuchen Sie es später erneut.",
+                unknown: "Beim Ändern des Passworts ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
+            },
+            newPasswordError: {
+                invalid: "Das neue Passwort erfüllt die Anforderungen nicht.",
+                rules: {
+                    minLength: "Mindestens 8 Zeichen",
+                    uppercase: "Mindestens ein Großbuchstabe",
+                    lowercase: "Mindestens ein Kleinbuchstabe",
+                    number: "Mindestens eine Ziffer",
+                },
+            },
         },
     },
     resignation: {

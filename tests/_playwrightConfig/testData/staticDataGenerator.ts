@@ -1,4 +1,5 @@
-import { AnonymizationMode, AssosiationConfiguration, Cadet, CadetStatus, Deregistration, Prisma, Redirect, StorageUnit, Uniform } from "@/prisma/client";
+import { AnonymizationMode, OrganisationConfiguration, Cadet, CadetStatus, Deregistration, Prisma, Redirect, StorageUnit, Uniform } from "@/prisma/client";
+import { createHash } from "crypto";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat.js";
 import utc from "dayjs/plugin/utc.js";
@@ -9,7 +10,7 @@ dayjs.extend(customParseFormat);
 const uuidArray = (i: number) => Array(i).fill("").map(() => uuid());
 
 export type StaticDataIdType = {
-    fk_assosiation: string;
+    organisationId: string;
     userIds: string[];
     cadetIds: string[];
     deficiencyIds: string[];
@@ -24,6 +25,8 @@ export type StaticDataIdType = {
     uniformTypeIds: string[];
     storageUnitIds: string[];
     redirectIds: string[];
+    deviceIds: string[];
+    sessionIds: string[];
     resignationChecklistItemTemplateIds: string[];
     resignationProcessTemplateIds: string[];
     resignationProcessIds: string[];
@@ -40,8 +43,8 @@ export type StaticDataIdType = {
 };
 export function getStaticDataIds(): StaticDataIdType {
     return {
-        fk_assosiation: uuid(),
-        userIds: uuidArray(5), // Changed to use uuidArray
+        organisationId: uuid(),
+        userIds: uuidArray(5),
         cadetIds: uuidArray(12),
         sizeIds: uuidArray(21),
         sizelistIds: uuidArray(4),
@@ -55,6 +58,8 @@ export function getStaticDataIds(): StaticDataIdType {
         deficiencyIds: uuidArray(16),
         inspectionIds: uuidArray(6),
         redirectIds: uuidArray(4),
+        deviceIds: uuidArray(6), // 2 devices per admin (id 0), manager (id 1), and inspector (id 2) 
+        sessionIds: uuidArray(10), // Sessions for each device, including some expired/invalid ones
         resignationChecklistItemTemplateIds: uuidArray(5),
         resignationProcessTemplateIds: uuidArray(2),
         resignationProcessIds: uuidArray(3),
@@ -77,58 +82,59 @@ export default class StaticDataGenerator {
         this.ids = ids;
     }
 
-    assosiationConfiguration() {
+    organisationConfiguration() {
         return {
-            assosiationId: this.ids.fk_assosiation,
+            organisationId: this.ids.organisationId,
             sendEmailAfterInspection: true, // Updated to reflect new logic
             inspectionReportEmails: [process.env.EMAIL_ADRESS_TESTS ?? 'admin@example.com'],
             resignationProcessEnabled: true,
             anonymizationMode: AnonymizationMode.MANUAL,
             anonymizationDelayDays: 30,
-        } satisfies AssosiationConfiguration
+            twoFactorAuthRule: "optional",
+        } satisfies OrganisationConfiguration
     }
 
     cadet() {
-        const { cadetIds, fk_assosiation } = this.ids
+        const { cadetIds, organisationId } = this.ids
         const defaultDate = new Date('2020-01-01');
         return [
-            { id: cadetIds[0], fk_assosiation, firstname: 'Antje', lastname: 'Fried', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
-            { id: cadetIds[1], fk_assosiation, firstname: 'Marie', lastname: 'Becker', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: 'Bemerkung Test', deletedAt: null }, // Updated comment
-            { id: cadetIds[2], fk_assosiation, firstname: 'Sven', lastname: 'Keller', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
-            { id: cadetIds[3], fk_assosiation, firstname: 'Lucas', lastname: 'Schwartz', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
-            { id: cadetIds[4], fk_assosiation, firstname: 'Uwe', lastname: 'Luft', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: 'initial-comment', deletedAt: null },
-            { id: cadetIds[5], fk_assosiation, firstname: 'Maik', lastname: 'Finkel', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: 'initial-comment', deletedAt: null },
-            { id: cadetIds[6], fk_assosiation, firstname: 'Tim', lastname: 'Weissmuller', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
-            { id: cadetIds[7], fk_assosiation, firstname: 'Juliane', lastname: 'Unger', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
-            { id: cadetIds[8], fk_assosiation, firstname: 'xxxx', lastname: 'xxxx', createdAt: defaultDate, resignedAt: new Date('2023-08-16T09:45:25.000Z'), status: CadetStatus.DELETED, comment: '', deletedAt: new Date('2023-08-16T09:45:25.000Z') },
-            { id: cadetIds[9], fk_assosiation, firstname: 'Christina', lastname: 'Faber', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
-            { id: cadetIds[10], fk_assosiation, firstname: 'NewReturning', lastname: 'Cadet', createdAt: defaultDate, resignedAt: new Date('2023-08-11T09:45:25.000Z'), status: CadetStatus.RESIGNING, comment: '', deletedAt: null },
-            { id: cadetIds[11], fk_assosiation, firstname: 'NewReturned', lastname: 'Cadet', createdAt: defaultDate, resignedAt: new Date('2023-11-16T09:45:25.000Z'), status: CadetStatus.RESIGNED, comment: '', deletedAt: null },
+            { id: cadetIds[0], organisationId, firstname: 'Antje', lastname: 'Fried', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[1], organisationId, firstname: 'Marie', lastname: 'Becker', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: 'Bemerkung Test', deletedAt: null }, // Updated comment
+            { id: cadetIds[2], organisationId, firstname: 'Sven', lastname: 'Keller', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[3], organisationId, firstname: 'Lucas', lastname: 'Schwartz', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[4], organisationId, firstname: 'Uwe', lastname: 'Luft', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: 'initial-comment', deletedAt: null },
+            { id: cadetIds[5], organisationId, firstname: 'Maik', lastname: 'Finkel', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: 'initial-comment', deletedAt: null },
+            { id: cadetIds[6], organisationId, firstname: 'Tim', lastname: 'Weissmuller', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[7], organisationId, firstname: 'Juliane', lastname: 'Unger', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[8], organisationId, firstname: 'xxxx', lastname: 'xxxx', createdAt: defaultDate, resignedAt: new Date('2023-08-16T09:45:25.000Z'), status: CadetStatus.DELETED, comment: '', deletedAt: new Date('2023-08-16T09:45:25.000Z') },
+            { id: cadetIds[9], organisationId, firstname: 'Christina', lastname: 'Faber', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[10], organisationId, firstname: 'NewReturning', lastname: 'Cadet', createdAt: defaultDate, resignedAt: new Date('2023-08-11T09:45:25.000Z'), status: CadetStatus.RESIGNING, comment: '', deletedAt: null },
+            { id: cadetIds[11], organisationId, firstname: 'NewReturned', lastname: 'Cadet', createdAt: defaultDate, resignedAt: new Date('2023-11-16T09:45:25.000Z'), status: CadetStatus.RESIGNED, comment: '', deletedAt: null },
         ] satisfies Cadet[];
     }
 
     resignationChecklistItemTemplates() {
-        const { resignationChecklistItemTemplateIds, resignationProcessTemplateIds, fk_assosiation } = this.ids;
+        const { resignationChecklistItemTemplateIds, resignationProcessTemplateIds, organisationId } = this.ids;
         return [
-            { id: resignationChecklistItemTemplateIds[0], fk_assosiation, processTemplateId: resignationProcessTemplateIds[0], label: 'Hose abgeben', sortOrder: 0 },
-            { id: resignationChecklistItemTemplateIds[1], fk_assosiation, processTemplateId: resignationProcessTemplateIds[0], label: 'Jacke abgeben', sortOrder: 1 },
-            { id: resignationChecklistItemTemplateIds[2], fk_assosiation, processTemplateId: resignationProcessTemplateIds[1], label: 'Schuhe abgeben', sortOrder: 0 },
+            { id: resignationChecklistItemTemplateIds[0], organisationId, processTemplateId: resignationProcessTemplateIds[0], label: 'Hose abgeben', sortOrder: 0 },
+            { id: resignationChecklistItemTemplateIds[1], organisationId, processTemplateId: resignationProcessTemplateIds[0], label: 'Jacke abgeben', sortOrder: 1 },
+            { id: resignationChecklistItemTemplateIds[2], organisationId, processTemplateId: resignationProcessTemplateIds[1], label: 'Schuhe abgeben', sortOrder: 0 },
         ];
     }
 
     resignationProcessTemplates() {
-        const { resignationProcessTemplateIds, fk_assosiation } = this.ids;
+        const { resignationProcessTemplateIds, organisationId } = this.ids;
         return [
-            { id: resignationProcessTemplateIds[0], fk_assosiation, name: 'Standard Rückgabe', defaultProcess: true },
-            { id: resignationProcessTemplateIds[1], fk_assosiation, name: 'Alternative Rückgabe', defaultProcess: false },
+            { id: resignationProcessTemplateIds[0], organisationId, name: 'Standard Rückgabe', defaultProcess: true },
+            { id: resignationProcessTemplateIds[1], organisationId, name: 'Alternative Rückgabe', defaultProcess: false },
         ];
     }
 
     resignationProcesses() {
-        const { resignationProcessIds, resignationProcessTemplateIds, cadetIds, fk_assosiation } = this.ids;
+        const { resignationProcessIds, resignationProcessTemplateIds, cadetIds, organisationId } = this.ids;
         return [
-            { id: resignationProcessIds[0], cadetId: cadetIds[10], templateId: resignationProcessTemplateIds[0], fk_assosiation, inspectorComment: null, finishedAt: null },
-            { id: resignationProcessIds[1], cadetId: cadetIds[11], templateId: resignationProcessTemplateIds[0], fk_assosiation, inspectorComment: null, finishedAt: new Date('2023-11-20T09:45:25.000Z') },
+            { id: resignationProcessIds[0], cadetId: cadetIds[10], templateId: resignationProcessTemplateIds[0], organisationId, inspectorComment: null, finishedAt: null },
+            { id: resignationProcessIds[1], cadetId: cadetIds[11], templateId: resignationProcessTemplateIds[0], organisationId, inspectorComment: null, finishedAt: new Date('2023-11-20T09:45:25.000Z') },
         ];
     }
 
@@ -144,37 +150,37 @@ export default class StaticDataGenerator {
 
     uniformSize() {
         return [
-            { id: this.ids.sizeIds[0], name: '0', sortOrder: 1, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[1], name: '1', sortOrder: 2, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[2], name: '2', sortOrder: 3, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[3], name: '3', sortOrder: 4, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[4], name: '4', sortOrder: 5, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[5], name: '5', sortOrder: 6, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[6], name: '6', sortOrder: 7, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[7], name: '7', sortOrder: 8, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[8], name: '8', sortOrder: 9, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[9], name: '9', sortOrder: 10, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[10], name: '10', sortOrder: 11, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[11], name: '11', sortOrder: 12, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[12], name: '12', sortOrder: 13, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[13], name: '13', sortOrder: 14, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[14], name: '14', sortOrder: 15, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[15], name: '15', sortOrder: 16, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[16], name: 'Größe16', sortOrder: 17, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[17], name: 'Größe17', sortOrder: 18, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[18], name: 'Größe18', sortOrder: 19, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[19], name: 'Größe19', sortOrder: 20, fk_assosiation: this.ids.fk_assosiation },
-            { id: this.ids.sizeIds[20], name: 'Größe20', sortOrder: 21, fk_assosiation: this.ids.fk_assosiation },
+            { id: this.ids.sizeIds[0], name: '0', sortOrder: 1, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[1], name: '1', sortOrder: 2, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[2], name: '2', sortOrder: 3, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[3], name: '3', sortOrder: 4, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[4], name: '4', sortOrder: 5, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[5], name: '5', sortOrder: 6, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[6], name: '6', sortOrder: 7, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[7], name: '7', sortOrder: 8, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[8], name: '8', sortOrder: 9, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[9], name: '9', sortOrder: 10, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[10], name: '10', sortOrder: 11, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[11], name: '11', sortOrder: 12, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[12], name: '12', sortOrder: 13, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[13], name: '13', sortOrder: 14, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[14], name: '14', sortOrder: 15, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[15], name: '15', sortOrder: 16, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[16], name: 'Größe16', sortOrder: 17, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[17], name: 'Größe17', sortOrder: 18, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[18], name: 'Größe18', sortOrder: 19, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[19], name: 'Größe19', sortOrder: 20, organisationId: this.ids.organisationId },
+            { id: this.ids.sizeIds[20], name: 'Größe20', sortOrder: 21, organisationId: this.ids.organisationId },
         ]
     }
 
     uniformType() {
         return [
-            { id: this.ids.uniformTypeIds[0], fk_assosiation: this.ids.fk_assosiation, name: 'Typ1', acronym: 'AA', issuedDefault: 3, usingGenerations: true, usingSizes: true, fk_defaultSizelist: this.ids.sizelistIds[0], sortOrder: 0, recdelete: null, recdeleteUser: null },
-            { id: this.ids.uniformTypeIds[1], fk_assosiation: this.ids.fk_assosiation, name: 'Typ2', acronym: 'AB', issuedDefault: 1, usingGenerations: true, usingSizes: false, fk_defaultSizelist: null, sortOrder: 1, recdelete: null, recdeleteUser: null },
-            { id: this.ids.uniformTypeIds[2], fk_assosiation: this.ids.fk_assosiation, name: 'Typ3', acronym: 'AC', issuedDefault: 1, usingGenerations: false, usingSizes: true, fk_defaultSizelist: this.ids.sizelistIds[1], sortOrder: 2, recdelete: null, recdeleteUser: null },
-            { id: this.ids.uniformTypeIds[3], fk_assosiation: this.ids.fk_assosiation, name: 'Typ4', acronym: 'AD', issuedDefault: 1, usingGenerations: false, usingSizes: false, fk_defaultSizelist: null, sortOrder: 3, recdelete: null, recdeleteUser: null },
-            { id: this.ids.uniformTypeIds[4], fk_assosiation: this.ids.fk_assosiation, name: 'Typ5', acronym: 'AE', issuedDefault: 1, usingGenerations: false, usingSizes: false, fk_defaultSizelist: null, sortOrder: 2, recdelete: new Date('2023-08-15 16:07:58'), recdeleteUser: 'test4' },
+            { id: this.ids.uniformTypeIds[0], organisationId: this.ids.organisationId, name: 'Typ1', acronym: 'AA', issuedDefault: 3, usingGenerations: true, usingSizes: true, fk_defaultSizelist: this.ids.sizelistIds[0], sortOrder: 0, recdelete: null, recdeleteUser: null },
+            { id: this.ids.uniformTypeIds[1], organisationId: this.ids.organisationId, name: 'Typ2', acronym: 'AB', issuedDefault: 1, usingGenerations: true, usingSizes: false, fk_defaultSizelist: null, sortOrder: 1, recdelete: null, recdeleteUser: null },
+            { id: this.ids.uniformTypeIds[2], organisationId: this.ids.organisationId, name: 'Typ3', acronym: 'AC', issuedDefault: 1, usingGenerations: false, usingSizes: true, fk_defaultSizelist: this.ids.sizelistIds[1], sortOrder: 2, recdelete: null, recdeleteUser: null },
+            { id: this.ids.uniformTypeIds[3], organisationId: this.ids.organisationId, name: 'Typ4', acronym: 'AD', issuedDefault: 1, usingGenerations: false, usingSizes: false, fk_defaultSizelist: null, sortOrder: 3, recdelete: null, recdeleteUser: null },
+            { id: this.ids.uniformTypeIds[4], organisationId: this.ids.organisationId, name: 'Typ5', acronym: 'AE', issuedDefault: 1, usingGenerations: false, usingSizes: false, fk_defaultSizelist: null, sortOrder: 2, recdelete: new Date('2023-08-15 16:07:58'), recdeleteUser: 'test4' },
         ]
     }
 
@@ -193,11 +199,11 @@ export default class StaticDataGenerator {
 
     storageUnits() {
         return [
-            { id: this.ids.storageUnitIds[0], assosiationId: this.ids.fk_assosiation, name: 'Kiste 01', description: 'Für Typ1 Uniformteile in Reserve', capacity: 5, isReserve: true },
-            { id: this.ids.storageUnitIds[1], assosiationId: this.ids.fk_assosiation, name: 'Kiste 02', description: 'Für Typ1 Uniformteile in Reserve', capacity: 5, isReserve: true },
-            { id: this.ids.storageUnitIds[2], assosiationId: this.ids.fk_assosiation, name: 'Kiste 03', description: 'Für Typ3 Uniformteile in Reserve', capacity: 10, isReserve: true },
-            { id: this.ids.storageUnitIds[3], assosiationId: this.ids.fk_assosiation, name: 'Kiste 04', description: 'Für Typ3 aktive Uniformteile', capacity: 10, isReserve: false },
-            { id: this.ids.storageUnitIds[4], assosiationId: this.ids.fk_assosiation, name: 'Kiste 05', description: 'Für Typ2 aktive Uniformteile', capacity: null, isReserve: false },
+            { id: this.ids.storageUnitIds[0], organisationId: this.ids.organisationId, name: 'Kiste 01', description: 'Für Typ1 Uniformteile in Reserve', capacity: 5, isReserve: true },
+            { id: this.ids.storageUnitIds[1], organisationId: this.ids.organisationId, name: 'Kiste 02', description: 'Für Typ1 Uniformteile in Reserve', capacity: 5, isReserve: true },
+            { id: this.ids.storageUnitIds[2], organisationId: this.ids.organisationId, name: 'Kiste 03', description: 'Für Typ3 Uniformteile in Reserve', capacity: 10, isReserve: true },
+            { id: this.ids.storageUnitIds[3], organisationId: this.ids.organisationId, name: 'Kiste 04', description: 'Für Typ3 aktive Uniformteile', capacity: 10, isReserve: false },
+            { id: this.ids.storageUnitIds[4], organisationId: this.ids.organisationId, name: 'Kiste 05', description: 'Für Typ2 aktive Uniformteile', capacity: null, isReserve: false },
         ] satisfies StorageUnit[]
     }
 
@@ -469,11 +475,11 @@ export default class StaticDataGenerator {
 
     materialGroup() {
         return [
-            { id: this.ids.materialGroupIds[0], fk_assosiation: this.ids.fk_assosiation, description: 'Gruppe1', issuedDefault: null, sortOrder: 0, recdelete: null, recdeleteUser: null, multitypeAllowed: false },
-            { id: this.ids.materialGroupIds[1], fk_assosiation: this.ids.fk_assosiation, description: 'Gruppe2', issuedDefault: 4, sortOrder: 1, recdelete: null, recdeleteUser: null, multitypeAllowed: false },
-            { id: this.ids.materialGroupIds[2], fk_assosiation: this.ids.fk_assosiation, description: 'Gruppe3', issuedDefault: null, sortOrder: 2, recdelete: null, recdeleteUser: null, multitypeAllowed: true },
-            { id: this.ids.materialGroupIds[3], fk_assosiation: this.ids.fk_assosiation, description: 'Gruppe4', issuedDefault: null, sortOrder: 1, recdelete: new Date('2023-08-16 09:45:25'), recdeleteUser: 'test4', multitypeAllowed: true },
-            { id: this.ids.materialGroupIds[4], fk_assosiation: this.ids.fk_assosiation, description: 'Gruppe5', issuedDefault: null, sortOrder: 3, recdelete: null, recdeleteUser: null, multitypeAllowed: false },
+            { id: this.ids.materialGroupIds[0], organisationId: this.ids.organisationId, description: 'Gruppe1', issuedDefault: null, sortOrder: 0, recdelete: null, recdeleteUser: null, multitypeAllowed: false },
+            { id: this.ids.materialGroupIds[1], organisationId: this.ids.organisationId, description: 'Gruppe2', issuedDefault: 4, sortOrder: 1, recdelete: null, recdeleteUser: null, multitypeAllowed: false },
+            { id: this.ids.materialGroupIds[2], organisationId: this.ids.organisationId, description: 'Gruppe3', issuedDefault: null, sortOrder: 2, recdelete: null, recdeleteUser: null, multitypeAllowed: true },
+            { id: this.ids.materialGroupIds[3], organisationId: this.ids.organisationId, description: 'Gruppe4', issuedDefault: null, sortOrder: 1, recdelete: new Date('2023-08-16 09:45:25'), recdeleteUser: 'test4', multitypeAllowed: true },
+            { id: this.ids.materialGroupIds[4], organisationId: this.ids.organisationId, description: 'Gruppe5', issuedDefault: null, sortOrder: 3, recdelete: null, recdeleteUser: null, multitypeAllowed: false },
         ]
     }
 
@@ -542,14 +548,14 @@ export default class StaticDataGenerator {
 
     deficiencyType(): Prisma.DeficiencyTypeCreateManyInput[] {
         return [
-            { id: this.ids.deficiencyTypeIds[0], fk_assosiation: this.ids.fk_assosiation, name: 'Uniform', dependent: 'uniform', relation: null, disabledDate: null, disabledUser: null },
-            { id: this.ids.deficiencyTypeIds[1], fk_assosiation: this.ids.fk_assosiation, name: 'Cadet', dependent: 'cadet', relation: null, disabledDate: null, disabledUser: null },
-            { id: this.ids.deficiencyTypeIds[2], fk_assosiation: this.ids.fk_assosiation, name: 'CadetUniform', dependent: 'cadet', relation: 'uniform', disabledDate: null, disabledUser: null },
-            { id: this.ids.deficiencyTypeIds[3], fk_assosiation: this.ids.fk_assosiation, name: 'CadetMaterial', dependent: 'cadet', relation: 'material', disabledDate: null, disabledUser: null },
-            { id: this.ids.deficiencyTypeIds[4], fk_assosiation: this.ids.fk_assosiation, name: 'inactive', dependent: 'cadet', relation: null, disabledDate: new Date('2023-08-13T09:58:00.000Z'), disabledUser: 'test4' },
-            { id: this.ids.deficiencyTypeIds[5], fk_assosiation: this.ids.fk_assosiation, name: 'XX unused type', dependent: 'cadet', relation: 'material', disabledDate: null, disabledUser: null },
-            { id: this.ids.deficiencyTypeIds[6], fk_assosiation: this.ids.fk_assosiation, name: 'inactive seccond', dependent: 'cadet', relation: 'material', disabledDate: new Date('2023-08-01T09:58:00.000Z'), disabledUser: 'test4' },
-            { id: this.ids.deficiencyTypeIds[7], fk_assosiation: this.ids.fk_assosiation, name: 'Uniform Broken', dependent: 'uniform', relation: null, disabledDate: null, disabledUser: null },
+            { id: this.ids.deficiencyTypeIds[0], organisationId: this.ids.organisationId, name: 'Uniform', dependent: 'uniform', relation: null, disabledDate: null, disabledUser: null },
+            { id: this.ids.deficiencyTypeIds[1], organisationId: this.ids.organisationId, name: 'Cadet', dependent: 'cadet', relation: null, disabledDate: null, disabledUser: null },
+            { id: this.ids.deficiencyTypeIds[2], organisationId: this.ids.organisationId, name: 'CadetUniform', dependent: 'cadet', relation: 'uniform', disabledDate: null, disabledUser: null },
+            { id: this.ids.deficiencyTypeIds[3], organisationId: this.ids.organisationId, name: 'CadetMaterial', dependent: 'cadet', relation: 'material', disabledDate: null, disabledUser: null },
+            { id: this.ids.deficiencyTypeIds[4], organisationId: this.ids.organisationId, name: 'inactive', dependent: 'cadet', relation: null, disabledDate: new Date('2023-08-13T09:58:00.000Z'), disabledUser: 'test4' },
+            { id: this.ids.deficiencyTypeIds[5], organisationId: this.ids.organisationId, name: 'XX unused type', dependent: 'cadet', relation: 'material', disabledDate: null, disabledUser: null },
+            { id: this.ids.deficiencyTypeIds[6], organisationId: this.ids.organisationId, name: 'inactive seccond', dependent: 'cadet', relation: 'material', disabledDate: new Date('2023-08-01T09:58:00.000Z'), disabledUser: 'test4' },
+            { id: this.ids.deficiencyTypeIds[7], organisationId: this.ids.organisationId, name: 'Uniform Broken', dependent: 'uniform', relation: null, disabledDate: null, disabledUser: null },
         ]
     }
     deficiency() {
@@ -671,11 +677,11 @@ export default class StaticDataGenerator {
 
     inspection() {
         return [
-            { id: this.ids.inspectionIds[0], fk_assosiation: this.ids.fk_assosiation, name: "Quartal 1", date: '2023-06-18', timeStart: "07:58", timeEnd: "13:06" },
-            { id: this.ids.inspectionIds[1], fk_assosiation: this.ids.fk_assosiation, name: "Quartal 2", date: '2023-08-13', timeStart: "07:58", timeEnd: "13:06" },
-            { id: this.ids.inspectionIds[2], fk_assosiation: this.ids.fk_assosiation, name: "expired", date: '2023-08-17', timeStart: null, timeEnd: null },
-            { id: this.ids.inspectionIds[3], fk_assosiation: this.ids.fk_assosiation, name: "planned", date: dayjs().add(10, "day").format("YYYY-MM-DD"), timeStart: null, timeEnd: null },
-            { id: this.ids.inspectionIds[4], fk_assosiation: this.ids.fk_assosiation, name: "today", date: dayjs().format("YYYY-MM-DD"), timeStart: null, timeEnd: null },
+            { id: this.ids.inspectionIds[0], organisationId: this.ids.organisationId, name: "Quartal 1", date: '2023-06-18', timeStart: "07:58", timeEnd: "13:06" },
+            { id: this.ids.inspectionIds[1], organisationId: this.ids.organisationId, name: "Quartal 2", date: '2023-08-13', timeStart: "07:58", timeEnd: "13:06" },
+            { id: this.ids.inspectionIds[2], organisationId: this.ids.organisationId, name: "expired", date: '2023-08-17', timeStart: null, timeEnd: null },
+            { id: this.ids.inspectionIds[3], organisationId: this.ids.organisationId, name: "planned", date: dayjs().add(10, "day").format("YYYY-MM-DD"), timeStart: null, timeEnd: null },
+            { id: this.ids.inspectionIds[4], organisationId: this.ids.organisationId, name: "today", date: dayjs().format("YYYY-MM-DD"), timeStart: null, timeEnd: null },
         ];
     }
     cadetInspection() {
@@ -704,12 +710,234 @@ export default class StaticDataGenerator {
         ] satisfies Deregistration[]
     }
 
+    device() {
+        const { userIds, deviceIds } = this.ids;
+        // Device secrets are only stored hashed. Static devices use a deterministic secret per device id.
+        const secretHash = (deviceId: string) => createHash('sha256').update(`static-device-secret-${deviceId}`, 'utf8').digest('hex');
+        const baseDate = dayjs();
+
+        return [
+            // Admin user (userIds[0]) devices
+            {
+                id: deviceIds[0],
+                userId: userIds[0],
+                name: 'Admin Desktop Chrome',
+                description: 'Primary work desktop',
+                createdAt: baseDate.subtract(30, 'days').toDate(),
+                updatedAt: baseDate.subtract(1, 'hour').toDate(),
+                lastUsedAt: baseDate.subtract(1, 'hour').toDate(),
+                lastMFAAt: baseDate.subtract(7, 'days').toDate(),
+                lastUsedMFAType: 'totp' as const,
+                lastIpAddress: '192.168.1.100',
+                valid: true,
+                userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+            },
+            {
+                id: deviceIds[1],
+                userId: userIds[0],
+                name: 'Admin Mobile Safari',
+                description: 'iPhone for mobile access',
+                createdAt: baseDate.subtract(15, 'days').toDate(),
+                updatedAt: baseDate.subtract(3, 'hours').toDate(),
+                lastUsedAt: baseDate.subtract(3, 'hours').toDate(),
+                lastMFAAt: baseDate.subtract(3, 'days').toDate(),
+                lastUsedMFAType: 'email' as const,
+                lastIpAddress: '192.168.1.150',
+                valid: true,
+                userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+            },
+            // Manager user (userIds[1]) devices  
+            {
+                id: deviceIds[2],
+                userId: userIds[1],
+                name: 'Manager Laptop Firefox',
+                description: 'Work laptop',
+                createdAt: baseDate.subtract(25, 'days').toDate(),
+                updatedAt: baseDate.subtract(30, 'minutes').toDate(),
+                lastUsedAt: baseDate.subtract(30, 'minutes').toDate(),
+                lastMFAAt: baseDate.subtract(10, 'days').toDate(),
+                lastUsedMFAType: 'totp' as const,
+                lastIpAddress: '192.168.1.101',
+                valid: true,
+                userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:119.0) Gecko/20100101 Firefox/119.0'
+            },
+            {
+                id: deviceIds[3],
+                userId: userIds[1],
+                name: 'Manager Tablet Chrome',
+                description: 'iPad for meetings',
+                createdAt: baseDate.subtract(20, 'days').toDate(),
+                updatedAt: baseDate.subtract(2, 'hours').toDate(),
+                lastUsedAt: baseDate.subtract(2, 'hours').toDate(),
+                lastMFAAt: baseDate.subtract(5, 'days').toDate(),
+                lastUsedMFAType: 'email' as const,
+                lastIpAddress: '192.168.1.160',
+                valid: true,
+                userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/119.0.6045.169 Mobile/15E148 Safari/604.1'
+            },
+            // Inspector user (userIds[2]) devices
+            {
+                id: deviceIds[4],
+                userId: userIds[2],
+                name: 'Inspector Desktop Edge',
+                description: 'Office computer',
+                createdAt: baseDate.subtract(40, 'days').toDate(),
+                updatedAt: baseDate.subtract(5, 'hours').toDate(),
+                lastUsedAt: baseDate.subtract(5, 'hours').toDate(),
+                lastMFAAt: baseDate.subtract(15, 'days').toDate(),
+                lastUsedMFAType: 'totp' as const,
+                lastIpAddress: '192.168.1.102',
+                valid: true,
+                userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36 Edg/119.0.0.0'
+            },
+            {
+                id: deviceIds[5],
+                userId: userIds[2],
+                name: 'Inspector Phone Chrome',
+                description: 'Android phone',
+                createdAt: baseDate.subtract(35, 'days').toDate(),
+                updatedAt: baseDate.subtract(1, 'day').toDate(),
+                lastUsedAt: baseDate.subtract(1, 'day').toDate(),
+                lastMFAAt: baseDate.subtract(12, 'days').toDate(),
+                lastUsedMFAType: 'email' as const,
+                lastIpAddress: '192.168.1.170',
+                valid: true,
+                userAgent: 'Mozilla/5.0 (Linux; Android 13; SM-G973F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36'
+            }
+        ].map(device => ({ ...device, secretHash: secretHash(device.id) })) satisfies Prisma.DeviceCreateManyInput[];
+    }
+
+    session() {
+        const { deviceIds, sessionIds } = this.ids;
+        const devices = this.device();
+        const baseDate = dayjs();
+
+        return [
+            // Admin desktop sessions
+            {
+                id: sessionIds[0],
+                deviceId: deviceIds[0],
+                valid: true,
+                sessionLifetime: baseDate.add(7, 'days').toDate(),
+                sessionRL: 'AL12345678', // 10 character session reference
+                lastLoginAt: baseDate.subtract(1, 'hour').toDate(),
+                lastIpAddress: '192.168.1.100',
+                userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+            },
+            // Admin mobile session
+            {
+                id: sessionIds[1],
+                deviceId: deviceIds[1],
+                valid: true,
+                sessionLifetime: baseDate.add(5, 'days').toDate(),
+                sessionRL: 'AM12345678',
+                lastLoginAt: baseDate.subtract(3, 'hours').toDate(),
+                lastIpAddress: '192.168.1.150',
+                userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+            },
+            // Manager laptop session
+            {
+                id: sessionIds[2],
+                deviceId: deviceIds[2],
+                valid: true,
+                sessionLifetime: baseDate.add(6, 'days').toDate(),
+                sessionRL: 'ML12345678',
+                lastLoginAt: baseDate.subtract(30, 'minutes').toDate(),
+                lastIpAddress: '192.168.1.101',
+                userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:119.0) Gecko/20100101 Firefox/119.0'
+            },
+            // Manager tablet session
+            {
+                id: sessionIds[3],
+                deviceId: deviceIds[3],
+                valid: true,
+                sessionLifetime: baseDate.add(3, 'days').toDate(),
+                sessionRL: 'MT12345678',
+                lastLoginAt: baseDate.subtract(2, 'hours').toDate(),
+                lastIpAddress: '192.168.1.160',
+                userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/119.0.6045.169 Mobile/15E148 Safari/604.1'
+            },
+            // Inspector desktop session
+            {
+                id: sessionIds[4],
+                deviceId: deviceIds[4],
+                valid: true,
+                sessionLifetime: baseDate.add(4, 'days').toDate(),
+                sessionRL: 'ID12345678',
+                lastLoginAt: baseDate.subtract(5, 'hours').toDate(),
+                lastIpAddress: '192.168.1.102',
+                userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36 Edg/119.0.0.0'
+            },
+            // Inspector phone session
+            {
+                id: sessionIds[5],
+                deviceId: deviceIds[5],
+                valid: true,
+                sessionLifetime: baseDate.add(8, 'days').toDate(),
+                sessionRL: 'IP12345678',
+                lastLoginAt: baseDate.subtract(1, 'day').toDate(),
+                lastIpAddress: '192.168.1.170',
+                userAgent: 'Mozilla/5.0 (Linux; Android 13; SM-G973F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36'
+            },
+            // Expired session for testing
+            {
+                id: sessionIds[6],
+                deviceId: deviceIds[0], // Same device as first session
+                valid: false,
+                sessionLifetime: baseDate.subtract(1, 'day').toDate(), // Expired
+                sessionRL: 'AE12345678',
+                lastLoginAt: baseDate.subtract(8, 'days').toDate(),
+                lastIpAddress: '192.168.1.100',
+                userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36'
+            },
+            // Invalid session for testing
+            {
+                id: sessionIds[7],
+                deviceId: deviceIds[1],
+                valid: false, // Invalid
+                sessionLifetime: baseDate.add(2, 'days').toDate(),
+                sessionRL: 'AI12345678',
+                lastLoginAt: baseDate.subtract(15, 'days').toDate(),
+                lastIpAddress: '192.168.1.150',
+                userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15'
+            },
+            // Session without MFA
+            {
+                id: sessionIds[8],
+                deviceId: deviceIds[2],
+                valid: true,
+                sessionLifetime: baseDate.add(1, 'day').toDate(),
+                sessionRL: 'MN12345678',
+                lastLoginAt: baseDate.subtract(12, 'hours').toDate(),
+                lastIpAddress: '192.168.1.101',
+                userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:118.0) Gecko/20100101 Firefox/118.0'
+            },
+            // Additional session for edge case testing
+            {
+                id: sessionIds[9],
+                deviceId: deviceIds[5],
+                valid: true,
+                sessionLifetime: baseDate.add(10, 'days').toDate(),
+                sessionRL: 'IP22345678',
+                lastLoginAt: baseDate.subtract(6, 'hours').toDate(),
+                lastIpAddress: '192.168.1.170',
+                userAgent: 'Mozilla/5.0 (Linux; Android 13; SM-G973F) AppleWebKit/537.36'
+            }
+        ].map(session => ({
+            ...session,
+            // A session belongs to the user of its device
+            userId: devices.find(d => d.id === session.deviceId)!.userId,
+        })) satisfies Prisma.SessionCreateManyInput[];
+    }
+
+
+
     redirects(index: number | string) {
         return [
-            { id: this.ids.redirectIds[0], assosiationId: this.ids.fk_assosiation, code: 'homepage' + index, target: 'https://example.com/homepage', active: true },
-            { id: this.ids.redirectIds[1], assosiationId: this.ids.fk_assosiation, code: 'ausbildung' + index, target: 'https://example.com/ausbildung', active: true },
-            { id: this.ids.redirectIds[2], assosiationId: this.ids.fk_assosiation, code: 'kontakt' + index, target: 'https://example.com/kontakt', active: true },
-            { id: this.ids.redirectIds[3], assosiationId: this.ids.fk_assosiation, code: 'impressum' + index, target: 'https://example.com/impressum', active: false },
+            { id: this.ids.redirectIds[0], organisationId: this.ids.organisationId, code: 'homepage' + index, target: 'https://example.com/homepage', active: true },
+            { id: this.ids.redirectIds[1], organisationId: this.ids.organisationId, code: 'ausbildung' + index, target: 'https://example.com/ausbildung', active: true },
+            { id: this.ids.redirectIds[2], organisationId: this.ids.organisationId, code: 'kontakt' + index, target: 'https://example.com/kontakt', active: true },
+            { id: this.ids.redirectIds[3], organisationId: this.ids.organisationId, code: 'impressum' + index, target: 'https://example.com/impressum', active: false },
         ] satisfies Redirect[];
     }
 }

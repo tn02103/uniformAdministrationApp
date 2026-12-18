@@ -1,0 +1,81 @@
+{{- if .Values.redis.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "uniform-administration.redis.fullname" . }}
+  labels:
+    {{- include "uniform-administration.redis.labels" . | nindent 4 }}
+spec:
+  # One instance: it only holds short-lived counters and caches, which the app rebuilds after a restart.
+  replicas: 1
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "uniform-administration.redis.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "uniform-administration.redis.selectorLabels" . | nindent 8 }}
+      {{- with .Values.redis.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.redis.podSecurityContext | nindent 8 }}
+      automountServiceAccountToken: false
+      containers:
+        - name: redis
+          image: {{ printf "%s:%s" .Values.redis.image.repository .Values.redis.image.tag }}
+          imagePullPolicy: {{ .Values.redis.image.pullPolicy }}
+          {{- $args := list "--save" "''" "--appendonly" "no" "--maxmemory" .Values.redis.maxMemory "--maxmemory-policy" .Values.redis.maxMemoryPolicy }}
+          # No persistence: the data is short-lived and rebuilt by the app.
+          {{- if .Values.redis.auth.enabled }}
+          # The password comes from the Secret via env, so it is not part of the pod spec.
+          command: ["sh", "-c", {{ printf "exec redis-server %s --requirepass \"$REDIS_PASSWORD\"" (join " " $args) | quote }}]
+          env:
+            {{- include "uniform-administration.redis.passwordEnv" . | nindent 12 }}
+          {{- else }}
+          command: ["sh", "-c", {{ printf "exec redis-server %s" (join " " $args) | quote }}]
+          {{- end }}
+          ports:
+            - name: redis
+              containerPort: 6379
+              protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: redis
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 5
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 3
+          securityContext:
+            {{- toYaml .Values.redis.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.redis.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

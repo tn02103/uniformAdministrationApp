@@ -32,7 +32,7 @@ export const getClosedInspectionList = async (): Promise<ClosedInspectionSummary
                          WHERE dr.fk_inspection = i.id) AS "deregisteredCadets",
                        (SELECT COUNT(c.id)
                           FROM base.cadet c
-                         WHERE c.fk_assosiation = i.fk_assosiation
+                         WHERE c.organisation_id = i.organisation_id
                            AND c.date_created <= i.date::date
                            AND (c.resigned_at IS NULL
                              OR c.resigned_at > (i.date || ' ' || COALESCE(i.time_end, '23:59'))::timestamp)
@@ -43,7 +43,7 @@ export const getClosedInspectionList = async (): Promise<ClosedInspectionSummary
                          WHERE ic2.fk_inspection = i.id
                            AND ic2.uniform_complete = TRUE) AS "uniformCompleteCount"
                   FROM inspection.inspection i
-                 WHERE i.fk_assosiation = ${user.assosiation}
+                 WHERE i.organisation_id = ${user.organisationId}
                    AND i.time_end IS NOT NULL
               ORDER BY i.date DESC
             `;

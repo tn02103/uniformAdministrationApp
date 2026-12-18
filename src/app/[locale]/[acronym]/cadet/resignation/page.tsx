@@ -1,4 +1,4 @@
-import { getResignationProcessConfig } from "@/dal/assosiation/config/resignationProcess";
+import { getResignationProcessConfig } from "@/dal/organisation/config/resignationProcess";
 import { getActiveResignationProcessList, getResignedMemberlist } from "@/dal/cadet/resignation/process";
 import { AnonymizationMode } from "@/prisma/client";
 import { getScopedI18n } from "@/lib/locales/config";

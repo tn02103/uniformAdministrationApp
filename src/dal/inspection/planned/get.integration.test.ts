@@ -1,8 +1,7 @@
 import { getPlannedInspectionList } from "@/dal/inspection/planned/get"
-import { staticData,  } from "../../../../vitest/setup-dal-integration";
+import { staticData } from "../../../../vitest/setup-dal-integration";
 import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
-
 describe('getPlannedInspectionList', () => {
     it('correct sortorder (expired, today, planned)', async () => {
         const result = await getPlannedInspectionList();

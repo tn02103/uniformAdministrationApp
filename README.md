@@ -21,6 +21,8 @@ REFRESH_TOKEN_KEY=secret to generate refreshtoken at least 32 characters long
 DEFAULT_REDIRECT_URL=optional fallback target of /api/redirects
 CRON_SECRET=bearer token of the cron routes (/api/cron/*), at least 32 characters: `openssl rand -hex 32`. Without it the cron routes answer 503 and do nothing
 EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASSWORD=SMTP server for outgoing mails
+REDIS_ENABLED=true to store rate limits and the refresh idempotency cache in Redis (shared by all instances). Without it, or while Redis is down, the app uses per-instance memory
+REDIS_HOST, REDIS_PORT (default 6379), REDIS_PASSWORD=Redis connection, used if REDIS_ENABLED=true
 USER_PASSWORD=password used in db Seed
 TEST_USER_PASSWORD=password used by tests
 TEST_WORKERS=amount of playwrigt workers

@@ -1,0 +1,130 @@
+import React from "react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { Mock } from "vitest";
+import { useModal } from "@/components/modals/modalProvider";
+import { toast } from "react-toastify";
+import { DevicesSection } from "./DevicesSection";
+import type { OwnProfileData } from "@/dataFetcher/profile";
+
+const mockLogoutOtherDevices = vi.hoisted(() => vi.fn());
+vi.mock("@/dal/auth", () => ({
+    userLogoutOtherDevices: mockLogoutOtherDevices,
+}));
+
+const { simpleWarningModal: mockSimpleWarningModal } = vi.mocked(useModal)();
+
+type Device = OwnProfileData["devices"][number];
+
+const makeDevice = (overrides: Partial<Device> = {}): Device => ({
+    id: "device-1",
+    name: "My Laptop",
+    createdAt: new Date("2024-06-01"),
+    lastUsedAt: new Date("2024-11-20"),
+    valid: true,
+    ...overrides,
+});
+
+describe("DevicesSection", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    describe("rendering with devices", () => {
+        it("renders the section with data-testid", () => {
+            render(<DevicesSection devices={[makeDevice()]} />);
+            expect(screen.getByTestId("section-devices")).toBeInTheDocument();
+        });
+
+        it("renders a device name", () => {
+            render(<DevicesSection devices={[makeDevice({ name: "Work Desktop" })]} />);
+            expect(screen.getByText("Work Desktop")).toBeInTheDocument();
+        });
+
+        it("renders multiple devices", () => {
+            const devices = [
+                makeDevice({ id: "d-1", name: "Laptop" }),
+                makeDevice({ id: "d-2", name: "Phone" }),
+            ];
+            render(<DevicesSection devices={devices} />);
+            expect(screen.getByText("Laptop")).toBeInTheDocument();
+            expect(screen.getByText("Phone")).toBeInTheDocument();
+        });
+
+        it("renders createdAt date for a device", () => {
+            render(<DevicesSection devices={[makeDevice({ createdAt: new Date("2024-06-01") })]} />);
+            expect(screen.getByText(new RegExp(new Date("2024-06-01").toLocaleDateString()))).toBeInTheDocument();
+        });
+
+        it("renders lastUsedAt date when provided", () => {
+            render(<DevicesSection devices={[makeDevice({ lastUsedAt: new Date("2024-11-20") })]} />);
+            expect(screen.getByText(new RegExp(new Date("2024-11-20").toLocaleDateString()))).toBeInTheDocument();
+        });
+
+        it("renders inactive badge for invalid device", () => {
+            render(<DevicesSection devices={[makeDevice({ valid: false })]} />);
+            expect(screen.getByText("profile.devices.inactive")).toBeInTheDocument();
+        });
+
+        it("does not render inactive badge for valid device", () => {
+            render(<DevicesSection devices={[makeDevice({ valid: true })]} />);
+            expect(screen.queryByText("profile.devices.inactive")).toBeNull();
+        });
+    });
+
+    describe("empty state", () => {
+        it("renders the no-devices message when devices list is empty", () => {
+            render(<DevicesSection devices={[]} />);
+            expect(screen.getByText("profile.devices.noDevices")).toBeInTheDocument();
+        });
+
+        it("does not render a list when devices is empty", () => {
+            render(<DevicesSection devices={[]} />);
+            expect(screen.queryByRole("list")).toBeNull();
+        });
+    });
+
+    describe("logoutOthers button", () => {
+        const getButton = () => screen.getByRole("button", { name: "profile.devices.logoutOthers" });
+
+        it("renders an enabled logoutOthers button", () => {
+            render(<DevicesSection devices={[makeDevice()]} />);
+            expect(getButton()).toBeEnabled();
+        });
+
+        it("asks for confirmation and does not log out before it is confirmed", async () => {
+            render(<DevicesSection devices={[makeDevice()]} />);
+            await userEvent.click(getButton());
+
+            expect(mockSimpleWarningModal).toHaveBeenCalledWith(expect.objectContaining({
+                header: "profile.devices.logoutOthersConfirm.header",
+                message: "profile.devices.logoutOthersConfirm.message",
+            }));
+            expect(mockLogoutOtherDevices).not.toHaveBeenCalled();
+        });
+
+        it("logs out the other devices and shows a success toast when confirmed", async () => {
+            mockLogoutOtherDevices.mockResolvedValue(undefined);
+            render(<DevicesSection devices={[makeDevice()]} />);
+            await userEvent.click(getButton());
+
+            await (mockSimpleWarningModal as unknown as Mock).mock.calls[0][0].primaryFunction();
+
+            expect(mockLogoutOtherDevices).toHaveBeenCalledTimes(1);
+            expect(toast.success).toHaveBeenCalledWith("profile.devices.logoutOthersSuccess");
+            expect(toast.error).not.toHaveBeenCalled();
+        });
+
+        it("shows an error toast when the logout fails", async () => {
+            mockLogoutOtherDevices.mockRejectedValue(new Error("failed"));
+            vi.spyOn(console, "error").mockImplementation(() => {});
+            render(<DevicesSection devices={[makeDevice()]} />);
+            await userEvent.click(getButton());
+
+            await (mockSimpleWarningModal as unknown as Mock).mock.calls[0][0].primaryFunction();
+
+            expect(toast.success).not.toHaveBeenCalled();
+            expect(toast.error).toHaveBeenCalledWith("profile.devices.logoutOthersFailed");
+        });
+    });
+});

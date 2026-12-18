@@ -44,6 +44,7 @@ _mockStore.set("server-only", _server_only_mock);
 // --- modalProvider ---
 const _modals_inner = {
     dangerConfirmationModal: vi.fn(),
+    simpleYesNoModal: vi.fn(),
     simpleWarningModal: vi.fn(),
     simpleErrorModal: vi.fn(),
     simpleFormModal: vi.fn(),

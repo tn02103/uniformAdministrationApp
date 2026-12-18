@@ -16,7 +16,7 @@ Use this skill for database structure and migration verification in this reposit
 ## Safety Rules
 - Default to read-only checks.
 - Use schema-qualified names in SQL.
-- Respect multi-tenancy (`fk_assosiation`) when querying tenant data.
+- Respect multi-tenancy (`organisation_id`) when querying tenant data.
 - Never run destructive commands from this skill.
 
 ## Environment

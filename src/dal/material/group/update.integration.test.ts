@@ -1,8 +1,7 @@
 import { runServerActionTest } from "@/dal/_helper/testHelper";
 import { prisma } from "@/lib/db";
-import { staticData,  } from "../../../../vitest/setup-dal-integration";
+import { staticData } from "../../../../vitest/setup-dal-integration";
 import { update } from "./update";
-
 const defaultProps = {
     id: staticData.ids.materialGroupIds[0],
     data: {
