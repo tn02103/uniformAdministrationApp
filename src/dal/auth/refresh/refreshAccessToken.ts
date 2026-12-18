@@ -7,11 +7,11 @@ import { Prisma } from "@/prisma/client";
 import dayjs from "dayjs";
 import { cookies, headers } from "next/headers";
 import { userAgent } from "next/server";
-import { RateLimiterMemory } from "rate-limiter-flexible";
 import { AuthConfig } from "../config";
 import { calculateSessionLifetime, getDeviceAccountFromCookies, getIPAddress, logSecurityAuditEntry, type UserAgent } from "../helper";
 import { issueNewAccessToken, issueNewRefreshToken, sha256Hex } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { createRateLimiter } from "../rateLimiter";
 import { verifyRefreshToken } from "./verifyRefreshToken";
 import { releaseLock, storeCachedResult, tryAcquireLockWithPolling, type CachedRefreshData } from "./idempotency.redis";
 
@@ -20,7 +20,8 @@ type RefreshResponse = {
     message: string;
 }
 
-const ipLimiter = new RateLimiterMemory({
+const ipLimiter = createRateLimiter({
+    keyPrefix: "refresh_ip",
     points: 15, // 15 failed attempts allowed
     duration: 60 * 15, // reset after 15 minutes
 });

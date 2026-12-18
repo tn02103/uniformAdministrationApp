@@ -16,9 +16,11 @@ const mockRateLimiterInstance = vi.hoisted(() => ({
 }));
 
 vi.mock("bcrypt");
-vi.mock('rate-limiter-flexible', () => ({
-    RateLimiterMemory: class { constructor() { return mockRateLimiterInstance as any; } },
-}));
+vi.mock('@/dal/auth/rateLimiter', async (importActual) => {
+    const actual = await importActual<typeof import('@/dal/auth/rateLimiter')>();
+    const MockLimiter = class { constructor() { return mockRateLimiterInstance as any; } };
+    return { ...actual, createRateLimiter: () => new MockLimiter() };
+});
 vi.mock("@/lib/ironSession", () => ({
     getIronSession: vi.fn(),
 }));

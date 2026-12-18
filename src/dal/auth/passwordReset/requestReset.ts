@@ -1,7 +1,7 @@
 "use server";
 
 import crypto from "crypto";
-import { RateLimiterMemory } from "rate-limiter-flexible";
+import { createRateLimiter, RateLimiterRes, scopedKey } from "@/dal/auth/rateLimiter";
 import { setTimeout } from "timers/promises";
 import { prisma } from "@/lib/db";
 import { sha256Hex } from "@/dal/auth/helper.tokens";
@@ -9,16 +9,49 @@ import { sendPasswordResetEmail } from "@/lib/email/passwordResetEmail";
 import { ForgotPasswordSchema, ForgotPasswordType } from "@/zod/auth";
 import { headers } from "next/headers";
 import { userAgent } from "next/server";
-import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
+import { getIPAddress, logSecurityAuditEntry, type UserAgent } from "@/dal/auth/helper";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
 import { getCurrentLocale } from "@/lib/locales/config";
 import { getSiteUrl } from "@/lib/siteUrl";
 import dayjs from "dayjs";
 
-const ipLimiter = new RateLimiterMemory({
+const ipLimiter = createRateLimiter({
+    keyPrefix: "password_reset_request_ip",
     points: 5,
     duration: 60 * 60, // 1 hour
 });
+
+/** Reset emails per organisation + email address: prevents flooding a mailbox from many IPs. */
+const emailLimiter = createRateLimiter({
+    keyPrefix: "password_reset_request_email",
+    points: 3,
+    duration: 60 * 60, // 1 hour
+});
+
+/**
+ * Consumes a point of the email limit. Returns false if the limit is exceeded;
+ * the first blocked request of a window writes an audit entry.
+ */
+const consumeEmailLimit = async (organisationId: string, email: string, log: { ipAddress: string; userAgent: UserAgent }) => {
+    try {
+        await emailLimiter.consume(scopedKey(organisationId, email), 1);
+        return true;
+    } catch (e) {
+        if (!(e instanceof RateLimiterRes)) throw e;
+        if (e.consumedPoints === emailLimiter.points + 1) {
+            await logSecurityAuditEntry({
+                action: "PASSWORD_RESET_REQUEST",
+                success: false,
+                debugLevel: LogDebugLevel.WARNING,
+                ipAddress: log.ipAddress,
+                userAgent: log.userAgent,
+                organisationId,
+                details: `Password reset email limit reached for ${email}; further requests are ignored until the window ends`,
+            });
+        }
+        return false;
+    }
+};
 
 export const requestPasswordReset = async (data: ForgotPasswordType) => {
     const parsed = ForgotPasswordSchema.safeParse(data);
@@ -45,6 +78,12 @@ export const requestPasswordReset = async (data: ForgotPasswordType) => {
     // "user found" and "user not found" code paths are obscured behind the
     // same noise floor, making it impossible to distinguish them by latency.
     await setTimeout(200 + Math.floor(Math.random() * 200));
+
+    // Per-address limit: counted for known and unknown addresses alike, and a blocked
+    // request gets the same response as a successful one, so it reveals nothing.
+    if (!await consumeEmailLimit(organisationId, email, { ipAddress, userAgent: agent })) {
+        return { success: true };
+    }
 
     // Look up user — always return success to prevent user enumeration
     const user = await prisma.user.findFirst({

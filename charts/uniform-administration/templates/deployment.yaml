@@ -65,6 +65,15 @@ spec:
             # Shown by /api/version and the app. A Pro release reuses the beta image, so the version comes from the tag.
             - name: APP_VERSION
               value: {{ include "uniform-administration.imageTag" . | quote }}
+            {{- if .Values.redis.enabled }}
+            # Redis deployed by this chart (redis.enabled). Overrides REDIS_* from the ConfigMap or Secret.
+            - name: REDIS_ENABLED
+              value: "true"
+            - name: REDIS_HOST
+              value: {{ include "uniform-administration.redis.fullname" . | quote }}
+            - name: REDIS_PORT
+              value: "6379"
+            {{- end }}
           ports:
             - name: http
               containerPort: 3000

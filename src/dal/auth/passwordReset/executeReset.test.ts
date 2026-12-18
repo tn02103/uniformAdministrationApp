@@ -20,13 +20,15 @@ vi.mock("next/server", () => ({
     userAgent: vi.fn().mockReturnValue({}),
 }));
 
-vi.mock("rate-limiter-flexible", () => ({
-    RateLimiterMemory: vi.fn().mockImplementation(function () {
+vi.mock("@/dal/auth/rateLimiter", async (importActual) => {
+    const actual = await importActual<typeof import("@/dal/auth/rateLimiter")>();
+    const MockLimiter = vi.fn().mockImplementation(function () {
         return {
             consume: vi.fn().mockResolvedValue({ remainingPoints: 9 }),
         };
-    }),
-}));
+    });
+    return { ...actual, createRateLimiter: () => new MockLimiter() };
+});
 
 vi.mock("@/dal/auth/helper", () => ({
     getIPAddress: vi.fn().mockReturnValue("192.168.1.1"),

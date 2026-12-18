@@ -1,0 +1,23 @@
+{{- if and .Values.redis.enabled .Values.redis.networkPolicy.enabled }}
+# Only the app pods of this release may connect to Redis.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "uniform-administration.redis.fullname" . }}
+  labels:
+    {{- include "uniform-administration.redis.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "uniform-administration.redis.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "uniform-administration.selectorLabels" . | nindent 14 }}
+      ports:
+        - port: redis
+          protocol: TCP
+{{- end }}

@@ -47,7 +47,7 @@ import {
 import { refreshToken, type DBRefreshToken } from './refreshAccessToken';
 import { verifyRefreshToken } from './verifyRefreshToken';
 
-// Hoisted mock instance for rate-limiter-flexible (must be before vi.mock calls)
+// Hoisted mock instance for the rate limiter (must be before vi.mock calls)
 const mockRateLimiterInstance = vi.hoisted(() => ({ get: vi.fn(), consume: vi.fn() }));
 
 // Mock all dependencies
@@ -86,9 +86,11 @@ vi.mock('next/headers', () => ({
 vi.mock('next/server', () => ({
     userAgent: vi.fn(),
 }));
-vi.mock('rate-limiter-flexible', () => ({
-    RateLimiterMemory: class { constructor() { return mockRateLimiterInstance as any; } },
-}));
+vi.mock('@/dal/auth/rateLimiter', async (importActual) => {
+    const actual = await importActual<typeof import('@/dal/auth/rateLimiter')>();
+    const MockLimiter = class { constructor() { return mockRateLimiterInstance as any; } };
+    return { ...actual, createRateLimiter: () => new MockLimiter() };
+});
 
 const mockVerifyRefreshToken = vi.mocked(verifyRefreshToken);
 const mockTryAcquireLockWithPolling = vi.mocked(tryAcquireLockWithPolling);

@@ -10,10 +10,11 @@ import { hash } from "bcrypt";
 import dayjs from "@/lib/dayjs";
 import { headers } from "next/headers";
 import { userAgent } from "next/server";
-import { RateLimiterMemory } from "rate-limiter-flexible";
+import { createRateLimiter } from "@/dal/auth/rateLimiter";
 import { validatePasswordResetToken } from "./validateResetToken";
 
-const ipLimiter = new RateLimiterMemory({
+const ipLimiter = createRateLimiter({
+    keyPrefix: "password_reset_execute_ip",
     points: 10,
     duration: 15 * 60, // 15 minutes
 });
