@@ -32,6 +32,11 @@ export const AdminTriggerPasswordResetSchema = z.object({
 });
 export type AdminTriggerPasswordResetInput = z.infer<typeof AdminTriggerPasswordResetSchema>;
 
+export const AdminLogoutUserEverywhereSchema = z.object({
+    userId: z.string().uuid(),
+});
+export type AdminLogoutUserEverywhereInput = z.infer<typeof AdminLogoutUserEverywhereSchema>;
+
 export const DeleteUserSchema = z.object({
     id: z.string().uuid(),
 });
