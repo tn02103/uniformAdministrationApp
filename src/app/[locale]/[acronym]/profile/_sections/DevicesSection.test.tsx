@@ -12,7 +12,7 @@ vi.mock("@/dal/auth", () => ({
     userLogoutOtherDevices: mockLogoutOtherDevices,
 }));
 
-const { simpleWarningModal: mockSimpleWarningModal, simpleErrorModal: mockSimpleErrorModal } = vi.mocked(useModal)();
+const { simpleWarningModal: mockSimpleWarningModal } = vi.mocked(useModal)();
 
 type Device = OwnProfileData["devices"][number];
 
@@ -112,10 +112,10 @@ describe("DevicesSection", () => {
 
             expect(mockLogoutOtherDevices).toHaveBeenCalledTimes(1);
             expect(toast.success).toHaveBeenCalledWith("profile.devices.logoutOthersSuccess");
-            expect(mockSimpleErrorModal).not.toHaveBeenCalled();
+            expect(toast.error).not.toHaveBeenCalled();
         });
 
-        it("shows an error modal when the logout fails", async () => {
+        it("shows an error toast when the logout fails", async () => {
             mockLogoutOtherDevices.mockRejectedValue(new Error("failed"));
             vi.spyOn(console, "error").mockImplementation(() => {});
             render(<DevicesSection devices={[makeDevice()]} />);
@@ -124,9 +124,7 @@ describe("DevicesSection", () => {
             await (mockSimpleWarningModal as unknown as Mock).mock.calls[0][0].primaryFunction();
 
             expect(toast.success).not.toHaveBeenCalled();
-            expect(mockSimpleErrorModal).toHaveBeenCalledWith(expect.objectContaining({
-                header: "profile.devices.logoutOthersFailed.header",
-            }));
+            expect(toast.error).toHaveBeenCalledWith("profile.devices.logoutOthersFailed");
         });
     });
 });

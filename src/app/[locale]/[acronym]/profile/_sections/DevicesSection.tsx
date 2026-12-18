@@ -37,10 +37,7 @@ export const DevicesSection = ({ devices }: Props) => {
                 toast.success(t("logoutOthersSuccess"));
             } catch (error) {
                 console.error("Logout from all other devices failed:", error);
-                modal.simpleErrorModal({
-                    header: t("logoutOthersFailed.header"),
-                    message: t("logoutOthersFailed.message"),
-                });
+                toast.error(t("logoutOthersFailed"));
             }
         },
     });

@@ -1201,10 +1201,7 @@ export default {
                 message: "Sind Sie sicher? Alle anderen Geräte werden abgemeldet. Auf diesem Gerät bleiben Sie angemeldet.",
             },
             logoutOthersSuccess: "Auf allen anderen Geräten abgemeldet",
-            logoutOthersFailed: {
-                header: "Abmelden fehlgeschlagen",
-                message: "Die anderen Geräte konnten nicht abgemeldet werden. Bitte versuchen Sie es erneut.",
-            },
+            logoutOthersFailed: "Die anderen Geräte konnten nicht abgemeldet werden. Bitte versuchen Sie es erneut.",
             inactive: "Inaktiv",
         },
         changePassword: {

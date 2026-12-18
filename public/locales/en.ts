@@ -1200,10 +1200,7 @@ export default {
                 message: "Are you sure? All other devices will be logged out. You stay logged in on this device.",
             },
             logoutOthersSuccess: "Logged out on all other devices",
-            logoutOthersFailed: {
-                header: "Logout failed",
-                message: "The other devices could not be logged out. Please try again.",
-            },
+            logoutOthersFailed: "The other devices could not be logged out. Please try again.",
             inactive: "Inactive",
         },
         changePassword: {
