@@ -55,4 +55,17 @@ describe("__unsecuredRevokeAllSessions", () => {
         expect(tx.session.updateMany).toHaveBeenCalled();
         expect(tx.refreshToken.updateMany).toHaveBeenCalled();
     });
+
+    it("keeps the given session and its refresh tokens when exceptSessionId is passed", async () => {
+        await __unsecuredRevokeAllSessions(userId, organisationId, undefined, "session-1");
+
+        expect(prismaMock.session.updateMany).toHaveBeenCalledWith({
+            where: { userId, valid: true, user: { organisationId }, NOT: { id: "session-1" } },
+            data: { valid: false },
+        });
+        expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+            where: { userId, status: "active", user: { organisationId }, NOT: { sessionId: "session-1" } },
+            data: { status: "revoked" },
+        });
+    });
 });
