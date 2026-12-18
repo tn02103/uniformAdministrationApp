@@ -1,0 +1,161 @@
+# Default values for uniform-administration.
+# The chart contains no database and no Secrets: the database and all secret env vars are managed outside it.
+
+image:
+  # -- Image repository.
+  repository: ghcr.io/tn02103/uniform-administration
+  # -- Image tag. Empty = the chart's appVersion.
+  tag: ""
+  # -- Image pull policy.
+  pullPolicy: IfNotPresent
+
+# -- Pull secrets for a private registry, e.g. [{ name: ghcr-pull }]. Not needed for the public image.
+imagePullSecrets: []
+
+# -- Override the name used in resource names (default: chart name).
+nameOverride: ""
+# -- Override the full resource name (default: <release>-<chart name>, or the release name if it contains the chart name).
+fullnameOverride: ""
+
+# -- REQUIRED. Name of an existing Secret in the release namespace. All its keys are passed to the app and the
+# migration initContainer as env vars. Expected keys:
+#   DATABASE_URL                        postgres connection string
+#   IRON_SESSION_COOKIE_NAME            name of the session cookie
+#   IRON_SESSION_KEY                    at least 32 characters
+#   REFRESH_TOKEN_KEY                   at least 32 characters
+#   NEXT_SERVER_ACTIONS_ENCRYPTION_KEY  one per stage: `openssl rand -base64 32`
+#   EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASSWORD (if mails are sent)
+#   CRON_SECRET                         bearer token of the cron routes, at least 32 characters:
+#                                       `openssl rand -hex 32`. Required if cronJobs.anonymization.enabled;
+#                                       without it the app disables the cron routes.
+#   USER_PASSWORD                       only for migration.mode=reset: password of the seeded users
+existingSecret: ""
+
+# -- Non-secret env vars, rendered into the ConfigMap. Every key becomes an env var of the app and the
+# migration initContainer. Changing them restarts the pods. Example:
+#   env:
+#     STAGE: PRO
+#     SITE_URL: https://uniform.example.org
+env: {}
+
+migration:
+  # -- How the initContainer prepares the database before the app container starts:
+  #   deploy: `prisma migrate deploy` (Beta, Pro)
+  #   reset:  `prisma migrate reset --force`, then the seed (Dev). DELETES ALL DATA on every pod start.
+  # If the initContainer fails, the app container does not start.
+  mode: deploy
+  # -- Resources of the migration initContainer. Empty = same as `resources`.
+  resources: {}
+
+# -- Deployment update strategy: Recreate or RollingUpdate. With Recreate the old pod stops before the new
+# pod migrates the database. With RollingUpdate the old pod keeps running while the new one migrates, so the
+# migrations must be compatible with the running version.
+strategy: Recreate
+# -- Parameters for strategy=RollingUpdate (maxSurge, maxUnavailable). Ignored for Recreate.
+# Empty = Kubernetes defaults (25% / 25%).
+rollingUpdate: {}
+
+cronJobs:
+  anonymization:
+    # -- Create the CronJob that anonymizes resigned members after the waiting period of their organisation
+    # (anonymizationMode AFTER_DAYS). It calls POST /api/cron/anonymize through the Service with the key
+    # CRON_SECRET of existingSecret, which must exist.
+    enabled: true
+    # -- Cron schedule. Once a day is enough: the waiting period is counted in days.
+    schedule: "0 3 * * *"
+    # -- Time zone of the schedule. Empty = time zone of the kube-controller-manager (usually UTC).
+    timeZone: Europe/Berlin
+    # -- Seconds a missed run may still start late (e.g. after a cluster outage). Later, it is skipped until the next day.
+    startingDeadlineSeconds: 3600
+    # -- Retries of a failed run. The job is idempotent, so a retry only picks up what is left.
+    backoffLimit: 2
+    # -- Seconds until a run is stopped. Keep it above 900: the app allows one run 15 minutes.
+    activeDeadlineSeconds: 1200
+    # -- Finished jobs that are kept, to read their logs.
+    successfulJobsHistoryLimit: 3
+    # -- Failed jobs that are kept, to read their logs.
+    failedJobsHistoryLimit: 3
+    # -- Resources of the job container. It only sends one HTTP request.
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 128Mi }
+
+# -- Number of app pods. Must be 1 with migration.mode=reset, because every pod resets the database.
+replicaCount: 1
+
+# -- Resources of the app container, e.g.
+#   requests: { cpu: 100m, memory: 256Mi }
+#   limits: { memory: 512Mi }
+resources: {}
+
+service:
+  # -- Service type.
+  type: ClusterIP
+  # -- Service port. Traffic is forwarded to the container port 3000.
+  port: 80
+
+ingress:
+  # -- Create the Ingress.
+  enabled: true
+  # -- IngressClass.
+  className: traefik
+  # -- REQUIRED if enabled. Public host name, e.g. uniform.example.org.
+  host: ""
+  # -- Name of an existing TLS Secret (kubernetes.io/tls) for `host`. Empty = no TLS section.
+  tlsSecretName: ""
+  # -- Extra annotations, e.g. traefik.ingress.kubernetes.io/router.middlewares.
+  annotations: {}
+  # -- Block /api/cron/* at the Ingress (404), so the cron routes can only be called from inside the cluster.
+  # The CronJobs call the Service directly and are not affected. Needs Traefik with the kubernetescrd provider:
+  # it creates a Traefik Middleware and a second Ingress for /api/cron. Middlewares from `annotations` are kept.
+  # The bearer token CRON_SECRET stays the primary protection of the cron routes.
+  blockCronRoutes: true
+
+probes:
+  # Liveness calls GET /api/version: no database, no auth. A database outage therefore never restarts the pod.
+  # Readiness calls GET /api/health/ready: only ready while the database answers (within 2 s), so a pod without
+  # database gets no traffic. Keep readiness.timeoutSeconds above 2.
+  liveness:
+    # -- Seconds before the first liveness check.
+    initialDelaySeconds: 10
+    # -- Seconds between liveness checks.
+    periodSeconds: 20
+    # -- Seconds until a check times out.
+    timeoutSeconds: 5
+    # -- Failed checks in a row before the container is restarted.
+    failureThreshold: 3
+  readiness:
+    # -- Seconds before the first readiness check.
+    initialDelaySeconds: 3
+    # -- Seconds between readiness checks.
+    periodSeconds: 10
+    # -- Seconds until a check times out.
+    timeoutSeconds: 5
+    # -- Failed checks in a row before the pod stops receiving traffic.
+    failureThreshold: 3
+
+# -- Pod security context. The image runs as user `node` (uid/gid 1000).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+# -- Security context of the app and migration containers. The root filesystem is read-only; /tmp and the
+# Next.js cache (/app/build/cache) are emptyDir volumes.
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+# -- Extra annotations on the pods.
+podAnnotations: {}
+# -- Node selector for the pods.
+nodeSelector: {}
+# -- Tolerations for the pods.
+tolerations: []
+# -- Affinity rules for the pods.
+affinity: {}

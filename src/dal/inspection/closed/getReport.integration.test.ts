@@ -1,4 +1,5 @@
 import { getClosedInspectionReport } from "@/dal/inspection/closed/getReport";
+import { prisma } from "@/lib/db";
 import { StaticData } from "../../../../tests/_playwrightConfig/testData/staticDataLoader";
 import { runServerActionTest } from "../../_helper/testHelper";
 import { InspectionReview } from "@/types/deficiencyTypes";
@@ -44,5 +45,45 @@ describe('getClosedInspectionReport', () => {
         const cadet2Entry = report.cadetList.find(e => e.cadet.id === staticData.ids.cadetIds[2]);
         expect(cadet2Entry).toBeDefined();
         expect(cadet2Entry!.attendanceStatus).toBe('missing');
+    });
+
+    it('excludes cadets that were already RESIGNING before inspection start from cadetList', async () => {
+        const returnStartedBeforeInspection = new Date('2023-08-13T07:00:00.000Z');
+        await prisma.cadet.update({
+            where: { id: staticData.ids.cadetIds[10] },
+            data: {
+                status: 'RESIGNING',
+                resignedAt: returnStartedBeforeInspection,
+                deletedAt: null,
+            },
+        });
+
+        const { success, result } = await runServerActionTest(
+            getClosedInspectionReport({ inspectionId: staticData.ids.inspectionIds[1] })
+        ); 
+
+        expect(success).toBeTruthy();
+        const report = result as InspectionReview;
+        const entry = report.cadetList.find((e) => e.cadet.id === staticData.ids.cadetIds[10]);
+        expect(entry).toBeUndefined();
+    });
+
+    it('activeCadets counts only cadets active at inspection end', async () => {
+        await prisma.cadet.update({
+            where: { id: staticData.ids.cadetIds[11] },
+            data: {
+                status: 'RESIGNED',
+                resignedAt: new Date('2023-08-13T13:00:00.000Z'),
+                deletedAt: null,
+            },
+        });
+
+        const { success, result } = await runServerActionTest(
+            getClosedInspectionReport({ inspectionId: staticData.ids.inspectionIds[1] })
+        );
+
+        expect(success).toBeTruthy();
+        const report = result as InspectionReview;
+        expect(report.activeCadets).toBe(10);
     });
 });

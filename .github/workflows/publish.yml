@@ -1,0 +1,230 @@
+# Shared build logic: builds the Docker image and packages the Helm chart under one version and pushes both to GHCR.
+#   image: ghcr.io/<owner>/uniform-administration:<version>
+#   chart: oci://ghcr.io/<owner>/charts/uniform-administration, version = appVersion = <version>
+# Called by the Dev snapshot workflow (dev-snapshot.yml) and the release workflows (release-beta.yml, release-pro.yml).
+# Not triggered on its own.
+# With `promote-from` (Pro release) the image is not built: the existing image `<promote-from>` is copied to
+# `<version>` in the registry, so both tags have the same digest. The chart is always packaged from `ref`.
+# The caller job must grant `contents: read` and `packages: write`.
+name: Publish image and chart
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: SemVer version for image tag, chart version and chart appVersion.
+        required: true
+        type: string
+      if-exists:
+        description: >-
+          What to do if the version already exists on GHCR. `fail` (releases): fail before anything is published.
+          `skip` (snapshots, e.g. a re-run): leave the existing image/chart as it is and publish only what is missing.
+          An existing version is never overwritten.
+        required: false
+        type: string
+        default: fail
+      ref:
+        description: "Git ref (tag or commit) to build the image and package the chart from. Default: the caller's commit."
+        required: false
+        type: string
+        default: ''
+      promote-from:
+        description: >-
+          Existing image version to promote, e.g. `2.9.0-beta.2`. The image is copied (same digest), not built.
+          An image `<version>` that already has exactly that digest counts as done, so a failed run can be re-run.
+        required: false
+        type: string
+        default: ''
+      dry-run:
+        description: Build and check everything, but push nothing.
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      version:
+        description: The published version.
+        value: ${{ jobs.publish.outputs.version }}
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish ${{ inputs.version }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ inputs.version }}
+    env:
+      VERSION: ${{ inputs.version }}
+      IF_EXISTS: ${{ inputs.if-exists }}
+      PROMOTE_FROM: ${{ inputs.promote-from }}
+      DRY_RUN: ${{ inputs.dry-run }}
+      CHART_DIR: charts/uniform-administration
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Resolve commit
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Validate inputs
+        id: names
+        run: |
+          # Official SemVer 2.0.0 regex (semver.org). Helm also rejects chart versions that are not SemVer.
+          semver='^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'
+          if ! grep -qP "$semver" <<< "$VERSION"; then
+            echo "::error::'$VERSION' is not a valid SemVer version"
+            exit 1
+          fi
+          # '+' is not allowed in OCI tags (Helm would rewrite it to '_'), so build metadata is not supported.
+          if [[ "$VERSION" == *+* ]]; then
+            echo "::error::'$VERSION' contains build metadata (+...), which is not allowed in image tags"
+            exit 1
+          fi
+          if [[ "$IF_EXISTS" != fail && "$IF_EXISTS" != skip ]]; then
+            echo "::error::if-exists must be 'fail' or 'skip', got '$IF_EXISTS'"
+            exit 1
+          fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            echo "owner=$owner"
+            echo "image=ghcr.io/$owner/uniform-administration"
+            echo "chart_repo=oci://ghcr.io/$owner/charts"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check whether the version already exists
+        id: exists
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OWNER: ${{ steps.names.outputs.owner }}
+        run: |
+          # Any registry answer other than 200/404 fails the job, so a registry error can never lead to an overwrite.
+          image_digest=$(.github/scripts/ghcr-digest.sh "$OWNER/uniform-administration" "$VERSION")
+          chart_digest=$(.github/scripts/ghcr-digest.sh "$OWNER/charts/uniform-administration" "$VERSION")
+          image=$([[ -n "$image_digest" ]] && echo true || echo false)
+          chart=$([[ -n "$chart_digest" ]] && echo true || echo false)
+          echo "image exists: $image, chart exists: $chart"
+
+          if [[ -n "$PROMOTE_FROM" ]]; then
+            source_digest=$(.github/scripts/ghcr-digest.sh "$OWNER/uniform-administration" "$PROMOTE_FROM")
+            if [[ -z "$source_digest" ]]; then
+              echo "::error::Image $PROMOTE_FROM to promote does not exist on GHCR. Nothing was published."
+              exit 1
+            fi
+            echo "source_digest=$source_digest" >> "$GITHUB_OUTPUT"
+            # Already promoted by an earlier attempt of this release: not an overwrite, nothing to do for the image.
+            if [[ "$image_digest" == "$source_digest" ]]; then
+              echo "Image $VERSION already is $PROMOTE_FROM ($source_digest)."
+              image=promoted
+            fi
+          fi
+
+          if [[ "$IF_EXISTS" == fail && ( "$image" == true || "$chart" == true ) ]]; then
+            echo "::error::Version $VERSION already exists on GHCR (image: $image, chart: $chart). Nothing was published."
+            exit 1
+          fi
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "chart=$chart" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v4.2.3
+
+      # Lint and package before anything is pushed, so a broken chart publishes nothing.
+      - name: Lint and package chart
+        run: |
+          helm lint "$CHART_DIR" -f "$CHART_DIR/ci/dev-values.yaml"
+          helm lint "$CHART_DIR" -f "$CHART_DIR/ci/pro-values.yaml"
+          helm package "$CHART_DIR" --version "$VERSION" --app-version "$VERSION" --destination dist
+
+      - name: Log in to GHCR
+        if: ${{ !inputs.dry-run }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Set up Docker Buildx
+        if: steps.exists.outputs.image == 'false' && inputs.promote-from == ''
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image
+        if: steps.exists.outputs.image == 'false' && inputs.promote-from == ''
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          # A dry-run builds the image but does not push it.
+          push: ${{ !inputs.dry-run }}
+          tags: ${{ steps.names.outputs.image }}:${{ inputs.version }}
+          # Written into package.json in the image, so /api/version shows the full version.
+          build-args: |
+            APP_VERSION=${{ inputs.version }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.title=uniform-administration
+          # One manifest per tag: attestations would add untagged versions to the GHCR package.
+          provenance: false
+          sbom: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Promote image
+        if: steps.exists.outputs.image == 'false' && inputs.promote-from != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.names.outputs.image }}
+          OWNER: ${{ steps.names.outputs.owner }}
+          SOURCE_DIGEST: ${{ steps.exists.outputs.source_digest }}
+        run: |
+          if [[ "$DRY_RUN" == true ]]; then
+            echo "[dry-run] would copy $IMAGE:$PROMOTE_FROM ($SOURCE_DIGEST) to $IMAGE:$VERSION"
+            exit 0
+          fi
+          # A registry copy of the manifest, no rebuild: both tags point to the same digest.
+          echo "$GITHUB_TOKEN" | skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          skopeo copy --preserve-digests "docker://$IMAGE:$PROMOTE_FROM" "docker://$IMAGE:$VERSION"
+          digest=$(.github/scripts/ghcr-digest.sh "$OWNER/uniform-administration" "$VERSION")
+          if [[ "$digest" != "$SOURCE_DIGEST" ]]; then
+            echo "::error::$IMAGE:$VERSION has digest $digest, expected $SOURCE_DIGEST ($PROMOTE_FROM)"
+            exit 1
+          fi
+          echo "$IMAGE:$VERSION = $IMAGE:$PROMOTE_FROM ($digest)"
+
+      - name: Push chart
+        if: steps.exists.outputs.chart == 'false' && !inputs.dry-run
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHART_REPO: ${{ steps.names.outputs.chart_repo }}
+        run: |
+          echo "$GITHUB_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm push "dist/uniform-administration-$VERSION.tgz" "$CHART_REPO"
+
+      - name: Summary
+        env:
+          IMAGE: ${{ steps.names.outputs.image }}
+          CHART_REPO: ${{ steps.names.outputs.chart_repo }}
+          IMAGE_EXISTED: ${{ steps.exists.outputs.image }}
+          CHART_EXISTED: ${{ steps.exists.outputs.chart }}
+        run: |
+          state() {
+            case "$1" in
+              true) echo "already existed, not changed" ;;
+              promoted) echo "already promoted from \`$PROMOTE_FROM\`, not changed" ;;
+              *) [[ "$DRY_RUN" == true ]] && echo "**dry-run**, not pushed" || echo "published" ;;
+            esac
+          }
+          {
+            echo "### Version \`$VERSION\`"
+            echo "- Image \`$IMAGE:$VERSION\`${PROMOTE_FROM:+ (copy of \`$PROMOTE_FROM\`)}: $(state "$IMAGE_EXISTED")"
+            echo "- Chart \`$CHART_REPO/uniform-administration\` \`$VERSION\`: $(state "$CHART_EXISTED")"
+          } >> "$GITHUB_STEP_SUMMARY"

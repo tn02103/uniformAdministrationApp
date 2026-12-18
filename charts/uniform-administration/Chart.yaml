@@ -1,0 +1,11 @@
+apiVersion: v2
+name: uniform-administration
+description: Uniform Administration App (Next.js) with database migrations in an initContainer. Contains no database and no Secrets.
+type: application
+home: https://github.com/tn02103/uniformAdministrationApp
+# sources[0] becomes the OCI annotation org.opencontainers.image.source, which links the chart package on GHCR to this repo.
+sources:
+  - https://github.com/tn02103/uniformAdministrationApp
+# Placeholders: CI sets both to the app version (package.json) when publishing the chart.
+version: 0.0.0
+appVersion: "0.0.0"

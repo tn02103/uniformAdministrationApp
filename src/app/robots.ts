@@ -1,7 +1,8 @@
+import { getSiteUrl } from '@/lib/siteUrl';
 import { MetadataRoute } from 'next';
 
-export default function robots(): MetadataRoute.Robots {
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3021';
+export default async function robots(): Promise<MetadataRoute.Robots> {
+    const baseUrl = await getSiteUrl();
     return {
         rules: [
             {

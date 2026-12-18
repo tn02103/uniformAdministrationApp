@@ -25,7 +25,31 @@ export function getStaticDataIds(index: number) {
             `${prefix}0bae84-d8c0-497e-9ed5-40884066b3c6`,
             `${prefix}1f170d-c3c2-4fbf-b6a1-33526e694e69`,
             `${prefix}3e0c91-c657-4de1-95aa-6fade66f8a1a`,
-            `${prefix}9afa67-6785-4276-b37b-6d675187c25d`
+            `${prefix}9afa67-6785-4276-b37b-6d675187c25d`,
+            `${prefix}8aa946-0a2b-40ab-af77-26fa5aa6b559`,
+            `${prefix}250d4a-b433-4576-822d-737093965783`
+        ],
+        resignationChecklistItemTemplateIds: [
+            `${prefix}cc0000-0000-4000-8000-000000000001`,
+            `${prefix}cc0000-0000-4000-8000-000000000002`,
+            `${prefix}cc0000-0000-4000-8000-000000000003`,
+            `${prefix}cc0000-0000-4000-8000-000000000004`,
+            `${prefix}cc0000-0000-4000-8000-000000000005`
+        ],
+        resignationProcessTemplateIds: [
+            `${prefix}ee0000-0000-4000-8000-000000000001`,
+            `${prefix}ee0000-0000-4000-8000-000000000002`
+        ],
+        resignationProcessIds: [
+            `${prefix}aa0000-0000-4000-8000-000000000001`,
+            `${prefix}aa0000-0000-4000-8000-000000000002`,
+            `${prefix}aa0000-0000-4000-8000-000000000003`
+        ],
+        resignationChecklistItemIds: [
+            `${prefix}ab0000-0000-4000-8000-000000000001`,
+            `${prefix}ab0000-0000-4000-8000-000000000002`,
+            `${prefix}ab0000-0000-4000-8000-000000000003`,
+            `${prefix}ab0000-0000-4000-8000-000000000004`
         ],
         sizeIds: [
             `${prefix}3c9e63-d49a-4152-976d-3ba34eafd7a6`,

@@ -1,0 +1,138 @@
+# Dev deployment: every push to the dev branch publishes the image and chart as a snapshot version
+# `X.Y.Z-<short sha>-snapshot` from package.json `X.Y.Z-snapshot` (e.g. 2.8.2-a1b2c3d-snapshot) and commits that version to the Dev app
+# in the ArgoCD repo. ArgoCD then deploys it.
+# The deploy step is off until the repo variable DEV_AUTO_DEPLOY is set to `true`; until then only image and chart are published.
+#
+# This workflow must never run for pull requests: the deploy job uses the ARGOCD_TOKEN secret.
+# Configuration: README "Deployment" → "Configuration".
+#   vars.DEV_AUTO_DEPLOY          `true` = commit the version to the ArgoCD repo; anything else = publish only
+#   vars.ARGOCD_REPO              ArgoCD repo, owner/name
+#   vars.ARGOCD_DEV_FILE          file in that repo that holds the Dev version
+#   vars.ARGOCD_DEV_VERSION_PATH  optional, yq path of the version in that file (default .spec.source.targetRevision)
+#   vars.ARGOCD_BRANCH            optional, branch of the ArgoCD repo (default: its default branch)
+#   secrets.ARGOCD_TOKEN          fine-grained token on the ArgoCD repo only (shared with the release workflows)
+name: Dev snapshot
+
+on:
+  push:
+    branches:
+      - 'develop'
+  workflow_dispatch:
+
+permissions: {}
+
+# Runs one after another, so the ArgoCD repo always ends up with the newest version.
+concurrency:
+  group: dev-snapshot
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Snapshot version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+      - name: Compute snapshot version
+        id: version
+        run: |
+          # package.json on a branch holds the next version as `X.Y.Z-snapshot`; the sha goes in the middle.
+          base=$(jq -r .version package.json)
+          version="${base%-snapshot}-${GITHUB_SHA::7}-snapshot"
+          echo "Snapshot version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish
+    needs: version
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      # A re-run of the same commit finds its snapshot already published and only deploys it again.
+      if-exists: skip
+
+  deploy:
+    name: Deploy to Dev
+    needs: [version, publish]
+    if: vars.DEV_AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      ARGOCD_REPO: ${{ vars.ARGOCD_REPO }}
+      ARGOCD_DEV_FILE: ${{ vars.ARGOCD_DEV_FILE }}
+      ARGOCD_DEV_VERSION_PATH: ${{ vars.ARGOCD_DEV_VERSION_PATH || '.spec.source.targetRevision' }}
+      HAS_TOKEN: ${{ secrets.ARGOCD_TOKEN != '' }}
+    steps:
+      - name: Check configuration
+        run: |
+          missing=()
+          [[ -n "$ARGOCD_REPO" ]] || missing+=("variable ARGOCD_REPO")
+          [[ -n "$ARGOCD_DEV_FILE" ]] || missing+=("variable ARGOCD_DEV_FILE")
+          [[ "$HAS_TOKEN" == true ]] || missing+=("secret ARGOCD_TOKEN")
+          if (( ${#missing[@]} )); then
+            echo "::error::Missing configuration: ${missing[*]}. See README, section 'Deployment'."
+            exit 1
+          fi
+
+      - name: Check out ArgoCD repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.ARGOCD_REPO }}
+          ref: ${{ vars.ARGOCD_BRANCH }}
+          token: ${{ secrets.ARGOCD_TOKEN }}
+          path: argocd
+
+      - name: Commit Dev version
+        working-directory: argocd
+        env:
+          SOURCE_COMMIT: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: |
+          if [[ ! -f "$ARGOCD_DEV_FILE" ]]; then
+            echo "::error::$ARGOCD_DEV_FILE does not exist in $ARGOCD_REPO"
+            exit 1
+          fi
+          current=$(yq "$ARGOCD_DEV_VERSION_PATH" "$ARGOCD_DEV_FILE")
+          # The path must already exist: never add a new key somewhere ArgoCD does not read it.
+          if [[ "$current" == null ]]; then
+            echo "::error::$ARGOCD_DEV_VERSION_PATH not found in $ARGOCD_DEV_FILE"
+            exit 1
+          fi
+          if [[ "$current" == "$VERSION" ]]; then
+            echo "Dev is already on $VERSION, nothing to commit."
+            echo "Dev already on \`$VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          yq -i "$ARGOCD_DEV_VERSION_PATH = strenv(VERSION)" "$ARGOCD_DEV_FILE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$ARGOCD_DEV_FILE"
+          git commit -m "Dev: uniform-administration $VERSION" -m "Source: $SOURCE_COMMIT"
+
+          # Someone else may have pushed to the ArgoCD repo in the meantime.
+          for attempt in 1 2 3; do
+            if git push; then
+              echo "Dev: \`$current\` → \`$VERSION\` ($ARGOCD_REPO, \`$ARGOCD_DEV_FILE\`)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Push failed (attempt $attempt), rebasing..."
+            git pull --rebase
+          done
+          echo "::error::Could not push to $ARGOCD_REPO"
+          exit 1
+
+  cleanup:
+    name: Clean up old snapshots
+    needs: publish
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/snapshot-cleanup.yml

@@ -1,0 +1,14 @@
+# Example values for the Pro stage: pending migrations are applied, data is kept.
+# Used by `helm lint` / `helm template` checks.
+existingSecret: uniform-administration-pro
+env:
+  STAGE: PRO
+  SITE_URL: https://uniform.example.org
+migration:
+  mode: deploy
+ingress:
+  host: uniform.example.org
+  tlsSecretName: uniform-tls
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits: { memory: 1Gi }
