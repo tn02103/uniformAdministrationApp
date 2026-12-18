@@ -142,19 +142,18 @@ test.describe("MFA backend enforcement", () => {
     });
 });
 
-test.describe("Log out from all devices", () => {
-    // The page fixture logs the admin in again for every test, and the afterEach cleanup
-    // restores the seeded sessions, so the logout does not affect other tests.
-    test("cancel keeps the user logged in", async ({ profilePage, page }) => {
-        await profilePage.btn_logoutAll.click();
-        await expect(profilePage.messageModal.div_popup).toContainText(german.profile.devices.logoutAllConfirm.message);
+test.describe("Log out from all other devices", () => {
+    // The afterEach cleanup restores the seeded sessions, and the page fixture logs the admin in again for every test.
+    test("cancel keeps all sessions", async ({ profilePage, staticData: { ids } }) => {
+        await profilePage.btn_logoutOthers.click();
+        await expect(profilePage.messageModal.div_popup).toContainText(german.profile.devices.logoutOthersConfirm.message);
         await profilePage.messageModal.btn_cancel.click();
 
         await expect(profilePage.messageModal.div_popup).toBeHidden();
-        await expect(page).toHaveURL(/\/profile$/);
+        expect(await prisma.session.count({ where: { userId: ids.userIds[0], valid: true } })).toBeGreaterThan(1);
     });
 
-    test("confirm logs the user out here and on every other device", async ({ profilePage, page, browser, baseURL, staticData: { ids, index, organisationId } }) => {
+    test("confirm logs out every other device and keeps this one logged in", async ({ profilePage, page, browser, baseURL, staticData: { ids, index, organisationId } }) => {
         const otherDevice = await loginOnSecondDevice(browser, baseURL, "test4@test.com", organisationId);
         try {
             await test.step("other device can refresh before the logout", async () => {
@@ -162,24 +161,25 @@ test.describe("Log out from all devices", () => {
             });
 
             await test.step("confirm the logout", async () => {
-                await profilePage.btn_logoutAll.click();
+                await profilePage.btn_logoutOthers.click();
                 await profilePage.messageModal.btn_save.click();
-                await expect(page).toHaveURL(/\/login/);
+                await expect(page.getByText(german.profile.devices.logoutOthersSuccess)).toBeVisible();
             });
 
-            await test.step("current device is logged out", async () => {
+            await test.step("this device stays logged in and can still refresh", async () => {
                 await profilePage.goto(index);
-                await expect(page).toHaveURL(/\/login/);
+                await expect(page).toHaveURL(/\/profile$/);
+                await expect(profilePage.div_devicesSection).toBeVisible();
+                expect(await refreshFromDevice(page.context(), baseURL)).toBe(200);
             });
 
-            await test.step("db: no valid sessions and no active refresh tokens are left", async () => {
-                const [validSessions, activeTokens, auditEntries] = await Promise.all([
-                    prisma.session.count({ where: { userId: ids.userIds[0], valid: true } }),
-                    prisma.refreshToken.count({ where: { userId: ids.userIds[0], status: "active" } }),
-                    prisma.auditLog.count({ where: { userId: ids.userIds[0], action: "LOGOUT_ALL_DEVICES" } }),
+            await test.step("db: only the current session is still valid", async () => {
+                const [validSessions, auditEntries] = await Promise.all([
+                    prisma.session.findMany({ where: { userId: ids.userIds[0], valid: true } }),
+                    prisma.auditLog.count({ where: { userId: ids.userIds[0], action: "LOGOUT_OTHER_DEVICES" } }),
                 ]);
-                expect(validSessions).toBe(0);
-                expect(activeTokens).toBe(0);
+                expect(validSessions).toHaveLength(1);
+                expect(ids.sessionIds).not.toContain(validSessions[0].id); // the fixture's login, not a seeded session
                 expect(auditEntries).toBe(1);
             });
 

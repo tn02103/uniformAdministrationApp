@@ -275,11 +275,13 @@ test.describe('User administration page', () => {
         }
     });
 
-    test('log out on all devices is not offered for the own user', async ({ userPage, staticData }) => {
+    test('log out on all devices is disabled with a hint for the own user', async ({ userPage, staticData }) => {
         const users = await staticData.data.users();
         await userPage.btn_openUser(users[0].username).click();
         await expect(userPage.oc_heading(users[0].name)).toBeVisible();
-        await expect(userPage.oc_btn_resetPassword).toBeVisible();
-        await expect(userPage.oc_btn_logoutEverywhere).toHaveCount(0);
+
+        await expect(userPage.oc_btn_logoutEverywhere).toBeDisabled();
+        await userPage.offcanvas.getByTestId('div_logoutEverywhere_ownUser').hover();
+        await expect(userPage.page.getByRole('tooltip')).toHaveText(german.admin.user.actions['logoutEverywhere.ownUser']);
     });
 });

@@ -14,7 +14,7 @@ export class ProfilePage {
     readonly div_accountInfo: Locator;
     // Devices section
     readonly div_devicesSection: Locator;
-    readonly btn_logoutAll: Locator;
+    readonly btn_logoutOthers: Locator;
 
     constructor(page: Page) {
         this.page = page;
@@ -24,7 +24,7 @@ export class ProfilePage {
 
         this.div_accountInfo = page.getByTestId('section-accountInfo');
         this.div_devicesSection = page.getByTestId('section-devices');
-        this.btn_logoutAll = this.div_devicesSection.getByTestId('btn_logoutAll');
+        this.btn_logoutOthers = this.div_devicesSection.getByTestId('btn_logoutOthers');
     }
 
     async goto(index: number) {
