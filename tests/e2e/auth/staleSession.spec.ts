@@ -5,7 +5,7 @@ import { randomUUID } from "crypto";
 import { sealData } from "iron-session";
 import { BrowserContext, expect, Page } from "playwright/test";
 import { LoginPage } from "../../_playwrightConfig/pages/login.page";
-import { adminTest, dataFixture } from "../../_playwrightConfig/setup";
+import { adminTest, dataFixture as unauthenticatedTest } from "../../_playwrightConfig/setup";
 
 const COOKIE_NAME = process.env.IRON_SESSION_COOKIE_NAME as string;
 
@@ -47,9 +47,9 @@ async function expectSessionEndedOnLoginPage(page: Page) {
     expect(cookies.find(c => c.name === COOKIE_NAME)).toBeUndefined();
 }
 
-dataFixture.describe("Stale session cookie (#767)", () => {
+unauthenticatedTest.describe("Stale session cookie (#767)", () => {
     for (const changePasswordOnLogin of [false, true]) {
-        dataFixture(`cookie of a missing organisation ends on the login page without a redirect loop (changePasswordOnLogin: ${changePasswordOnLogin})`, async ({ page, baseURL, staticData }) => {
+        unauthenticatedTest(`cookie of a missing organisation ends on the login page without a redirect loop (changePasswordOnLogin: ${changePasswordOnLogin})`, async ({ page, baseURL, staticData }) => {
             // staticData is requested so the login page has organisations to list
             expect(staticData.organisationId).toBeDefined();
             await setStaleSessionCookie(page.context(), baseURL, changePasswordOnLogin);
@@ -60,7 +60,7 @@ dataFixture.describe("Stale session cookie (#767)", () => {
         });
     }
 
-    dataFixture("login page shows the login form for a stale cookie instead of redirecting to /app", async ({ page, baseURL, staticData }) => {
+    unauthenticatedTest("login page shows the login form for a stale cookie instead of redirecting to /app", async ({ page, baseURL, staticData }) => {
         expect(staticData.organisationId).toBeDefined();
         await setStaleSessionCookie(page.context(), baseURL, false);
 
