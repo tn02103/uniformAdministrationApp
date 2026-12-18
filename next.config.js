@@ -13,6 +13,10 @@ const nextConfig = {
         turbopackFileSystemCacheForDev: true,
     },
     reactCompiler: true,
+    // exceljs uses the overridden unzipper@0.12, which lazily requires the optional
+    // @aws-sdk/client-s3 (unused here). Loading exceljs from node_modules at runtime
+    // keeps Turbopack from trying to resolve it during the build.
+    serverExternalPackages: ['exceljs'],
     allowedDevOrigins: JSON.parse(process.env.NEXT_PUBLIC_DEV_ORIGIN || "[]"),
 }
 

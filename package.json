@@ -112,7 +112,12 @@
     },
     "overrides": {
         "exceljs": {
-            "uuid": ">=14.0.1"
+            "uuid": ">=14.0.1",
+            "unzipper": "^0.12.5",
+            "archiver": {
+                ".": "^8.0.0",
+                "readdir-glob": "^4.0.0"
+            }
         },
         "prisma": {
            "effect": "3.22.5"
