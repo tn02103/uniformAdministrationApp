@@ -1,9 +1,11 @@
-import { Html } from "@react-email/html";
-import { render } from "@react-email/render";
-import { prisma } from "../db";
-import { getScopedI18n } from "../locales/config";
-import { getMailAgend } from "./mailagend";
+import { prisma } from "@/lib/db";
+import { getScopedI18n } from "@/lib/locales/config";
+import { EmailGreeting, EmailKeyValueTable, EmailParagraph, EmailSignature, sendEmail } from "./template";
 
+/**
+ * Notifies about a reused refresh token: the user (only in high-certainty scenarios) and the developers
+ * (always, if DEVELOPER_NOTIFICATION_EMAILS is set). Never throws.
+ */
 export const sendTokenReuseDetectedEmail = async (userId: string, sendUserEmail: boolean = true) => {
     const user = await prisma.user.findUnique({
         where: { id: userId },
@@ -19,52 +21,49 @@ export const sendTokenReuseDetectedEmail = async (userId: string, sendUserEmail:
     // Send user email only if requested (high-certainty scenarios)
     if (sendUserEmail) {
         try {
-            await getMailAgend().sendMail({
+            await sendEmail({
                 to: user.email,
-                subject: t('subject'),
-                html: await render(await UserTokenReuseEmailBody({ name: user.name })),
+                subject: t("subject"),
+                heading: t("heading"),
+                icon: "🚨",
+                notice: t("line4"),
+                body: (
+                    <>
+                        <EmailGreeting>{t("greeting", { name: user.name })}</EmailGreeting>
+                        <EmailParagraph>{t("line1")}</EmailParagraph>
+                        <EmailParagraph>{t("line2")}</EmailParagraph>
+                        <EmailParagraph>{t("line3")}</EmailParagraph>
+                        <EmailSignature>{t("closing")}</EmailSignature>
+                    </>
+                ),
             });
         } catch (error) {
             console.error(`sendTokenReuseDetectedEmail: Failed to send email to user ${user.email}`, error);
         }
     }
-    
+
     // Always send developer notification
     if (process.env.DEVELOPER_NOTIFICATION_EMAILS) {
         try {
-            await getMailAgend().sendMail({
-                to: process.env.DEVELOPER_NOTIFICATION_EMAILS?.split(","),
-                subject: t('developerSubject'),
-                html: await render(await DeveloperTokenReuseEmailBody(user.email, sendUserEmail)),
+            await sendEmail({
+                to: process.env.DEVELOPER_NOTIFICATION_EMAILS.split(","),
+                subject: t("developerSubject"),
+                heading: t("developer.heading"),
+                icon: "🚨",
+                body: (
+                    <>
+                        <EmailParagraph>{t("developer.line1", { userEmail: user.email })}</EmailParagraph>
+                        <EmailParagraph>{t("developer.line2")}</EmailParagraph>
+                        <EmailKeyValueTable rows={[{
+                            label: t("developer.notificationLabel"),
+                            value: sendUserEmail ? t("developer.yes") : t("developer.no"),
+                        }]} />
+                        <EmailParagraph>{t("developer.line4")}</EmailParagraph>
+                    </>
+                ),
             });
         } catch (error) {
             console.error(`sendTokenReuseDetectedEmail: Failed to send email to developers`, error);
         }
     }
-}
-
-const UserTokenReuseEmailBody = async ({ name }: { name: string }) => {
-    const t = await getScopedI18n("emails.tokenReuseDetected");
-    return (
-        <Html>
-            <h1>{t("greeting", { name })}</h1>
-            <span>{t("line1")}</span><br />
-            <span>{t("line2")}</span><br />
-            <span>{t("line3")}</span><br />
-            <span>{t("line4")}</span><br />
-        </Html>
-    )
-}
-
-const DeveloperTokenReuseEmailBody = async (userEmail: string, userNotified: boolean) => {
-    const t = await getScopedI18n("emails.tokenReuseDetected");
-    return (
-        <Html>
-            <h1>{t('developer.heading')}</h1>
-            <span>{t('developer.line1', { userEmail })}</span><br />
-            <span>{t('developer.line2')}</span><br />
-            <span><strong>{t('developer.notificationLabel')}</strong> {userNotified ? t('developer.yes') : t('developer.no')}</span><br />
-            <span>{t('developer.line4')}</span><br />
-        </Html>
-    )
-}
+};

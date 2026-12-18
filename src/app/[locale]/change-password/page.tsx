@@ -1,5 +1,6 @@
 "use server";
 
+import { getValidSessionUser } from "@/dal/auth/session/getValidSessionUser";
 import { getIronSession } from "@/lib/ironSession";
 import { getScopedI18n } from "@/lib/locales/config";
 import { setStaticParamsLocale } from "next-international/server";
@@ -12,6 +13,7 @@ import styles from "../login/Page.module.css";
  *
  * Guards:
  * - No session / no user → redirect to `/{locale}/login`
+ * - Session not backed by the DB (stale cookie) → redirect to `/api/auth/end-session`
  * - `changePasswordOnLogin` is not set → redirect to `/{locale}/app` (nothing to do)
  *
  * @param params - Route params containing `locale`.
@@ -28,6 +30,12 @@ const ChangePasswordPage = async ({
 
     if (!session.user) {
         redirect(`/${locale}/login`);
+    }
+
+    // The proxy sends every page to this one while the cookie has changePasswordOnLogin set.
+    // A stale cookie would be stuck here, so end the session.
+    if (!await getValidSessionUser()) {
+        redirect(`/api/auth/end-session?locale=${locale}`);
     }
 
     if (session.user.changePasswordOnLogin !== true) {

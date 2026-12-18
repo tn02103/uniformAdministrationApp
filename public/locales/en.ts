@@ -1094,14 +1094,18 @@ export default {
         },
     },
     emails: {
+        layout: {
+            footerNote: "This email was sent automatically. Please do not reply to it.",
+        },
         emailToken: {
             subject: "Your verification code",
             heading: "Your verification code",
-            body: "Your verification code is: {token}",
+            body: "Your verification code is:",
             validity: "The code is valid for 10 minutes.",
         },
         tokenReuseDetected: {
             subject: "Security Alert: Refresh Token Reuse Detected",
+            heading: "Suspicious activity detected",
             greeting: "Hi {name},",
             line1: "We want to inform you that we have detected suspicious activity related to your account.",
             line2: "It appears that a refresh token associated with your account may have been compromised.",
@@ -1122,6 +1126,7 @@ export default {
         userBlocked: {
             user: {
                 subject: "Your UniformAdmin account has been blocked",
+                heading: "Account blocked",
                 line1: "Hello {name},",
                 line2: "Your UniformAdmin account has been blocked temporarily due to suspicious activities.",
                 line3: "Please contact your administrator for more information and to restore access.",
@@ -1129,6 +1134,7 @@ export default {
             },
             administrator: {
                 subject: "User account {name} has been blocked",
+                heading: "Account blocked",
                 line1: "Hello Admin,",
                 line2: "The user account {name} has been blocked due to suspicious activities.",
                 line3: "Please review the account and contact the user for further information.",
@@ -1161,6 +1167,21 @@ export default {
             greeting: "Hello {name},",
             body: "Your password was entered correctly, but the second factor failed repeatedly. If this was not you, change your password.",
             securityNotice: "If you are not able to change your password, please contact your administrator immediately.",
+        },
+        inspectionReview: {
+            subject: "Uniform inspection finished: {name}",
+            heading: "Uniform inspection finished",
+            body: "The uniform inspection {name} was finished successfully. The report is attached as an Excel file.",
+            name: "Name",
+            date: "Date",
+            timeStart: "Start time",
+            timeEnd: "End time",
+            cadetsInspected: "Persons inspected",
+            cadetsMissing: "Not present",
+            cadetsDeregistered: "Deregistered",
+            activeDeficiencies: "Active deficiencies",
+            newDeficiencies: "New deficiencies",
+            resolvedDeficiencies: "Resolved deficiencies",
         },
     },
     profile: {

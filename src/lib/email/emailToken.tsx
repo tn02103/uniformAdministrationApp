@@ -1,27 +1,24 @@
 import type { DbUser } from "@/lib/db";
-import { Html } from "@react-email/html";
-import { render } from "@react-email/render";
-import { getScopedI18n } from "../locales/config";
-import { getMailAgend } from "./mailagend";
+import { getScopedI18n } from "@/lib/locales/config";
+import { EmailCodeBox, EmailParagraph, sendEmail } from "./template";
 
-
+/**
+ * Sends the one-time verification code of an email second factor.
+ * Throws if sending fails: the login challenge must not continue without the code.
+ */
 export const sendTokenViaEmail = async (user: DbUser, token: string) => {
     const t = await getScopedI18n("emails.emailToken");
-    await getMailAgend().sendMail({
+    await sendEmail({
         to: user.email!,
-        subject: t('subject'),
-        html: await render(await emailTokenBody(token)),
+        subject: t("subject"),
+        heading: t("heading"),
+        icon: "🔑",
+        body: (
+            <>
+                <EmailParagraph>{t("body")}</EmailParagraph>
+                <EmailCodeBox code={token} />
+                <EmailParagraph>{t("validity")}</EmailParagraph>
+            </>
+        ),
     });
-}
-
-const emailTokenBody = async (token: string) => {
-    const t = await getScopedI18n("emails.emailToken");
-    return (
-         <Html>
-            <h1>{t('heading')}</h1>
-            <span>{t('body', { token })}</span>
-            <br />
-            <span>{t('validity')}</span>
-         </Html>
-    );
 };

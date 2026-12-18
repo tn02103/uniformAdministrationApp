@@ -14,7 +14,7 @@ export const sendTokenReuseDetectedEmail = async () => {};
 export const sendUserBlockedEmail = async () => {};
 
 // inspectionReview.tsx stubs
-export const sendInspectionReviewEmail = async () => {};
+export const sendInspectionReviewMail = async () => {};
 
 // passwordResetEmail.tsx stubs
 export const sendPasswordResetEmail = async () => {};

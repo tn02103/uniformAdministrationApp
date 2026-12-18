@@ -1095,14 +1095,18 @@ export default {
         },
     },
     emails: {
+        layout: {
+            footerNote: "Diese E-Mail wurde automatisch versendet. Bitte antworte nicht auf diese E-Mail.",
+        },
         emailToken: {
             subject: "Ihr Verifizierungscode",
             heading: "Ihr Verifizierungscode",
-            body: "Ihr Verifizierungscode lautet: {token}",
+            body: "Ihr Verifizierungscode lautet:",
             validity: "Der Code ist 10 Minuten gültig.",
         },
         tokenReuseDetected: {
             subject: "Sicherheitsbenachrichtigung: Verdächtige Aktivität erkannt",
+            heading: "Verdächtige Aktivität erkannt",
             greeting: "Guten Tag {name},",
             line1: "Wir möchten dich darüber informieren, dass wir verdächtige Aktivitäten im Zusammenhang mit deinem Konto festgestellt haben.",
             line2: "Es scheint, dass ein Refresh-Token, welcher deinem Konto zugeordnet ist, möglicherweise kompromittiert wurde.",
@@ -1123,6 +1127,7 @@ export default {
         userBlocked: {
             user: {
                 subject: "Ihr UniformAdmin Benutzerkonto wurde gesperrt",
+                heading: "Benutzerkonto gesperrt",
                 line1: "Guten Tag {name},",
                 line2: "Ihr UniformAdmin Benutzerkonto wurde aufgrund von verdächtigen Aktivitäten gesperrt.",
                 line3: "Bitte kontaktieren Sie Ihren Administrator, um weitere Informationen zu erhalten und um den Zugang wiederherzustellen.",
@@ -1130,6 +1135,7 @@ export default {
             },
             administrator: {
                 subject: "Benutzerkonto {name} wurde gesperrt",
+                heading: "Benutzerkonto gesperrt",
                 line1: "Guten Tag Admin,",
                 line2: "Das Benutzerkonto {name} wurde aufgrund von verdächtigen Aktivitäten gesperrt.",
                 line3: "Bitte überprüfen Sie das Konto und kontaktieren Sie den Benutzer für weitere Informationen.",
@@ -1162,6 +1168,21 @@ export default {
             greeting: "Guten Tag {name},",
             body: "Ihr Passwort wurde korrekt eingegeben, aber der zweite Faktor ist wiederholt fehlgeschlagen. Falls Sie das nicht waren, ändern Sie Ihr Passwort.",
             securityNotice: "Falls Sie Ihr Passwort nicht ändern können, wenden Sie sich bitte umgehend an Ihren Administrator.",
+        },
+        inspectionReview: {
+            subject: "Uniformkontrolle beendet: {name}",
+            heading: "Uniformkontrolle beendet",
+            body: "Die Uniformkontrolle {name} wurde erfolgreich beendet. Die Auswertung ist als Excel-Datei angehängt.",
+            name: "Name",
+            date: "Datum",
+            timeStart: "Startzeit",
+            timeEnd: "Endzeit",
+            cadetsInspected: "Kontrollierte Personen",
+            cadetsMissing: "Nicht erschienen",
+            cadetsDeregistered: "Abgemeldet",
+            activeDeficiencies: "Aktive Mängel",
+            newDeficiencies: "Neue Mängel",
+            resolvedDeficiencies: "Gelöste Mängel",
         },
     },
     profile: {

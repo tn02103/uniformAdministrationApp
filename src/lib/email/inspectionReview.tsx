@@ -1,74 +1,57 @@
 import dayjs from "@/lib/dayjs";
+import { getScopedI18n } from "@/lib/locales/config";
 import { InspectionReview } from "@/types/deficiencyTypes";
-import { Html } from "@react-email/html";
-import { render } from "@react-email/render";
 import { generateInspectionReviewXLSX } from "../fileCreations/inspectionReview";
-import { getMailAgend } from "./mailagend";
+import { EmailKeyValueTable, EmailParagraph, sendEmail } from "./template";
 
+/**
+ * Sends the summary of a finished inspection with the report as XLSX attachment.
+ * Never throws: it runs inside the transaction that finishes the inspection, which a failed email must not roll back.
+ */
 export async function sendInspectionReviewMail(emails: string[], inspreview: InspectionReview) {
+    if (emails.length === 0) {
+        return;
+    }
+    try {
+        await sendReviewMail(emails, inspreview);
+    } catch (error) {
+        console.error(`sendInspectionReviewMail: failed to send report for inspection ${inspreview.id}`, error);
+    }
+}
+
+async function sendReviewMail(emails: string[], inspreview: InspectionReview) {
+    const t = await getScopedI18n("emails.inspectionReview");
 
     const workbook = generateInspectionReviewXLSX(inspreview);
     const buffer = await workbook.xlsx.writeBuffer();
-    getMailAgend().sendMail({
-        to: emails,
-        subject: 'Uniformkontrolle Beendet',
-        html: await render(InspectionReviewMailBody(inspreview)),
-        attachments: [{
-            filename: `${inspreview.name}-${dayjs(inspreview.date).format('DD.MM.YYYY')}.xlsx`,
-            contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            content: buffer as any,
-        }]
-    });
-}
+    const date = dayjs(inspreview.date).format("DD.MM.YYYY");
 
-function InspectionReviewMailBody(inspreview: InspectionReview) {
-    return (
-        <Html>
-            <h1>Uniformkontrolle: {inspreview.name}</h1>
-            <span>Die Uniformkontrolle wurde erfolgreich beendet. <br /></span>
-            <table>
-                <tr>
-                    <th style={{ textAlign: 'right' }}>Name:</th>
-                    <td>{inspreview.name}</td>
-                </tr>
-                <tr>
-                    <th style={{ textAlign: 'right' }}>Datum:</th>
-                    <td>{dayjs(inspreview.date).format('DD.MM.YYYY')}</td>
-                </tr>
-                <tr>
-                    <th style={{ textAlign: 'right' }}>Startzeit:</th>
-                    <td>{dayjs(inspreview.timeStart).format('HH:mm')}</td>
-                </tr>
-                <tr>
-                    <th style={{ textAlign: 'end' }}>Endzeit:</th>
-                    <td>{dayjs(inspreview.timeEnd).format('HH:mm')}</td>
-                </tr>
-                <tr>
-                    <th style={{ textAlign: 'end' }}>Kontrolierte VK:</th>
-                    <td>{inspreview.cadetsInspected}</td>
-                </tr>
-                <tr>
-                    <th style={{ textAlign: 'end' }}>Nicht erschienen:</th>
-                    <td>{inspreview.activeCadets - inspreview.cadetsInspected - inspreview.deregisteredCadets}</td>
-                </tr>
-                <tr>
-                    <th style={{ textAlign: 'end' }}>Abgemeldet:</th>
-                    <td>{inspreview.deregisteredCadets}</td>
-                </tr>
-                <tr>
-                    <th style={{ textAlign: 'end' }}>Aktive Mängel</th>
-                    <td>{inspreview.activeDeficiencies}</td>
-                </tr>
-                <tr>
-                    <th style={{ textAlign: 'end' }}>neue Mängel</th>
-                    <td>{inspreview.newDeficiencies}</td>
-                </tr>
-                <tr>
-                    <th style={{ textAlign: 'end' }}>gelöste Mängel</th>
-                    <td>{inspreview.resolvedDeficiencies}</td>
-                </tr>
-            </table>
-        </Html>
-    )
+    await sendEmail({
+        to: emails,
+        subject: t("subject", { name: inspreview.name }),
+        heading: t("heading"),
+        icon: "📋",
+        body: (
+            <>
+                <EmailParagraph>{t("body", { name: inspreview.name })}</EmailParagraph>
+                <EmailKeyValueTable rows={[
+                    { label: t("name"), value: inspreview.name },
+                    { label: t("date"), value: date },
+                    { label: t("timeStart"), value: inspreview.timeStart },
+                    { label: t("timeEnd"), value: inspreview.timeEnd },
+                    { label: t("cadetsInspected"), value: inspreview.cadetsInspected },
+                    { label: t("cadetsMissing"), value: inspreview.activeCadets - inspreview.cadetsInspected - inspreview.deregisteredCadets },
+                    { label: t("cadetsDeregistered"), value: inspreview.deregisteredCadets },
+                    { label: t("activeDeficiencies"), value: inspreview.activeDeficiencies },
+                    { label: t("newDeficiencies"), value: inspreview.newDeficiencies },
+                    { label: t("resolvedDeficiencies"), value: inspreview.resolvedDeficiencies },
+                ]} />
+            </>
+        ),
+        attachments: [{
+            filename: `${inspreview.name}-${date}.xlsx`,
+            contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            content: Buffer.from(buffer),
+        }],
+    });
 }
