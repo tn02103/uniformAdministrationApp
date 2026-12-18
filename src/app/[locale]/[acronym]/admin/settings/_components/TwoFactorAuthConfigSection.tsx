@@ -52,7 +52,7 @@ export const TwoFactorAuthConfigSection = ({ initialConfig }: Props) => {
     };
 
     return (
-        <div style={{ minWidth: "400px", maxWidth: "600px" }}>
+        <div className="w-100">
             <h2>{t("admin.settings.twoFactorAuth.header")}</h2>
             <hr />
             <Form<UpdateMfaConfigInput>

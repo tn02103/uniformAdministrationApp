@@ -58,7 +58,7 @@ export const AnonymizationConfigSection = ({ initialConfig }: Props) => {
     };
 
     return (
-        <div style={{ minWidth: "400px" }}>
+        <div className="w-100">
             <h2>{t("admin.settings.anonymization.header")}</h2>
             <hr />
             <Button
