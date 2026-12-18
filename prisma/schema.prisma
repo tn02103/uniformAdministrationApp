@@ -165,8 +165,11 @@ model Session {
     userId              String         @map("user_id") @db.Char(36)
     user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
     valid               Boolean        @default(true)
-    sessionLifetime     DateTime?      @map("session_lifetime") @db.Timestamp(3)
-    sessionRL           String         @map("session_rl") @db.Char(10)
+    /// true if the login that created this session used a second factor. Selects the idle timeout (AuthConfig.session)
+    mfaUsed             Boolean        @default(false) @map("mfa_used")
+    /// Fixed at login: no refresh token of this session may outlive it
+    absoluteEOL         DateTime       @map("absolute_eol") @db.Timestamp(3)
+    lastUsedAt          DateTime       @map("last_used_at") @db.Timestamp(3)
     lastLoginAt         DateTime       @map("last_login_at") @db.Timestamp(3)
     lastIpAddress       String         @map("last_ip_address") @db.VarChar(45)
     userAgent           String         @map("user_agent") @db.Text

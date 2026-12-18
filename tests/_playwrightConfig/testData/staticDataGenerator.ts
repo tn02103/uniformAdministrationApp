@@ -818,8 +818,8 @@ export default class StaticDataGenerator {
                 id: sessionIds[0],
                 deviceId: deviceIds[0],
                 valid: true,
-                sessionLifetime: baseDate.add(7, 'days').toDate(),
-                sessionRL: 'AL12345678', // 10 character session reference
+                absoluteEOL: baseDate.add(7, 'days').toDate(),
+                mfaUsed: true,
                 lastLoginAt: baseDate.subtract(1, 'hour').toDate(),
                 lastIpAddress: '192.168.1.100',
                 userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
@@ -829,8 +829,8 @@ export default class StaticDataGenerator {
                 id: sessionIds[1],
                 deviceId: deviceIds[1],
                 valid: true,
-                sessionLifetime: baseDate.add(5, 'days').toDate(),
-                sessionRL: 'AM12345678',
+                absoluteEOL: baseDate.add(5, 'days').toDate(),
+                mfaUsed: true,
                 lastLoginAt: baseDate.subtract(3, 'hours').toDate(),
                 lastIpAddress: '192.168.1.150',
                 userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
@@ -840,8 +840,8 @@ export default class StaticDataGenerator {
                 id: sessionIds[2],
                 deviceId: deviceIds[2],
                 valid: true,
-                sessionLifetime: baseDate.add(6, 'days').toDate(),
-                sessionRL: 'ML12345678',
+                absoluteEOL: baseDate.add(6, 'days').toDate(),
+                mfaUsed: true,
                 lastLoginAt: baseDate.subtract(30, 'minutes').toDate(),
                 lastIpAddress: '192.168.1.101',
                 userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:119.0) Gecko/20100101 Firefox/119.0'
@@ -851,8 +851,8 @@ export default class StaticDataGenerator {
                 id: sessionIds[3],
                 deviceId: deviceIds[3],
                 valid: true,
-                sessionLifetime: baseDate.add(3, 'days').toDate(),
-                sessionRL: 'MT12345678',
+                absoluteEOL: baseDate.add(3, 'days').toDate(),
+                mfaUsed: true,
                 lastLoginAt: baseDate.subtract(2, 'hours').toDate(),
                 lastIpAddress: '192.168.1.160',
                 userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/119.0.6045.169 Mobile/15E148 Safari/604.1'
@@ -862,8 +862,8 @@ export default class StaticDataGenerator {
                 id: sessionIds[4],
                 deviceId: deviceIds[4],
                 valid: true,
-                sessionLifetime: baseDate.add(4, 'days').toDate(),
-                sessionRL: 'ID12345678',
+                absoluteEOL: baseDate.add(4, 'days').toDate(),
+                mfaUsed: true,
                 lastLoginAt: baseDate.subtract(5, 'hours').toDate(),
                 lastIpAddress: '192.168.1.102',
                 userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36 Edg/119.0.0.0'
@@ -873,8 +873,8 @@ export default class StaticDataGenerator {
                 id: sessionIds[5],
                 deviceId: deviceIds[5],
                 valid: true,
-                sessionLifetime: baseDate.add(8, 'days').toDate(),
-                sessionRL: 'IP12345678',
+                absoluteEOL: baseDate.add(8, 'days').toDate(),
+                mfaUsed: true,
                 lastLoginAt: baseDate.subtract(1, 'day').toDate(),
                 lastIpAddress: '192.168.1.170',
                 userAgent: 'Mozilla/5.0 (Linux; Android 13; SM-G973F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36'
@@ -884,8 +884,8 @@ export default class StaticDataGenerator {
                 id: sessionIds[6],
                 deviceId: deviceIds[0], // Same device as first session
                 valid: false,
-                sessionLifetime: baseDate.subtract(1, 'day').toDate(), // Expired
-                sessionRL: 'AE12345678',
+                absoluteEOL: baseDate.subtract(1, 'day').toDate(), // Expired
+                mfaUsed: true,
                 lastLoginAt: baseDate.subtract(8, 'days').toDate(),
                 lastIpAddress: '192.168.1.100',
                 userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36'
@@ -895,8 +895,8 @@ export default class StaticDataGenerator {
                 id: sessionIds[7],
                 deviceId: deviceIds[1],
                 valid: false, // Invalid
-                sessionLifetime: baseDate.add(2, 'days').toDate(),
-                sessionRL: 'AI12345678',
+                absoluteEOL: baseDate.add(2, 'days').toDate(),
+                mfaUsed: true,
                 lastLoginAt: baseDate.subtract(15, 'days').toDate(),
                 lastIpAddress: '192.168.1.150',
                 userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15'
@@ -906,8 +906,8 @@ export default class StaticDataGenerator {
                 id: sessionIds[8],
                 deviceId: deviceIds[2],
                 valid: true,
-                sessionLifetime: baseDate.add(1, 'day').toDate(),
-                sessionRL: 'MN12345678',
+                absoluteEOL: baseDate.add(1, 'day').toDate(),
+                mfaUsed: false,
                 lastLoginAt: baseDate.subtract(12, 'hours').toDate(),
                 lastIpAddress: '192.168.1.101',
                 userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:118.0) Gecko/20100101 Firefox/118.0'
@@ -917,14 +917,15 @@ export default class StaticDataGenerator {
                 id: sessionIds[9],
                 deviceId: deviceIds[5],
                 valid: true,
-                sessionLifetime: baseDate.add(10, 'days').toDate(),
-                sessionRL: 'IP22345678',
+                absoluteEOL: baseDate.add(10, 'days').toDate(),
+                mfaUsed: true,
                 lastLoginAt: baseDate.subtract(6, 'hours').toDate(),
                 lastIpAddress: '192.168.1.170',
                 userAgent: 'Mozilla/5.0 (Linux; Android 13; SM-G973F) AppleWebKit/537.36'
             }
         ].map(session => ({
             ...session,
+            lastUsedAt: session.lastLoginAt,
             // A session belongs to the user of its device
             userId: devices.find(d => d.id === session.deviceId)!.userId,
         })) satisfies Prisma.SessionCreateManyInput[];
