@@ -1,11 +1,12 @@
-import { Page, test as setup, APIRequestContext } from 'playwright/test';
+import { Page, test as setup, APIRequestContext, Browser, BrowserContext } from 'playwright/test';
 import { StaticData } from './testData/staticDataLoader';
 import { LoginPasswordFormType } from "@/zod/auth";
+import { randomInt } from 'crypto';
 
 setup.use({ storageState: { cookies: [], origins: [] } });
 export type authenticatedFixture = { page: Page, staticData: StaticData }
 
-async function loginWithRetry(request: APIRequestContext, baseURL: string = 'http://localhost:3021', body: LoginPasswordFormType, maxRetries = 3): Promise<void> {
+export async function loginWithRetry(request: APIRequestContext, baseURL: string = 'http://localhost:3021', body: LoginPasswordFormType, maxRetries = 3): Promise<void> {
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         const response = await request.post(`${baseURL ?? 'http://localhost:3021'}/api/auth/login`, {
             data: JSON.stringify(body),
@@ -20,6 +21,30 @@ async function loginWithRetry(request: APIRequestContext, baseURL: string = 'htt
       //  console.warn(`Auth attempt ${attempt}/${maxRetries} failed (status ${response.status()}), retrying in ${attempt}s...`);
         await new Promise(r => setTimeout(r, 1000 * attempt));
     }
+}
+
+/**
+ * Logs a user in from a separate browser context, which the app sees as another device.
+ * Use `refreshFromDevice` to check whether that device can still refresh its access token.
+ * The context uses its own client IP: refresh failures count against a per-IP rate limit, so
+ * tests that expect a rejected refresh must not use up the budget of the shared local IP.
+ * The caller must close the returned context.
+ */
+export async function loginOnSecondDevice(browser: Browser, baseURL: string | undefined, identifier: string, organisationId: string): Promise<BrowserContext> {
+    const ipAddress = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
+    const context = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': ipAddress } });
+    await loginWithRetry(context.request, baseURL, {
+        identifier,
+        organisationId,
+        password: process.env.TEST_USER_PASSWORD ?? "Test!234" as string,
+    });
+    return context;
+}
+
+/** Calls the refresh endpoint with the cookies of the given context and returns the HTTP status. */
+export async function refreshFromDevice(context: BrowserContext, baseURL: string | undefined): Promise<number> {
+    const response = await context.request.post(`${baseURL ?? 'http://localhost:3021'}/api/auth/refresh`);
+    return response.status();
 }
 
 export const dataFixture = setup.extend<object, { staticData: StaticData }>({

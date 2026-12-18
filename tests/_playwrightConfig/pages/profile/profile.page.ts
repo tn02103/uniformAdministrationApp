@@ -1,25 +1,30 @@
 import { Locator, Page } from "playwright";
 import { ChangePasswordModalComponent } from "./ChangePasswordModal.component";
 import { MfaSectionComponent } from "./MfaSection.component";
+import { MessagePopupComponent } from "../popups/MessagePopup.component";
 
 export class ProfilePage {
 
     readonly page: Page;
     readonly changePasswordModal: ChangePasswordModalComponent;
     readonly mfaSection: MfaSectionComponent;
+    readonly messageModal: MessagePopupComponent;
 
     // Account info section
     readonly div_accountInfo: Locator;
     // Devices section
     readonly div_devicesSection: Locator;
+    readonly btn_logoutAll: Locator;
 
     constructor(page: Page) {
         this.page = page;
         this.changePasswordModal = new ChangePasswordModalComponent(page);
         this.mfaSection = new MfaSectionComponent(page);
+        this.messageModal = new MessagePopupComponent(page);
 
         this.div_accountInfo = page.getByTestId('section-accountInfo');
         this.div_devicesSection = page.getByTestId('section-devices');
+        this.btn_logoutAll = this.div_devicesSection.getByTestId('btn_logoutAll');
     }
 
     async goto(index: number) {

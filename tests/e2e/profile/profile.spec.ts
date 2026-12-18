@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { expect } from "playwright/test";
 import german from "../../../public/locales/de";
 import { ProfilePage } from "../../_playwrightConfig/pages/profile/profile.page";
-import { adminTest } from "../../_playwrightConfig/setup";
+import { adminTest, loginOnSecondDevice, refreshFromDevice } from "../../_playwrightConfig/setup";
 
 type Fixture = { profilePage: ProfilePage };
 
@@ -138,6 +138,56 @@ test.describe("MFA backend enforcement", () => {
                 where: { organisationId },
                 data: { twoFactorAuthRule: "optional" },
             });
+        }
+    });
+});
+
+test.describe("Log out from all devices", () => {
+    // The page fixture logs the admin in again for every test, and the afterEach cleanup
+    // restores the seeded sessions, so the logout does not affect other tests.
+    test("cancel keeps the user logged in", async ({ profilePage, page }) => {
+        await profilePage.btn_logoutAll.click();
+        await expect(profilePage.messageModal.div_popup).toContainText(german.profile.devices.logoutAllConfirm.message);
+        await profilePage.messageModal.btn_cancel.click();
+
+        await expect(profilePage.messageModal.div_popup).toBeHidden();
+        await expect(page).toHaveURL(/\/profile$/);
+    });
+
+    test("confirm logs the user out here and on every other device", async ({ profilePage, page, browser, baseURL, staticData: { ids, index, organisationId } }) => {
+        const otherDevice = await loginOnSecondDevice(browser, baseURL, "test4@test.com", organisationId);
+        try {
+            await test.step("other device can refresh before the logout", async () => {
+                expect(await refreshFromDevice(otherDevice, baseURL)).toBe(200);
+            });
+
+            await test.step("confirm the logout", async () => {
+                await profilePage.btn_logoutAll.click();
+                await profilePage.messageModal.btn_save.click();
+                await expect(page).toHaveURL(/\/login/);
+            });
+
+            await test.step("current device is logged out", async () => {
+                await profilePage.goto(index);
+                await expect(page).toHaveURL(/\/login/);
+            });
+
+            await test.step("db: no valid sessions and no active refresh tokens are left", async () => {
+                const [validSessions, activeTokens, auditEntries] = await Promise.all([
+                    prisma.session.count({ where: { userId: ids.userIds[0], valid: true } }),
+                    prisma.refreshToken.count({ where: { userId: ids.userIds[0], status: "active" } }),
+                    prisma.auditLog.count({ where: { userId: ids.userIds[0], action: "LOGOUT_ALL_DEVICES" } }),
+                ]);
+                expect(validSessions).toBe(0);
+                expect(activeTokens).toBe(0);
+                expect(auditEntries).toBe(1);
+            });
+
+            await test.step("other device can no longer refresh", async () => {
+                expect(await refreshFromDevice(otherDevice, baseURL)).toBe(401);
+            });
+        } finally {
+            await otherDevice.close();
         }
     });
 });

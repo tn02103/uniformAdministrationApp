@@ -31,6 +31,7 @@ export class UserAdministrationPage {
     readonly oc_btn_edit: Locator;
     readonly oc_btn_delete: Locator;
     readonly oc_btn_resetPassword: Locator;
+    readonly oc_btn_logoutEverywhere: Locator;
 
     // Offcanvas field-level error messages
     readonly oc_err_username: Locator;
@@ -57,6 +58,7 @@ export class UserAdministrationPage {
         this.oc_btn_edit   = this.offcanvas.getByRole('button', { name: t.common.actions.edit });
         this.oc_btn_delete = this.offcanvas.getByRole('button', { name: t.common.actions.delete });
         this.oc_btn_resetPassword = this.offcanvas.getByRole('button', { name: t.admin.user.actions.resetPassword });
+        this.oc_btn_logoutEverywhere = this.offcanvas.getByTestId('btn_logoutEverywhere');
 
         this.oc_err_username = this.offcanvas.getByTestId('err_username');
         this.oc_err_email    = this.offcanvas.getByTestId('err_email');
