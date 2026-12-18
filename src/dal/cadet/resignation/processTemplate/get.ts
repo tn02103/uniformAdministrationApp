@@ -1,7 +1,6 @@
 import { genericSANoDataValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
-import { Prisma } from "@/prisma/client";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { ResignationProcessTemplateWithItems, resignationProcessTemplateWithItemsArgs } from "@/types/resignationProcessTypes";
 
 /**
@@ -17,7 +16,7 @@ export const getResignationProcessTemplateList = () =>
 
 export const __unsecuredGetResignationProcessTemplateList = (
     organisationId: string,
-    client?: Prisma.TransactionClient
+    client?: DbTransactionClient
 ): Promise<ResignationProcessTemplateWithItems[]> => (client ?? prisma).resignationProcessTemplate.findMany({
     ...resignationProcessTemplateWithItemsArgs,
     where: { organisationId, deletedAt: null },

@@ -1,10 +1,9 @@
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { materialGroupArgs } from "@/types/globalMaterialTypes";
-import { Prisma } from "@/prisma/client";
 
 export class MaterialGroupDBHandler {
 
-    getNormalList = (organisationId: string, client?: Prisma.TransactionClient) =>
+    getNormalList = (organisationId: string, client?: DbTransactionClient) =>
         (client ?? prisma).materialGroup.findMany({
             ...materialGroupArgs,
             where: {
@@ -19,7 +18,7 @@ export class MaterialGroupDBHandler {
             orderBy: { sortOrder: "asc" }
         });
 
-    getAdminList = (organisationId: string, client?: Prisma.TransactionClient) =>
+    getAdminList = (organisationId: string, client?: DbTransactionClient) =>
         (client ?? prisma).materialGroup.findMany({
             select: {
                 id: true,
@@ -43,7 +42,7 @@ export class MaterialGroupDBHandler {
             orderBy: { sortOrder: "asc" }
         });
 
-    getGroup = (id: string, client?: Prisma.TransactionClient) =>
+    getGroup = (id: string, client?: DbTransactionClient) =>
         (client ?? prisma).materialGroup.findUniqueOrThrow({
             where: { id, recdelete: null },
             ...materialGroupArgs
@@ -62,7 +61,7 @@ export class MaterialGroupDBHandler {
         });
 
 
-    updateSortOrderByOldSortOrder = (organisationId: string, oldSortOrder: number, up: boolean, client: Prisma.TransactionClient) =>
+    updateSortOrderByOldSortOrder = (organisationId: string, oldSortOrder: number, up: boolean, client: DbTransactionClient) =>
         client.materialGroup.updateMany({
             where: {
                 organisationId: organisationId,
@@ -75,7 +74,7 @@ export class MaterialGroupDBHandler {
                     : { increment: 1 }
             }
         }).then(result => (result.count === 1));
-    updateSortOrderById = (id: string, up: boolean, client: Prisma.TransactionClient) =>
+    updateSortOrderById = (id: string, up: boolean, client: DbTransactionClient) =>
         client.materialGroup.update({
             where: { id },
             data: {
@@ -84,7 +83,7 @@ export class MaterialGroupDBHandler {
                     : { increment: 1 }
             }
         });
-    moveSortorderUpBelowNumber = (organisationId: string, limit: number, client: Prisma.TransactionClient) =>
+    moveSortorderUpBelowNumber = (organisationId: string, limit: number, client: DbTransactionClient) =>
         client.materialGroup.updateMany({
             where: {
                 organisationId,
@@ -96,7 +95,7 @@ export class MaterialGroupDBHandler {
             }
         });
 
-    update = (id: string, description: string, multitypeAllowed: boolean, issuedDefault: number | null, client: Prisma.TransactionClient) =>
+    update = (id: string, description: string, multitypeAllowed: boolean, issuedDefault: number | null, client: DbTransactionClient) =>
         client.materialGroup.update({
             where: { id },
             data: {
@@ -106,7 +105,7 @@ export class MaterialGroupDBHandler {
             }
         });
 
-    create = (organisationId: string, description: string, sortOrder: number, client: Prisma.TransactionClient) =>
+    create = (organisationId: string, description: string, sortOrder: number, client: DbTransactionClient) =>
         client.materialGroup.create({
             data: {
                 organisationId,
@@ -116,7 +115,7 @@ export class MaterialGroupDBHandler {
             }
         });
 
-    delete = (id: string, username: string, client: Prisma.TransactionClient) =>
+    delete = (id: string, username: string, client: DbTransactionClient) =>
         client.materialGroup.update({
             where: {
                 id,

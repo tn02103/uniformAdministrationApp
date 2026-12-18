@@ -70,11 +70,11 @@ describe("<User> adminTriggerPasswordReset", () => {
     });
 
     it("replaces the user's password hash", async () => {
-        const before = await prisma.user.findUnique({ where: { id: targetId } });
+        const before = await prisma.user.findUnique({ where: { id: targetId }, omit: { password: false } });
 
         await adminTriggerPasswordReset({ id: targetId });
 
-        const after = await prisma.user.findUnique({ where: { id: targetId } });
+        const after = await prisma.user.findUnique({ where: { id: targetId }, omit: { password: false } });
         expect(after?.password).not.toBe(before?.password);
         expect(after?.password).toMatch(/^\$2b\$12\$/); // bcrypt with 12 rounds
     });

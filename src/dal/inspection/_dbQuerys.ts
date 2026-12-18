@@ -1,9 +1,9 @@
+import type { DbTransactionClient } from "@/lib/db";
 import dayjs from "@/lib/dayjs";
 import { InspectionReview, InspectionReviewCadet, InspectionReviewDeficiency } from "@/types/deficiencyTypes";
-import { Prisma } from "@/prisma/client";
 
 export class DBQuery {
-  getInspectionReviewData = async (organisationId: string, id: string, client: Prisma.TransactionClient) => {
+  getInspectionReviewData = async (organisationId: string, id: string, client: DbTransactionClient) => {
     const insp = await this.getInspectionInformation(id, client).then(d => d[0]);
     const activeDeficiencieList = await this.getActiveDeficiencyList(id, client);
     const cadetList = await this.getInspectionReviewCadetList(organisationId, id, insp.date, insp.time_start ?? '00:00', client);
@@ -24,7 +24,7 @@ export class DBQuery {
     } satisfies InspectionReview
   }
 
-  getInspectionInformation = (id: string, client: Prisma.TransactionClient) =>
+  getInspectionInformation = (id: string, client: DbTransactionClient) =>
     client.$queryRaw<{
       id: string,
       date: string,
@@ -76,7 +76,7 @@ export class DBQuery {
              HAVING i.id = ${id}`
     ;
 
-  getActiveDeficiencyList = (id: string, client: Prisma.TransactionClient): Promise<InspectionReviewDeficiency[]> =>
+  getActiveDeficiencyList = (id: string, client: DbTransactionClient): Promise<InspectionReviewDeficiency[]> =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     client.$queryRaw<any[]>`
        SELECT v.*,
@@ -111,7 +111,7 @@ export class DBQuery {
       } : undefined
     })));
 
-  getInspectionReviewCadetList = (organisationId: string, inspectionId: string, date: string, timeStart: string, client: Prisma.TransactionClient): Promise<InspectionReviewCadet[]> =>
+  getInspectionReviewCadetList = (organisationId: string, inspectionId: string, date: string, timeStart: string, client: DbTransactionClient): Promise<InspectionReviewCadet[]> =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     client.$queryRaw<any[]>`
          SELECT c."id" as "cadetId",

@@ -1,6 +1,6 @@
 import { AuthenticationException } from "@/errors/Authentication";
 import dayjs from "@/lib/dayjs";
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { getIronSession } from "@/lib/ironSession";
 import { Prisma, Session } from "@/prisma/client";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
@@ -19,7 +19,7 @@ type HandleSuccessfulLoginProps = {
      * Runs first inside the login transaction (MFA step: consume the challenge, store the TOTP step).
      * Throwing rolls back the whole login.
      */
-    inTransaction?: (client: Prisma.TransactionClient) => Promise<void>;
+    inTransaction?: (client: DbTransactionClient) => Promise<void>;
 }
 /**
  * Completes a login after all factors were verified.
@@ -105,7 +105,7 @@ export const handleSuccessfulLogin = async (props: HandleSuccessfulLoginProps): 
  * Updates the validated device, or creates a new one if the device is unknown.
  * @returns the device cookie account to store after the commit
  */
-const upsertDevice = async (client: Prisma.TransactionClient, userLoginData: UserLoginData, mfaMethod: null | "email" | "totp"): Promise<DeviceIdsCookieAccount> => {
+const upsertDevice = async (client: DbTransactionClient, userLoginData: UserLoginData, mfaMethod: null | "email" | "totp"): Promise<DeviceIdsCookieAccount> => {
     const { device, account, user, organisationId, agent, ipAddress } = userLoginData;
     if (!device || !account) {
         const created = await __unsecuredCreateDevice(client, {
@@ -140,7 +140,7 @@ type CreateOrReuseSessionProps = {
     isNewDevice: boolean;
 }
 /** Reuses the active session of a known device or creates a new one. */
-const createOrReuseSession = async (client: Prisma.TransactionClient, props: CreateOrReuseSessionProps): Promise<Session> => {
+const createOrReuseSession = async (client: DbTransactionClient, props: CreateOrReuseSessionProps): Promise<Session> => {
     const { deviceId, userLoginData, isNewDevice } = props;
     const { user, agent, ipAddress, fingerprint } = userLoginData;
 

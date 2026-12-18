@@ -1,7 +1,7 @@
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
-import { CadetStatus, Prisma } from "@/prisma/client";
+import { prisma, DbTransactionClient } from "@/lib/db";
+import { CadetStatus } from "@/prisma/client";
 import { AnonymizeCadetInput, anonymizeCadetSchema } from "@/zod/cadet";
 
 /** Value written to firstname and lastname of an anonymized cadet. Also used by migration 20260420000000_cadet_resign_process. */
@@ -13,9 +13,9 @@ export const ANONYMIZED_CADET_NAME = "xxxx";
 export const __unsecuredAnonymizeCadet = async (
     cadetId: string,
     organisationId: string,
-    client?: Prisma.TransactionClient,
+    client?: DbTransactionClient,
 ) => {
-    const anonymize = async (tx: Prisma.TransactionClient) => {
+    const anonymize = async (tx: DbTransactionClient) => {
         const result = await tx.cadet.updateMany({
             // the status condition guards against concurrent or repeated anonymization
             where: { id: cadetId, organisationId, status: CadetStatus.RESIGNED, deletedAt: null },

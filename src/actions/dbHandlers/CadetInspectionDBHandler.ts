@@ -1,6 +1,5 @@
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { Deficiency } from "@/types/deficiencyTypes";
-import { Prisma } from "@/prisma/client";
 import dayjs from "@/lib/dayjs";
 
 export class CadetInspectionDBHandler {
@@ -64,7 +63,7 @@ export class CadetInspectionDBHandler {
         include: { materialGroup: true }
     }).then(d => `${d.materialGroup.description}-${d.typename}`);
 
-    upsertCadetInspection = (cadetId: string, inspectionId: string, uniformComplete: boolean, username: string, client: Prisma.TransactionClient) => client.cadetInspection.upsert({
+    upsertCadetInspection = (cadetId: string, inspectionId: string, uniformComplete: boolean, username: string, client: DbTransactionClient) => client.cadetInspection.upsert({
         where: {
             fk_inspection_fk_cadet: {
                 fk_inspection: inspectionId,
@@ -83,7 +82,7 @@ export class CadetInspectionDBHandler {
         }
     });
 
-    removeDeregistration = (fk_cadet: string, fk_inspection: string, client: Prisma.TransactionClient) =>
+    removeDeregistration = (fk_cadet: string, fk_inspection: string, client: DbTransactionClient) =>
         client.deregistration.deleteMany({
             where: {
                 fk_cadet,
@@ -91,7 +90,7 @@ export class CadetInspectionDBHandler {
             }
         });
 
-    resolveDeficiencies = (idsToResolve: string[], inspectionId: string, username: string, organisationId: string, client:  Prisma.TransactionClient) => client.deficiency.updateMany({
+    resolveDeficiencies = (idsToResolve: string[], inspectionId: string, username: string, organisationId: string, client:  DbTransactionClient) => client.deficiency.updateMany({
         where: {
             id: { in: idsToResolve },
             type: { organisationId }
@@ -103,7 +102,7 @@ export class CadetInspectionDBHandler {
         }
     });
 
-    unresolveDeficiencies = (idsToUnsolve: string[], organisationId: string, client:  Prisma.TransactionClient) => client.deficiency.updateMany({
+    unresolveDeficiencies = (idsToUnsolve: string[], organisationId: string, client:  DbTransactionClient) => client.deficiency.updateMany({
         where: {
             id: { in: idsToUnsolve },
             type: { organisationId }
@@ -115,7 +114,7 @@ export class CadetInspectionDBHandler {
         }
     });
 
-    upsertDeficiency = (deficiency: Deficiency, username: string, organisationId: string, client:  Prisma.TransactionClient, inspectionId?: string) => client.deficiency.upsert({
+    upsertDeficiency = (deficiency: Deficiency, username: string, organisationId: string, client:  DbTransactionClient, inspectionId?: string) => client.deficiency.upsert({
         where: {
             id: deficiency.id ?? "",
             AND: { type: { organisationId } }
@@ -136,7 +135,7 @@ export class CadetInspectionDBHandler {
         }
     });
 
-    upsertDeficiencyUniform = (deficiencyId: string, fk_uniform: string, client:  Prisma.TransactionClient) => client.deficiency.update({
+    upsertDeficiencyUniform = (deficiencyId: string, fk_uniform: string, client:  DbTransactionClient) => client.deficiency.update({
         where: { id: deficiencyId },
         data: { fk_uniform },
     });
@@ -148,13 +147,13 @@ export class CadetInspectionDBHandler {
             fk_material?: string,
             fk_uniform?: string,
         },
-        client:  Prisma.TransactionClient
+        client:  DbTransactionClient
     ) => client.deficiency.update({
         where: { id: deficiencyId },
         data: { fk_cadet, fk_material, fk_uniform },
     });
 
-    deleteNewDeficiencies = (idList: string[], organisationId: string, client: Prisma.TransactionClient) => client.deficiency.deleteMany({
+    deleteNewDeficiencies = (idList: string[], organisationId: string, client: DbTransactionClient) => client.deficiency.deleteMany({
         where: {
             id: {
                 in: idList

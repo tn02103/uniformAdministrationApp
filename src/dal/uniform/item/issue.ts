@@ -8,7 +8,6 @@ import { AuthRole } from "@/lib/AuthRoles"
 import { prisma } from "@/lib/db"
 import { cadetArgs, CadetUniformMap } from "@/types/globalCadetTypes"
 import { uniformNumberSchema } from "@/zod/uniform"
-import { PrismaClient } from "@/prisma/client"
 import { z } from "zod"
 import { __unsecuredReturnUniformitem } from "./return"
 
@@ -66,7 +65,7 @@ export const issue = async (props: IssuePropType): Promise<CadetUniformMap | SAE
         });
         if (!issuedEntry) throw new SaveDataException('Could not return UniformToReplace. Issued Entry not found: ' + idToReplace);
 
-        await __unsecuredReturnUniformitem(issuedEntry.id, issuedEntry.dateIssued, client as PrismaClient);
+        await __unsecuredReturnUniformitem(issuedEntry.id, issuedEntry.dateIssued, client);
     }
 
     // CREATE or throw error if not existing

@@ -1,5 +1,4 @@
-import { prisma } from "@/lib/db";
-import { Prisma } from "@/prisma/client";
+import { prisma, DbTransactionClient } from "@/lib/db";
 
 /**
  * Ends every session of a user and revokes all of their active refresh tokens.
@@ -14,10 +13,10 @@ import { Prisma } from "@/prisma/client";
 export const __unsecuredRevokeAllSessions = async (
     userId: string,
     organisationId: string,
-    client?: Prisma.TransactionClient,
+    client?: DbTransactionClient,
     exceptSessionId?: string,
 ) => {
-    const run = async (tx: Prisma.TransactionClient) => {
+    const run = async (tx: DbTransactionClient) => {
         const sessions = await tx.session.updateMany({
             where: {
                 userId,

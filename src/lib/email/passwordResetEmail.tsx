@@ -1,12 +1,12 @@
 /* eslint-disable @next/next/no-head-element */
-import { User } from "@/prisma/client";
+import type { DbUser } from "@/lib/db";
 import { Html } from "@react-email/html";
 import { render } from "@react-email/render";
 import { getCurrentLocale, getScopedI18n } from "../locales/config";
 import { getMailAgend } from "./mailagend";
 
 
-export const sendPasswordResetEmail = async (user: User, resetLink: string) => {
+export const sendPasswordResetEmail = async (user: DbUser, resetLink: string) => {
     const t = await getScopedI18n("emails.passwordReset");
     try {
         await getMailAgend().sendMail({

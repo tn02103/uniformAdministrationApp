@@ -177,7 +177,8 @@ export const verify = async (props: VerifyPropType): VerifyReturnType => generic
         },
         include: {
             user: true
-        }
+        },
+        omit: { secret: false },
     });
     if (!dbApp) {
         logAudit(false, `2FA app not found (${appId})`, LogDebugLevel.WARNING);

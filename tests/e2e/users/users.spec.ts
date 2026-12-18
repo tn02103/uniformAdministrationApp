@@ -85,6 +85,7 @@ test.describe('User administration page', () => {
         await test.step('validate db', async () => {
             const dbUser = await prisma.user.findFirst({
                 where: { organisationId, username: newUser.username },
+                omit: { password: false },
             });
             expect(dbUser).not.toBeNull();
             expect(dbUser).toMatchObject({
@@ -229,7 +230,7 @@ test.describe('User administration page', () => {
         });
 
         await test.step('validate db: changePasswordOnLogin is set', async () => {
-            const dbUser = await prisma.user.findUnique({ where: { id: targetUser.id } });
+            const dbUser = await prisma.user.findUnique({ where: { id: targetUser.id }, omit: { password: false } });
             expect(dbUser?.changePasswordOnLogin).toBe(true);
             expect(compareSync(tempPassword!, dbUser!.password)).toBe(true);
         });

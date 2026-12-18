@@ -87,7 +87,7 @@ describe('Pre-auth login challenge (#755)', () => {
     const lastEmailCode = () => mockSendToken.mock.lastCall![1] as string;
     const challengeCookie = () => currentJar().get(AuthConfig.challengeCookie);
     const challengeIdFromCookie = (value = challengeCookie()) => value!.split('.')[0];
-    const getChallenge = (id = challengeIdFromCookie()) => prisma.loginChallenge.findUniqueOrThrow({ where: { id } });
+    const getChallenge = (id = challengeIdFromCookie()) => prisma.loginChallenge.findUniqueOrThrow({ where: { id }, omit: { secretHash: false, codeHash: false } });
     const totp = () => new TOTP({ secret: totpSecret, digits: 6, period: 30 });
     const auditEntries = (userId: string) => prisma.auditLog.findMany({ where: { userId }, orderBy: { timestamp: 'asc' } });
 

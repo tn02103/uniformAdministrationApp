@@ -1,5 +1,5 @@
+import type { DbTransactionClient } from "@/lib/db";
 import { prismaMock } from "@test-utils/prisma-mock";
-import { Prisma } from "@/prisma/client";
 import { __unsecuredRevokeAllSessions } from "./revokeAllSessions";
 
 const userId = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
@@ -47,7 +47,7 @@ describe("__unsecuredRevokeAllSessions", () => {
         const tx = {
             session: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
             refreshToken: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-        } as unknown as Prisma.TransactionClient;
+        } as unknown as DbTransactionClient;
 
         await __unsecuredRevokeAllSessions(userId, organisationId, tx);
 

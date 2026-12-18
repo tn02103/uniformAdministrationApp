@@ -1,8 +1,7 @@
 import { genericSAValidator } from "@/actions/validations";
 import SaveDataException from "@/errors/SaveDataException";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
-import { Prisma } from "@/prisma/client";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -50,7 +49,7 @@ export const changeSortOrder = async (props: PropType) => genericSAValidator(
     revalidatePath(`/[locale]/${organisationId}/admin/material`, 'page');
 }));
 
-function updateSecondGroup(sortOrder: number, organisationId: string, up: boolean, client: Prisma.TransactionClient) {
+function updateSecondGroup(sortOrder: number, organisationId: string, up: boolean, client: DbTransactionClient) {
     return client.materialGroup.updateMany({
         where: {
             organisationId,
@@ -62,7 +61,7 @@ function updateSecondGroup(sortOrder: number, organisationId: string, up: boolea
         }
     }).then(result => (result.count === 1));
 }
-function updateMainGroup(id: string, up: boolean, client: Prisma.TransactionClient) {
+function updateMainGroup(id: string, up: boolean, client: DbTransactionClient) {
     return client.materialGroup.update({
         where: { id },
         data: {

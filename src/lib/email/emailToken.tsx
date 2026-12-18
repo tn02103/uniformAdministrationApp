@@ -1,11 +1,11 @@
-import { User } from "@/prisma/client";
+import type { DbUser } from "@/lib/db";
 import { Html } from "@react-email/html";
 import { render } from "@react-email/render";
 import { getScopedI18n } from "../locales/config";
 import { getMailAgend } from "./mailagend";
 
 
-export const sendTokenViaEmail = async (user: User, token: string) => {
+export const sendTokenViaEmail = async (user: DbUser, token: string) => {
     const t = await getScopedI18n("emails.emailToken");
     await getMailAgend().sendMail({
         to: user.email!,

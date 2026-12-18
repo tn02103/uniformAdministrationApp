@@ -340,10 +340,13 @@ describe('refreshToken - Unit Tests', () => {
                         include: {
                             organisation: true,
                         },
+                        omit: { password: true },
                     },
-                    device: true,
+                    // secrets needed to verify the refresh request are loaded explicitly
+                    device: { omit: { secretHash: false } },
                     session: true,
                 },
+                omit: { token: false },
             });
         });
     });
