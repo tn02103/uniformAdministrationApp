@@ -36,6 +36,7 @@ export default defineProject({
             { find: /^@\/lib\/email\/emailToken$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/tokenReuseDetected$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/userBlockedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
+            { find: /^@\/lib\/email\/passwordCompromisedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/inspectionReview$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/(.*)/, replacement: path.resolve(import.meta.dirname, 'src/$1') },
             // Replace ioredis with in-memory mock in tests

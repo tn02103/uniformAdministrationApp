@@ -1,43 +1,53 @@
-import { AuthenticationException, AuthenticationExceptionData } from "@/errors/Authentication";
 import { prisma } from "@/lib/db";
 import { TOTP } from "otpauth";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
 
+export const TotpConfig = {
+    digits: 6,
+    period: 30,
+    /** accepted time steps before and after the current one */
+    window: 1,
+} as const;
 
-export const __unsecuredVerifyTwoFactorCode = async (organisationId: string, userId: string, token: string, appId: string, logData: AuthenticationExceptionData): Promise<void> => {
-    const dbApp = await prisma.twoFactorApp.findFirst({
+export type LoginTotpResult =
+    | { valid: true; step: number; appId: string }
+    | { valid: false; reason: "appNotFound" | "appNotVerified" | "wrongCode" | "stepAlreadyUsed" };
+
+/**
+ * Checks a TOTP code for a login. Read-only: the caller has to store `step` as `TwoFactorApp.lastUsedStep`
+ * with a conditional update (`lastUsedStep < step`) in the login transaction, so a step is accepted only once.
+ *
+ * - the app must belong to the user (and the user's organisation) and must be verified
+ * - the code must match a time step t = currentStep + delta (|delta| <= window) with t > app.lastUsedStep
+ */
+export const __unsecuredVerifyLoginTotp = async (organisationId: string, userId: string, appId: string, code: string): Promise<LoginTotpResult> => {
+    const app = await prisma.twoFactorApp.findFirst({
         where: {
             id: appId,
-            user: {
-                id: userId,
-                organisationId: organisationId
-            }
-        }
+            userId,
+            user: { organisationId },
+        },
     });
-
-    if (!dbApp) {
-        throw new AuthenticationException("Two-factor authentication app not found", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
+    if (!app) {
+        return { valid: false, reason: "appNotFound" };
+    }
+    if (!app.verifiedAt) {
+        return { valid: false, reason: "appNotVerified" };
     }
 
-    // Verify the code
-    const AppConfig = {
-        digits: 6,
-        period: 30,
-        window: 1,
-    }
     const totp = new TOTP({
-        secret: dbApp.secret,
-        digits: AppConfig.digits,
-        period: AppConfig.period,
+        secret: app.secret,
+        digits: TotpConfig.digits,
+        period: TotpConfig.period,
     });
-
-    const validateResult = totp.validate({
-        token,
-        window: AppConfig.window
-    });
-    if (validateResult === null) {
-        throw new AuthenticationException('Invalid TOTP code', "AuthenticationFailed", LogDebugLevel.INFO, logData);
+    const timestamp = Date.now();
+    const delta = totp.validate({ token: code, window: TotpConfig.window, timestamp });
+    if (delta === null) {
+        return { valid: false, reason: "wrongCode" };
     }
 
-    return;
+    const step = totp.counter({ timestamp }) + delta;
+    if (app.lastUsedStep !== null && step <= app.lastUsedStep) {
+        return { valid: false, reason: "stepAlreadyUsed" };
+    }
+    return { valid: true, step, appId: app.id };
 }

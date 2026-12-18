@@ -2,10 +2,8 @@ import dayjs from "@/lib/dayjs";
  
 import { AuthRole } from "@/lib/AuthRoles";
 import { MFAType } from "@/prisma/client";
-import { calculateSessionLifetime, DeviceIdsCookie, DeviceIdsCookieAccount, deviceSecretMatches, generateDeviceSecret, getIPAddress, hashDeviceSecret, RiskLevel, setDeviceAccountCookie, UserAgent, getDeviceAccountFromCookies, validateDeviceFingerprint, getUserMFAConfig, verifyMFAToken } from "./helper";
-import { verifyEmailCode } from "./email/verifyCode";
+import { calculateSessionLifetime, DeviceIdsCookie, DeviceIdsCookieAccount, deviceSecretMatches, generateDeviceSecret, getIPAddress, hashDeviceSecret, RiskLevel, setDeviceAccountCookie, getDeviceAccountFromCookies, validateDeviceFingerprint, getUserMFAConfig, sha256Hash, sha256HashMatches } from "./helper";
 import { getMockUserAgent } from './__testHelpers__/mockData';
-import { __unsecuredVerifyTwoFactorCode } from "./mfa/verify";
 import { prisma } from "@/lib/db";
 
 // Mock dependencies
@@ -15,14 +13,6 @@ vi.mock('@/lib/db', () => ({
             findUnique: vi.fn(),
         },
     },
-}));
-
-vi.mock('./email/verifyCode', () => ({
-    verifyEmailCode: vi.fn(),
-}));
-
-vi.mock('./mfa/verify', () => ({
-    __unsecuredVerifyTwoFactorCode: vi.fn(),
 }));
 
 vi.mock('./config', () => ({
@@ -40,8 +30,6 @@ vi.mock('./config', () => ({
 }));
 
 const mockPrisma = vi.mocked(prisma);
-const mockVerifyEmailCode = vi.mocked(verifyEmailCode);
-const mockUnsecuredVerifyTwoFactorCode = vi.mocked(__unsecuredVerifyTwoFactorCode);
 
 describe('getDeviceAccountFromCookies', () => {
     const secret = 'a'.repeat(43);
@@ -948,67 +936,16 @@ describe('getUserMFAConfig', () => {
     });
 });
 
-describe('verifyMFAToken', () => {
-    const mockLogData = {
-        ipAddress: '192.168.1.1',
-        userAgent: {} as UserAgent,
-    };
-
-    beforeEach(() => {
-        vi.clearAllMocks();
+describe('sha256HashMatches', () => {
+    it('matches the hash of the same value', () => {
+        expect(sha256HashMatches('123456', sha256Hash('123456'))).toBe(true);
     });
 
-    it('should call verifyEmailCode with the validated deviceId when appId is "email"', async () => {
-        mockVerifyEmailCode.mockResolvedValue(undefined);
-
-        await verifyMFAToken(
-            '123456',
-            'user-123',
-            'email',
-            'org-456',
-            { ...mockLogData, deviceId: 'device-123' }
-        );
-
-        expect(mockVerifyEmailCode).toHaveBeenCalledWith('org-456', 'user-123', '123456', 'device-123');
-        expect(mockUnsecuredVerifyTwoFactorCode).not.toHaveBeenCalled();
+    it('rejects a different value', () => {
+        expect(sha256HashMatches('123457', sha256Hash('123456'))).toBe(false);
     });
 
-    it('should call __unsecuredVerifyTwoFactorCode for TOTP appId', async () => {
-        mockUnsecuredVerifyTwoFactorCode.mockResolvedValue(undefined);
-
-        await verifyMFAToken(
-            '123456',
-            'user-123',
-            'app-789',
-            'org-456',
-            mockLogData
-        );
-
-        expect(mockUnsecuredVerifyTwoFactorCode).toHaveBeenCalledWith(
-            'org-456',
-            'user-123',
-            '123456',
-            'app-789',
-            mockLogData
-        );
-        expect(mockVerifyEmailCode).not.toHaveBeenCalled();
-    });
-
-    it('should propagate errors from verifyEmailCode', async () => {
-        const error = new Error('Invalid email code');
-        mockVerifyEmailCode.mockRejectedValue(error);
-
-        await expect(
-            verifyMFAToken('123456', 'user-123', 'email', 'org-456', mockLogData)
-        ).rejects.toThrow('Invalid email code');
-    });
-
-    it('should propagate errors from __unsecuredVerifyTwoFactorCode', async () => {
-        const error = new Error('Invalid TOTP code');
-        mockUnsecuredVerifyTwoFactorCode.mockRejectedValue(error);
-
-        await expect(
-            verifyMFAToken('123456', 'user-123', 'app-789', 'org-456', mockLogData)
-        ).rejects.toThrow('Invalid TOTP code');
+    it('rejects a stored hash of a different length without throwing', () => {
+        expect(sha256HashMatches('123456', 'abc')).toBe(false);
     });
 });

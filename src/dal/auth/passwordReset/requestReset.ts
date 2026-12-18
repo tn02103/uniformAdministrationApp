@@ -12,6 +12,7 @@ import { userAgent } from "next/server";
 import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
 import { getCurrentLocale } from "@/lib/locales/config";
+import { getSiteUrl } from "@/lib/siteUrl";
 import dayjs from "dayjs";
 
 const ipLimiter = new RateLimiterMemory({
@@ -66,7 +67,7 @@ export const requestPasswordReset = async (data: ForgotPasswordType) => {
     const rawToken = crypto.randomBytes(32).toString("base64url");
     const tokenHash = sha256Hex(rawToken);
 
-    const baseUrl = (process.env.APPLICATION_URL ?? "").replace(/\/$/, "");
+    const baseUrl = await getSiteUrl();
     const resolvedLocale = (await locale) ?? "de";
     const resetLink = `${baseUrl}/${resolvedLocale}/reset-password?token=${rawToken}`;
 

@@ -1,76 +1,39 @@
 "use server";
 
-import { AuthenticationException, AuthenticationExceptionData, ExceptionType, TwoFactorRequiredException } from "@/errors/Authentication";
+import { AuthenticationException, AuthenticationExceptionData } from "@/errors/Authentication";
 import { prisma } from "@/lib/db";
+import { sendPasswordCompromisedEmail } from "@/lib/email/passwordCompromisedEmail";
 import { getIronSession } from "@/lib/ironSession";
-import { emailSchema, LoginFormSchema, LoginFormType } from "@/zod/auth";
-import { Organisation, User } from "@/prisma/client";
+import { emailSchema, LoginPasswordFormSchema, LoginPasswordFormType } from "@/zod/auth";
+import { userNameSchema } from "@/zod/user";
 import { cookies, headers } from "next/headers";
 import { userAgent } from "next/server";
-import { RateLimiterMemory } from "rate-limiter-flexible";
 import { setTimeout } from "timers/promises";
-import { DeviceIdsCookieAccount, FingerprintValidationResult, getDeviceAccountFromCookies, getIPAddress, logSecurityAuditEntry, RiskLevel, UserAgent, validateDeviceFingerprint } from "../helper";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
-import { getValidatedDevice, LoginDevice } from "./device";
-import { handleSuccessfulLogin } from "./handleSuccessfulLogin";
-import { verifyUser } from "./verifyUser";
 import z from "zod";
-import { userNameSchema } from "@/zod/user";
+import { getIPAddress, logSecurityAuditEntry, UserAgent } from "../helper";
+import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { createLoginChallenge, getLoginMfaMethods, LoginMfaMethod, setChallengeCookie } from "./challenge";
+import { resolveLoginContext, UserLoginData } from "./device";
+import { handleSuccessfulLogin } from "./handleSuccessfulLogin";
+import { consumeChallengeCreationLimit, consumeIpLimit, isIpLimitReached } from "./limits";
+import { verifyUser } from "./verifyUser";
 
-type LoginReturnType = {
-    loginSuccessful: false;
-    exceptionType: Omit<ExceptionType, "TwoFactorRequired" | "RefreshTokenReuseDetected">;
-    method?: undefined;
-} | { loginSuccessful: true } | {
+export type LoginReturnType = { loginSuccessful: true } | {
     loginSuccessful: false;
     exceptionType: "TwoFactorRequired";
-    method: string;
+    /** Second factors the user can choose from; the first one is the default */
+    methods: LoginMfaMethod[];
+} | {
+    loginSuccessful: false;
+    exceptionType: "AuthenticationFailed" | "User Blocked" | "TooManyRequests" | "UnknownError";
 };
 
-const ipLimiter = new RateLimiterMemory({
-    points: 15, // 15 failed attempts allowed
-    duration: 60 * 5, // reset after 5 minutes
-});
-
-const consumeIpLimiter = async (ipAddress: string, points: number, userAgent: UserAgent, deviceId?: string) => {
-    return ipLimiter.consume(ipAddress, points)
-        .then((limit) => {
-            if (limit.remainingPoints <= 0) {
-                logSecurityAuditEntry({
-                    success: false,
-                    debugLevel: LogDebugLevel.CRITICAL,
-                    ipAddress,
-                    details: "IP temporarily blocked due to too many failed login attempts",
-                    action: "LOGIN_ATTEMPT",
-                    userAgent,
-                    deviceId,
-                });
-            }
-        }).catch(() => logSecurityAuditEntry({
-            success: false,
-            debugLevel: LogDebugLevel.CRITICAL,
-            ipAddress,
-            details: "IP temporarily blocked due to too many failed login attempts",
-            action: "LOGIN_ATTEMPT",
-            userAgent,
-            deviceId,
-        }));
-}
-
-export type UserLoginData = AuthenticationExceptionData & {
-    user: User;
-    organisationId: string;
-    organisation: Organisation;
-    ipAddress: string;
-    agent: UserAgent;
-    /** Cookie account of the validated device. null if the device is unknown */
-    account: DeviceIdsCookieAccount | null;
-    fingerprint: FingerprintValidationResult;
-    /** Device validated by deviceId, userId and device secret. null if the device is unknown */
-    device: LoginDevice | null;
-}
-
-export const Login = async (props: LoginFormType): Promise<LoginReturnType> => {
+/**
+ * Password step of the login. If a second factor is required, a login challenge is created and bound to the
+ * browser by the httpOnly challenge cookie; the MFA step (`LoginMfa`) completes the login.
+ * No device and no session is created before the whole login succeeded.
+ */
+export const Login = async (props: LoginPasswordFormType): Promise<LoginReturnType> => {
     try {
         await setTimeout(Math.random() * 100); // Mitigate timing analysis attacks by adding random delay between 0ms and 100ms
 
@@ -78,32 +41,29 @@ export const Login = async (props: LoginFormType): Promise<LoginReturnType> => {
         const headerList = await headers();
         const cookieList = await cookies();
         const ipAddress = getIPAddress(headerList);
-        const userAgentStructure = { headers: headerList }
-        const agent: UserAgent = userAgent(userAgentStructure);
+        const agent: UserAgent = userAgent({ headers: headerList });
         const loginLogData: AuthenticationExceptionData = {
             ipAddress,
             userAgent: agent,
         }
 
-        const ipLimit = await ipLimiter.get(ipAddress);
-        if (ipLimit && ipLimit.remainingPoints <= 0) {
-            console.warn("IP temporarily blocked due to too many failed login attempts", ipAddress);
+        if (await isIpLimitReached(ipAddress)) {
             throw new AuthenticationException("Too many requests from this IP address", "TooManyRequests", LogDebugLevel.WARNING, loginLogData);
         }
 
-        const parsed = LoginFormSchema.safeParse(props);
+        const parsed = LoginPasswordFormSchema.safeParse(props);
         if (!parsed.success) {
-            await consumeIpLimiter(ipAddress, 2, agent);
+            await consumeIpLimit(ipAddress, 2, agent);
             throw new AuthenticationException("Props could not be passed via zod schema", "UnknownError", LogDebugLevel.CRITICAL, loginLogData);
         }
-        
+
         const identifierValid = z.union([emailSchema, userNameSchema]).safeParse(props.identifier).success;
         if (!identifierValid) {
-            await consumeIpLimiter(ipAddress, 2, agent);
+            await consumeIpLimit(ipAddress, 2, agent);
             throw new AuthenticationException("Identifier did not match email or username schema", "AuthenticationFailed", LogDebugLevel.INFO, loginLogData);
         }
-        
-        const formData = parsed.data!;
+
+        const formData = parsed.data;
         const isEmail = formData.identifier.includes('@');
         const [organisation, user] = await prisma.$transaction([
             prisma.organisation.findFirst({
@@ -118,75 +78,47 @@ export const Login = async (props: LoginFormType): Promise<LoginReturnType> => {
 
         // ############# PRE AUTHENTICATION CHECKS #############
         if (!organisation) {
-            await consumeIpLimiter(ipAddress, 5, agent);
+            await consumeIpLimit(ipAddress, 5, agent);
             throw new AuthenticationException(`Failed login attempt: Organisation with id ${formData.organisationId} not found`, "AuthenticationFailed", LogDebugLevel.WARNING, loginLogData);
         }
 
         loginLogData.organisationId = organisation.id;
         if (!user) {
-            await consumeIpLimiter(ipAddress, 1, agent);
+            await consumeIpLimit(ipAddress, 1, agent);
             throw new AuthenticationException(`Failed login attempt: User with identifier ${formData.identifier} not found`, "AuthenticationFailed", LogDebugLevel.INFO, loginLogData);
         }
-        loginLogData.userId = user.id;
 
-        // A device is the tuple (browser, user): it is only known if deviceId, userId and device secret match
-        const { account: cookieAccount, accountCookie } = getDeviceAccountFromCookies({ cookieList, organisationId: organisation.id, userId: user.id });
-        const dbDevice = await getValidatedDevice(cookieAccount, user.id);
-        const account = dbDevice ? cookieAccount : null;
-        loginLogData.deviceId = dbDevice?.id;
-
-        let fingerprint: FingerprintValidationResult;
-        if (dbDevice && account) {
-            fingerprint = await validateDeviceFingerprint({
-                current: {
-                    ipAddress,
-                    userAgent: agent,
-                    deviceId: account.deviceId,
-                },
-                expected: {
-                    ipAddress: dbDevice.lastIpAddress,
-                    deviceId: dbDevice.id,
-                    userAgent: dbDevice.userAgent,
-                }
-            });
-        } else {
-            fingerprint = {
-                riskLevel: RiskLevel.LOW,
-                reasons: [],
-            }
-        }
+        // Read-only: an unknown device is only created once the whole login succeeded
+        const userLoginData = await resolveLoginContext({ cookieList, user, organisation, ipAddress, agent });
 
         // ############# AUTHENTICATION #############
-        const UserLoginData: UserLoginData = {
-            ...loginLogData,
-            organisationId: organisation.id,
-            organisation,
-            user,
-            ipAddress,
-            agent,
-            account,
-            fingerprint,
-            device: dbDevice,
-        };
-
-        const { mfaMethod } = await verifyUser({
-            userData: UserLoginData,
-            loginFormData: formData,
-            cookieList,
-            accountCookie,
-        }).catch((e) => {
-            if (e instanceof AuthenticationException && e.exceptionType !== "TwoFactorRequired") {
-                consumeIpLimiter(ipAddress, 1, agent, UserLoginData.device?.id);
+        const { mfaRequired } = await verifyUser({
+            userData: userLoginData,
+            password: formData.password,
+        }).catch(async (e) => {
+            if (e instanceof AuthenticationException) {
+                await consumeIpLimit(ipAddress, 1, agent, userLoginData.deviceId);
             }
             throw e;
         });
 
+        if (mfaRequired) {
+            const methods = await startMfaChallenge(userLoginData, cookieList);
+
+            // A login in progress must not keep the access token of a user previously logged in on this browser
+            (await getIronSession()).destroy();
+            return {
+                loginSuccessful: false,
+                exceptionType: "TwoFactorRequired",
+                methods,
+            };
+        }
+
         // ############# POST AUTHENTICATION #############
         await handleSuccessfulLogin({
-            userLoginData: UserLoginData,
-            cookieList: cookieList,
-            accountCookie,
-            mfaMethod,
+            userLoginData,
+            cookieList,
+            mfaMethod: null,
         });
 
         return { loginSuccessful: true };
@@ -202,6 +134,7 @@ export const Login = async (props: LoginFormType): Promise<LoginReturnType> => {
         const session = await getIronSession();
         session.destroy();
 
+        // Limits log once when they are reached, not for every blocked request
         if (e.exceptionType !== "TooManyRequests") {
             await logSecurityAuditEntry({
                 ...e.data,
@@ -212,17 +145,54 @@ export const Login = async (props: LoginFormType): Promise<LoginReturnType> => {
             });
         }
 
-        if (e instanceof TwoFactorRequiredException) {
-            return {
-                loginSuccessful: false,
-                exceptionType: "TwoFactorRequired",
-                method: e.method,
-            }
-        }
-
         return {
             loginSuccessful: false,
-            exceptionType: e.exceptionType,
+            exceptionType: e.exceptionType as "AuthenticationFailed" | "User Blocked" | "TooManyRequests" | "UnknownError",
         }
     }
 };
+
+/**
+ * Creates the login challenge (password was correct, MFA required) and sets the challenge cookie.
+ * @throws AuthenticationException TooManyRequests if the user's challenge-creation limit is reached. The response is
+ * the same for email and TOTP users.
+ */
+const startMfaChallenge = async (userLoginData: UserLoginData, cookieList: Awaited<ReturnType<typeof cookies>>): Promise<LoginMfaMethod[]> => {
+    const { user, ipAddress } = userLoginData;
+    const logData: AuthenticationExceptionData = {
+        ipAddress,
+        userAgent: userLoginData.agent,
+        organisationId: userLoginData.organisationId,
+        userId: user.id,
+        deviceId: userLoginData.deviceId,
+    };
+
+    const limit = await consumeChallengeCreationLimit(user.id);
+    if (!limit.allowed) {
+        if (limit.firstHit) {
+            await logSecurityAuditEntry({
+                ...logData,
+                success: false,
+                debugLevel: LogDebugLevel.WARNING,
+                action: "LOGIN_MFA_CHALLENGE",
+                details: "Challenge-creation limit of the user reached (password was correct)",
+            });
+            await sendPasswordCompromisedEmail(user.id);
+        }
+        throw new AuthenticationException("Challenge-creation limit reached", "TooManyRequests", LogDebugLevel.WARNING, logData);
+    }
+
+    const methods = await getLoginMfaMethods(user);
+    const { id, secret } = await createLoginChallenge({ user, methods, ipAddress, logData });
+    setChallengeCookie(cookieList, id, secret);
+
+    const totpCount = methods.filter(m => m.type === "totp").length;
+    await logSecurityAuditEntry({
+        ...logData,
+        success: true,
+        debugLevel: LogDebugLevel.INFO,
+        action: "LOGIN_MFA_CHALLENGE",
+        details: `MFA challenge created (methods: email, totp apps: ${totpCount}, default: ${methods[0].type}; device: ${userLoginData.device ? "known" : "unknown"})`,
+    });
+    return methods;
+}

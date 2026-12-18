@@ -16,9 +16,11 @@ import { randomUUID } from 'crypto';
 import { staticData } from '../../../../vitest/setup-dal-integration';
 import { getHeaderGetMockImplementation, getMockUserAgent } from '../__testHelpers__/mockData';
 import { AuthConfig } from '../config';
-import { DeviceIdsCookie, DeviceIdsCookieAccount, generateDeviceSecret, hashDeviceSecret } from '../helper';
+import { DeviceIdsCookie, DeviceIdsCookieAccount, generateDeviceSecret, hashDeviceSecret, sha256Hash } from '../helper';
 import { logout } from '../logout';
 import { Login } from './index';
+import { resetUserLoginLimits } from './limits';
+import { LoginMfa } from './mfaStep';
 
 // ===== NEXT.JS MOCKS =====
 /** Cookie jar of the simulated browser */
@@ -91,6 +93,8 @@ describe('Device binding to (browser, user)', () => {
             where: { id: { in: [userA.id, userB.id] } },
             data: { twoFAEnabled: false, failedLoginCount: 0 },
         });
+        await resetUserLoginLimits(userA.id);
+        await resetUserLoginLimits(userB.id);
     });
 
     it('registers a new device with a hashed device secret on the first login', async () => {
@@ -158,13 +162,11 @@ describe('Device binding to (browser, user)', () => {
         await prisma.user.update({ where: { id: userB.id }, data: { twoFAEnabled: true } });
 
         const result = await login(userB.identifier);
-        expect(result).toEqual({ loginSuccessful: false, exceptionType: "TwoFactorRequired", method: "email" });
+        expect(result).toEqual({ loginSuccessful: false, exceptionType: "TwoFactorRequired", methods: [{ id: "email", type: "email" }] });
 
-        // the device is registered before the MFA challenge and the email code is bound to B's own device
-        const accountB = getAccount(userB.id)!;
-        expect(accountB.deviceId).not.toBe(accountA.deviceId);
-        const emailToken = await prisma.emailToken.findFirstOrThrow({ where: { userId: userB.id } });
-        expect(emailToken.deviceId).toBe(accountB.deviceId);
+        // no device is created before the login is complete (#755)
+        expect(getAccount(userB.id)).toBeUndefined();
+        expect(await prisma.loginChallenge.count({ where: { userId: userB.id, consumedAt: null } })).toBeGreaterThan(0);
     });
 
     it('shared browser: a login of user B that stops at MFA does not replace user A as lastUsed', async () => {
@@ -175,20 +177,19 @@ describe('Device binding to (browser, user)', () => {
         const result = await login(userB.identifier);
         expect(result).toMatchObject({ loginSuccessful: false, exceptionType: "TwoFactorRequired" });
 
-        // the refresh flow reads lastUsed: A must stay logged in
+        // the refresh flow reads lastUsed: A must stay logged in; B has no device yet
         expect(getCookie().lastUsed).toEqual(accountA);
+        expect(getAccount(userB.id)).toBeUndefined();
+
+        // completing the MFA step creates B's device and makes it lastUsed. Only the code hash is stored,
+        // so the test replaces it with the hash of a known code.
+        const challenge = await prisma.loginChallenge.findFirstOrThrow({ where: { userId: userB.id, consumedAt: null, burnedAt: null }, orderBy: { createdAt: "desc" } });
+        await prisma.loginChallenge.update({ where: { id: challenge.id }, data: { codeHash: sha256Hash("123456") } });
+        const mfaResult = await LoginMfa({ method: "email", code: "123456" });
+        expect(mfaResult).toEqual({ loginSuccessful: true });
+
         const accountB = getAccount(userB.id)!;
         expect(accountB.deviceId).not.toBe(accountA.deviceId);
-
-        // completing the MFA step makes B lastUsed
-        const emailToken = await prisma.emailToken.findFirstOrThrow({ where: { userId: userB.id, deviceId: accountB.deviceId } });
-        const mfaResult = await Login({
-            organisationId,
-            identifier: userB.identifier,
-            password,
-            secondFactor: { method: "email", token: emailToken.token },
-        });
-        expect(mfaResult).toEqual({ loginSuccessful: true });
         expect(getCookie().lastUsed).toMatchObject({ userId: userB.id, deviceId: accountB.deviceId });
         expect(getAccount(userA.id)).toMatchObject({ deviceId: accountA.deviceId, deviceSecret: accountA.deviceSecret });
     });
@@ -201,8 +202,8 @@ describe('Device binding to (browser, user)', () => {
 
         const result = await login(userA.identifier);
         expect(result).toMatchObject({ loginSuccessful: false, exceptionType: "TwoFactorRequired" });
-        // known device is reused for the challenge
-        expect(getAccount(userA.id)!.deviceId).toBe(accountA.deviceId);
+        // the known device is only resolved, not changed
+        expect(getAccount(userA.id)).toEqual(accountA);
     });
 
     it.each([

@@ -18,23 +18,29 @@ const passwordConfirmationRefine = (data: { newPassword: string; confirmPassword
 };
 
 export const twoFactorAppName = z.string().min(1, "string.required").max(20, "string.max;value:20");
-export const twoFactorCodeSchema = z.string()
-    .min(6, "lengthRequired:value:6")
-    .max(6, "lengthRequired:value:6")
+/** 6-digit second-factor code. Messages are keys of `common.error` (format `<key>;<param>:<value>`). */
+export const twoFactorCodeSchema = z.string({ message: "string.required" })
+    .trim()
+    .min(1, "string.required")
+    .length(6, "string.lengthRequired;value:6")
     .regex(/^\d+$/, "string.numeric");
 
 // ####### EXPORT FORM-SCHEMAS #######
 // LOGIN
-export const LoginFormSchema = z.object({
+/** Password step of the login */
+export const LoginPasswordFormSchema = z.object({
     organisationId: requiredString.uuid(),
     identifier: requiredString,
     password: requiredString,
-    secondFactor: z.object({
-        token: twoFactorCodeSchema,
-        method: z.union([z.string().uuid(), z.enum(["email"])])
-    }).optional(),
 });
-export type LoginFormType = z.infer<typeof LoginFormSchema>;
+export type LoginPasswordFormType = z.infer<typeof LoginPasswordFormSchema>;
+
+/** MFA step of the login: the challenge comes from the httpOnly challenge cookie, the password is not resent */
+export const LoginMfaFormSchema = z.object({
+    method: z.union([z.literal("email"), z.string().uuid()]),
+    code: twoFactorCodeSchema,
+});
+export type LoginMfaFormType = z.infer<typeof LoginMfaFormSchema>;
 
 // SELF SERVICE PASSWORD CHANGE
 export const SelfServiceChangePasswordFormSchema = z.object({

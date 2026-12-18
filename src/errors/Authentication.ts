@@ -21,11 +21,3 @@ export class AuthenticationException extends Error {
         this.data = data;
     }
 }
-
-export class TwoFactorRequiredException extends AuthenticationException {
-    method: string;
-    constructor(message: string, method: string, data: AuthenticationExceptionData) {
-        super(message, "TwoFactorRequired", LogDebugLevel.SUCCESS, data);
-        this.method = method;
-    }
-}

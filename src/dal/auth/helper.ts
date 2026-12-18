@@ -1,4 +1,3 @@
-import { AuthenticationExceptionData } from "@/errors/Authentication";
 import { AuthRole } from "@/lib/AuthRoles";
 import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
@@ -8,9 +7,7 @@ import { ReadonlyHeaders } from "next/dist/server/web/spec-extension/adapters/he
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { userAgent } from "next/server";
 import z from "zod";
-import { __unsecuredVerifyTwoFactorCode } from "./mfa/verify";
 import { AuthConfig } from "./config";
-import { verifyEmailCode } from "./email/verifyCode";
 import { LogDebugLevel } from "./LogDebugLeve.enum";
 
 
@@ -40,9 +37,9 @@ export const getIPAddress = (headers: ReadonlyHeaders) => {
     return headers.get('true-client-ip') ?? headers.get('x-forwarded-for') ?? "Unknown IP";
 }
 
-export type SecurityActionTypes = "LOGIN_ATTEMPT" | "REFRESH_ACCESS_TOKEN" | "LOGOUT" | "CREATE_2FA_APP"
-    | "VERIFY_2FA_APP" | "REMOVE_2FA_APP" | "SET_DEFAULT_2FA_METHOD" | "TOGGLE_2FA" | "SEND_EMAIL_CODE"
-    | "VERIFY_EMAIL_CODE" | "CHANGE_PASSWORD" | "FORCED_CHANGE_PASSWORD" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET_EXECUTE"
+export type SecurityActionTypes = "LOGIN_ATTEMPT" | "LOGIN_MFA_CHALLENGE" | "LOGIN_MFA_VERIFY" | "LOGIN_MFA_RESEND_CODE"
+    | "REFRESH_ACCESS_TOKEN" | "LOGOUT" | "CREATE_2FA_APP"
+    | "VERIFY_2FA_APP" | "REMOVE_2FA_APP" | "SET_DEFAULT_2FA_METHOD" | "TOGGLE_2FA" | "CHANGE_PASSWORD" | "FORCED_CHANGE_PASSWORD" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET_EXECUTE"
     | "PASSWORD_RESET_VALIDATE" | "ADMIN_PASSWORD_RESET";
 
 type LogSecurityAuditEntryData = {
@@ -211,14 +208,20 @@ export const setDeviceAccountCookie = ({ cookieList, accountCookie, account, asL
 export const generateDeviceSecret = () => randomBytes(32).toString("base64url");
 
 /** sha256 hex hash of a device secret. Only this hash is stored in the database. */
-export const hashDeviceSecret = (secret: string) => createHash("sha256").update(secret, "utf8").digest("hex");
+export const hashDeviceSecret = (secret: string) => sha256Hash(secret);
 
-/** Timing-safe comparison of a plaintext device secret with the stored hash. */
-export const deviceSecretMatches = (secret: string, storedHash: string): boolean => {
+/** sha256 hex hash of a secret value (device secret, challenge secret, email code). Only this hash is stored. */
+export const sha256Hash = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
+
+/** Timing-safe comparison of a plaintext value with a stored sha256 hex hash. */
+export const sha256HashMatches = (value: string, storedHash: string): boolean => {
     const expected = Buffer.from(storedHash, "utf8");
-    const actual = Buffer.from(hashDeviceSecret(secret), "utf8");
+    const actual = Buffer.from(sha256Hash(value), "utf8");
     return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
+
+/** Timing-safe comparison of a plaintext device secret with the stored hash. */
+export const deviceSecretMatches = (secret: string, storedHash: string): boolean => sha256HashMatches(secret, storedHash);
 
 export enum RiskLevel {
     "LOW" = 0,
@@ -333,10 +336,3 @@ export const getUserMFAConfig = async (userId: string) => {
     }
     return { enabled: false, methdo: null };
 };
-
-export const verifyMFAToken = async (token: string, userId: string, appId: string, organisationId: string, logData: AuthenticationExceptionData): Promise<void> => {
-    if (appId === "email") {
-        return verifyEmailCode(organisationId, userId, token, logData.deviceId);
-    }
-    return __unsecuredVerifyTwoFactorCode(organisationId, userId, token, appId, logData);
-}
