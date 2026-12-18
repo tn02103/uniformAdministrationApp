@@ -48,6 +48,31 @@ describe("EmailLayout", () => {
         expect(doc.body.getAttribute("style")).toContain("font-family");
     });
 
+    it("sets the font on every text element, so it survives clients that remove <body>", async () => {
+        const doc = await toEmailDocument(
+            <EmailLayout locale="de" heading="H" icon="🔒" notice="N" footerNote="F">
+                <EmailGreeting>G</EmailGreeting>
+                <EmailParagraph>P</EmailParagraph>
+                <EmailSignature>S</EmailSignature>
+                <EmailButton href="https://example.com">B</EmailButton>
+                <EmailKeyValueTable rows={[{ label: "L", value: "V" }]} />
+            </EmailLayout>
+        );
+        const textElements = Array.from(doc.body.querySelectorAll("p, h1, a, th, [data-testid='email-key-value-table'] td"));
+
+        expect(textElements.length).toBeGreaterThan(10);
+        textElements.forEach(element => expect(element.getAttribute("style")).toContain("font-family:Arial"));
+        expect(doc.body.querySelector("table")?.getAttribute("style")).toContain("font-family:Arial");
+    });
+
+    it("sets the Outlook line-height rule on pixel line-heights", async () => {
+        const html = await toHtml(<EmailLayout locale="de" heading="H" icon="🔒"><p>Content</p></EmailLayout>);
+        const doc = toDocument(html);
+
+        expect(byTestId(doc, "email-icon")?.getAttribute("style")).toContain("mso-line-height-rule:exactly");
+        expect(html.match(/mso-line-height-rule:exactly/g)).toHaveLength(2);
+    });
+
     it("omits optional parts and shows the current year", async () => {
         const doc = await toEmailDocument(<EmailLayout locale="de" heading="H"><p>Content</p></EmailLayout>);
 

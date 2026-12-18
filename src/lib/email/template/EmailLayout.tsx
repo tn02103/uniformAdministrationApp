@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-head-element */
 import { Html } from "@react-email/html";
 import type { ReactNode } from "react";
-import { emailBrandName, emailColors, emailContentWidth, emailFontFamily } from "./theme";
+import { emailBrandName, emailColors, emailContentWidth, emailFontFamily, outlookExactLineHeight } from "./theme";
 
 export type EmailLayoutProps = {
     /** Language of the email, set as `<html lang>`. */
@@ -45,7 +45,7 @@ export function EmailLayout({ locale, heading, icon, preheader, notice, footerNo
                         {preheader}
                     </div>
                 )}
-                <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ backgroundColor: emailColors.background, padding: "40px 16px" }}>
+                <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ fontFamily: emailFontFamily, backgroundColor: emailColors.background, padding: "40px 16px" }}>
                     <tbody>
                         <tr>
                             <td align="center">
@@ -55,7 +55,7 @@ export function EmailLayout({ locale, heading, icon, preheader, notice, footerNo
 
                                         {/* Orange accent stripe */}
                                         <tr>
-                                            <td style={{ backgroundColor: emailColors.accent, height: "4px", fontSize: "1px", lineHeight: "4px" }}>&nbsp;</td>
+                                            <td style={{ backgroundColor: emailColors.accent, height: "4px", fontSize: "1px", lineHeight: "4px", ...outlookExactLineHeight }}>&nbsp;</td>
                                         </tr>
 
                                         {/* White body */}
@@ -68,7 +68,7 @@ export function EmailLayout({ locale, heading, icon, preheader, notice, footerNo
                                         {notice && (
                                             <tr>
                                                 <td data-testid="email-notice" style={{ backgroundColor: emailColors.surface, padding: "20px 40px", borderTop: `1px solid ${emailColors.border}` }}>
-                                                    <p style={{ margin: 0, fontSize: "13px", color: emailColors.textMuted, lineHeight: "1.5" }}>
+                                                    <p style={{ fontFamily: emailFontFamily, margin: 0, fontSize: "13px", color: emailColors.textMuted, lineHeight: "1.5" }}>
                                                         ⚠️ {notice}
                                                     </p>
                                                 </td>
@@ -95,16 +95,16 @@ function EmailHeader({ heading, icon }: { heading: string; icon?: string }) {
                     <tbody>
                         <tr>
                             <td>
-                                <p style={{ margin: "0 0 4px", color: emailColors.navyText, fontSize: "12px", textTransform: "uppercase", letterSpacing: "1.5px" }}>
+                                <p style={{ fontFamily: emailFontFamily, margin: "0 0 4px", color: emailColors.navyText, fontSize: "12px", textTransform: "uppercase", letterSpacing: "1.5px" }}>
                                     {emailBrandName}
                                 </p>
-                                <h1 style={{ margin: 0, color: emailColors.white, fontSize: "24px", fontWeight: "bold" }}>
+                                <h1 style={{ fontFamily: emailFontFamily, margin: 0, color: emailColors.white, fontSize: "24px", fontWeight: "bold" }}>
                                     {heading}
                                 </h1>
                             </td>
                             {icon && (
                                 <td align="right" style={{ verticalAlign: "middle", width: "48px" }}>
-                                    <div data-testid="email-icon" style={{ width: "48px", height: "48px", backgroundColor: emailColors.navyLight, borderRadius: "50%", fontSize: "22px", lineHeight: "48px", textAlign: "center" }}>
+                                    <div data-testid="email-icon" style={{ width: "48px", height: "48px", backgroundColor: emailColors.navyLight, borderRadius: "50%", fontSize: "22px", lineHeight: "48px", textAlign: "center", ...outlookExactLineHeight }}>
                                         {icon}
                                     </div>
                                 </td>
@@ -125,16 +125,16 @@ function EmailFooter({ note, year }: { note?: string; year: number }) {
                     <tbody>
                         <tr>
                             <td>
-                                <p style={{ margin: 0, fontSize: "12px", color: emailColors.navyText }}>{emailBrandName}</p>
+                                <p style={{ fontFamily: emailFontFamily, margin: 0, fontSize: "12px", color: emailColors.navyText }}>{emailBrandName}</p>
                             </td>
                             <td align="right">
-                                <p data-testid="email-copyright" style={{ margin: 0, fontSize: "12px", color: emailColors.navyText }}>© {year}</p>
+                                <p data-testid="email-copyright" style={{ fontFamily: emailFontFamily, margin: 0, fontSize: "12px", color: emailColors.navyText }}>© {year}</p>
                             </td>
                         </tr>
                         {note && (
                             <tr>
                                 <td colSpan={2} style={{ paddingTop: "8px" }}>
-                                    <p data-testid="email-footer-note" style={{ margin: 0, fontSize: "11px", color: emailColors.navyText }}>{note}</p>
+                                    <p data-testid="email-footer-note" style={{ fontFamily: emailFontFamily, margin: 0, fontSize: "11px", color: emailColors.navyText }}>{note}</p>
                                 </td>
                             </tr>
                         )}

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { emailColors, paragraphStyle } from "./theme";
+import { emailColors, emailFontFamily, paragraphStyle } from "./theme";
 
 /**
  * Building blocks for the content of an email. Use them as children of the layout
@@ -36,6 +36,7 @@ export function EmailButton({ href, children }: { href: string; children: ReactN
                             href={href}
                             data-testid="email-button"
                             style={{
+                                fontFamily: emailFontFamily,
                                 display: "inline-block",
                                 backgroundColor: emailColors.accent,
                                 color: emailColors.white,
@@ -93,10 +94,10 @@ export function EmailKeyValueTable({ rows }: { rows: EmailKeyValueRow[] }) {
             <tbody>
                 {rows.map((row, index) => (
                     <tr key={index}>
-                        <th align="left" style={{ padding: "8px 12px 8px 0", fontSize: "14px", fontWeight: "bold", color: emailColors.textMuted, borderBottom: `1px solid ${emailColors.border}`, width: "50%" }}>
+                        <th align="left" style={{ fontFamily: emailFontFamily, padding: "8px 12px 8px 0", fontSize: "14px", fontWeight: "bold", color: emailColors.textMuted, borderBottom: `1px solid ${emailColors.border}`, width: "50%" }}>
                             {row.label}
                         </th>
-                        <td style={{ padding: "8px 0", fontSize: "14px", color: emailColors.text, borderBottom: `1px solid ${emailColors.border}` }}>
+                        <td style={{ fontFamily: emailFontFamily, padding: "8px 0", fontSize: "14px", color: emailColors.text, borderBottom: `1px solid ${emailColors.border}` }}>
                             {row.value}
                         </td>
                     </tr>
