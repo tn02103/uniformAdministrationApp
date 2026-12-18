@@ -10,6 +10,8 @@ const I18nMiddleware = createI18nMiddleware({
 const unsecuredPaths = [
     ["api"],
     [, "login"],
+    [, "forgot-password"],
+    [, "reset-password"],
     [, "docs"]
 ]
 
