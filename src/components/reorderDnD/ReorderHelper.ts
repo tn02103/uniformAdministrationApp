@@ -3,6 +3,7 @@
 export const DragableTypes = {
     UNIFORM_TYPE: "uniformType",
     UNIFORM_GENERATION: "uniformGeneration",
+    RESIGNATION_CHECKLIST_ITEM_TEMPLATE: "resignationChecklistItemTemplate",
 }
 
 export const move = <T>(array: T[], item: T, replaceAtIndex: number): T[] => {

@@ -1,0 +1,95 @@
+{{- with .Values.cronJobs.anonymization }}
+{{- if .enabled }}
+# Calls POST /api/cron/anonymize once a day through the Service (cluster-internal, not through the Ingress).
+# The job anonymizes resigned members after the waiting period of their organisation (anonymizationMode AFTER_DAYS).
+# The bearer token is the key CRON_SECRET of existingSecret, which the app reads as well: the chart contains no secret.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "uniform-administration.fullname" $ | trunc 50 | trimSuffix "-" }}-anonymize
+  labels:
+    {{- include "uniform-administration.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: cron-anonymize
+spec:
+  schedule: {{ .schedule | quote }}
+  {{- with .timeZone }}
+  timeZone: {{ . | quote }}
+  {{- end }}
+  # Never two runs at the same time. The app additionally holds a database lock while the job runs.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: {{ .startingDeadlineSeconds }}
+  successfulJobsHistoryLimit: {{ .successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .failedJobsHistoryLimit }}
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "uniform-administration.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: cron-anonymize
+    spec:
+      # The job is idempotent, so a retry only picks up what the failed run left over.
+      backoffLimit: {{ .backoffLimit }}
+      activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/component: cron-anonymize
+        spec:
+          restartPolicy: Never
+          {{- with $.Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            {{- toYaml $.Values.podSecurityContext | nindent 12 }}
+          containers:
+            - name: anonymize
+              # The app image already contains node, so no extra image is needed for the HTTP call.
+              image: {{ include "uniform-administration.image" $ }}
+              imagePullPolicy: {{ $.Values.image.pullPolicy }}
+              env:
+                - name: CRON_URL
+                  value: {{ printf "http://%s:%v/api/cron/anonymize" (include "uniform-administration.fullname" $) $.Values.service.port | quote }}
+                # The request may take until the job's deadline; the app aborts a run after 15 minutes.
+                - name: CRON_TIMEOUT_MS
+                  value: {{ mul .activeDeadlineSeconds 1000 | quote }}
+                - name: CRON_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ required "existingSecret is required: name of the Secret with DATABASE_URL and the other secret env vars" $.Values.existingSecret }}
+                      key: CRON_SECRET
+              # Prints the HTTP status and the counts of the run (no personal data). Any non-2xx status fails the job.
+              command:
+                - node
+                - -e
+                - |
+                  fetch(process.env.CRON_URL, {
+                    method: "POST",
+                    headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+                    signal: AbortSignal.timeout(Number(process.env.CRON_TIMEOUT_MS)),
+                  })
+                    .then(async (response) => {
+                      console.log(response.status, await response.text());
+                      process.exit(response.ok ? 0 : 1);
+                    })
+                    .catch((error) => {
+                      console.error(error);
+                      process.exit(1);
+                    });
+              securityContext:
+                {{- toYaml $.Values.securityContext | nindent 16 }}
+              resources:
+                {{- toYaml .resources | nindent 16 }}
+          {{- with $.Values.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $.Values.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $.Values.affinity }}
+          affinity:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}
+{{- end }}

@@ -547,7 +547,6 @@ exports[`UniformOffcanvas > should render correctly 1`] = `
           <div
             aria-label="person"
             class="col"
-            title=""
           >
             John
              
@@ -572,12 +571,10 @@ exports[`UniformOffcanvas > should render correctly 1`] = `
           </div>
           <div
             aria-label="person"
-            class="text-decoration-line-through text-danger col"
+            class="text-secondary fst-italic col"
             title="uniformOffcanvas.history.title.deleted"
           >
-            Jane
-             
-            Smith
+            uniformOffcanvas.history.label.deletedCadet
           </div>
         </div>
       </div>

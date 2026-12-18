@@ -12,10 +12,7 @@ import 'react-tooltip/dist/react-tooltip.css';
 import './../../styles/global.scss';
 import './../../styles/globals.css';
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3020';
-
 export const metadata: Metadata = {
-    metadataBase: new URL(siteUrl),
     title: {
         template: '%s — Uniformverwaltung',
         default: 'Uniformverwaltung',

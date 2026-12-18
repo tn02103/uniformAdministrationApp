@@ -59,6 +59,9 @@ describe('manager tests', () => {
         expect(success).toBeTruthy();
 
         expect(result.length).toBe(9);
+        // only ACTIVE members: DELETED cadet[8], RESIGNING cadet[10] and RESIGNED cadet[11] are excluded
+        const resultIds = (result as PersonnelListCadet[]).map(c => c.id);
+        [cadetIds[8], cadetIds[10], cadetIds[11]].forEach(id => expect(resultIds).not.toContain(id));
         expect(result[0].id).toBe(cadetIds[1]); // Becker
         expect(result[3].id).toBe(cadetIds[0]); // Fried
         expect(result[8].id).toBe(cadetIds[6]); // Weismuller
@@ -163,6 +166,9 @@ describe('user tests', () => {
         expect(success).toBeTruthy();
 
         expect(result.length).toBe(9);
+        // only ACTIVE members: DELETED cadet[8], RESIGNING cadet[10] and RESIGNED cadet[11] are excluded
+        const resultIds = (result as PersonnelListCadet[]).map(c => c.id);
+        [cadetIds[8], cadetIds[10], cadetIds[11]].forEach(id => expect(resultIds).not.toContain(id));
         expect(result[0].id).toBe(cadetIds[1]); // Becker
         expect(result[3].id).toBe(cadetIds[0]); // Fried
         expect(result[8].id).toBe(cadetIds[6]); // Weismuller

@@ -140,6 +140,29 @@ describe('getInspectionsByCadet', () => {
         });
     });
 
+    describe('member status', () => {
+        afterEach(() => staticData.cleanup.cadet());
+
+        it('rejects the request when the member is DELETED (anonymized)', async () => {
+            // cadet[8] is DELETED in the static data
+            const { success } = await runServerActionTest(
+                getInspectionsByCadet({ cadetId: ids.cadetIds[8] })
+            );
+            expect(success).toBeFalsy();
+        });
+
+        it.each([
+            ['RESIGNING', 10],
+            ['RESIGNED', 11],
+        ])('returns the inspection history of a %s member', async (_status, cadetIndex) => {
+            const { success, result } = await runServerActionTest(
+                getInspectionsByCadet({ cadetId: ids.cadetIds[cadetIndex] })
+            );
+            expect(success).toBeTruthy();
+            expect((result as CadetInspectionHistoryRow[]).map(r => r.id)).toContain(ids.inspectionIds[0]);
+        });
+    });
+
     describe('dateCreated filter', () => {
         it('excludes inspections before the cadet dateCreated', async () => {
             // Update cadet[0].dateCreated to 2023-07-01
@@ -147,7 +170,7 @@ describe('getInspectionsByCadet', () => {
             // inspection[1] date='2023-08-13' >= 2023-07-01 → included
             await prisma.cadet.update({
                 where: { id: ids.cadetIds[0] },
-                data: { dateCreated: new Date('2023-07-01') },
+                data: { createdAt: new Date('2023-07-01') },
             });
 
             const { success, result } = await runServerActionTest(
@@ -165,7 +188,7 @@ describe('getInspectionsByCadet', () => {
             // Set dateCreated to a very early date → all inspections included
             await prisma.cadet.update({
                 where: { id: ids.cadetIds[0] },
-                data: { dateCreated: new Date('2000-01-01') },
+                data: { createdAt: new Date('2000-01-01') },
             });
 
             const { success, result } = await runServerActionTest(
@@ -177,23 +200,6 @@ describe('getInspectionsByCadet', () => {
 
             expect(rowIds).toContain(ids.inspectionIds[0]);
             expect(rowIds).toContain(ids.inspectionIds[1]);
-        });
-    });
-
-    describe('soft-delete filter', () => {
-        it('rejects the request when the cadet is soft-deleted', async () => {
-            // Soft-delete cadet[0]; genericSAValidator checks recdelete IS NULL,
-            // so the request should be rejected before the SQL runs.
-            // The JOIN clause also includes AND c.recdelete IS NULL as defence-in-depth.
-            await prisma.cadet.update({
-                where: { id: ids.cadetIds[0] },
-                data: { recdelete: new Date(), recdeleteUser: 'test' },
-            });
-
-            const { success } = await runServerActionTest(
-                getInspectionsByCadet({ cadetId: ids.cadetIds[0] })
-            );
-            expect(success).toBeFalsy();
         });
     });
 });

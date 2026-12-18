@@ -56,6 +56,12 @@ export default {
             firstname: "First name",
             lastname: "Last name",
             status: "Status",
+            statusValues: {
+                ACTIVE: "Active",
+                RESIGNING: "Resigning",
+                RESIGNED: "Resigned",
+                DELETED: "Deleted",
+            },
             lastInspection: "Last inspection",
             notInspected: "Not yet inspected",
             uniformComplete: {
@@ -289,6 +295,39 @@ export default {
         returnUniform: {
             error: "An error occurred while withdrawing the uniform part. Please try again",
         },
+        memberExit: {
+            dropdownLabel: "Club exit",
+            modal: {
+                header: "Club exit",
+                step1: {
+                    header: "Confirm returned equipment",
+                    uniformItems: "Uniform items",
+                    materialItems: "Materials",
+                },
+                step2: {
+                    header: "Exit process",
+                    templateLabel: "Template",
+                    notesLabel: "Notes",
+                },
+                actions: {
+                    next: "Next",
+                    back: "Back",
+                    save: "Save",
+                    startProcess: "Start process",
+                    saveFinished: "Save as completed",
+                },
+                success: "Club exit process successfully started",
+                successFinished: "Club exit process successfully completed",
+                successDirect: "Club exit successfully saved",
+                error: "An error occurred while saving the club exit",
+            },
+            directReturn: {
+                header: "Club exit",
+                message: "Do you want to confirm the club exit of {firstname} {lastname}?",
+                confirm: "Confirm",
+                error: "An error occurred while saving the club exit",
+            },
+        },
         issueMaterial: {
             header: "Issue {group}",
             error: ""
@@ -429,7 +468,8 @@ export default {
             "label.dateIssued": "Issued on",
             "label.dateReturned": "Returned on",
             "label.cadet": "Person",
-            "title.deleted": "Person deleted",
+            "label.deletedCadet": "Deleted person",
+            "title.deleted": "Personal data has been removed",
             "noEntries": "No entries",
         },
         storageUnit: {
@@ -499,13 +539,17 @@ export default {
             "activeInspection.collapsed": "{controlled} / {total}"
         },
         links: {
-            cadetOverview: "Staff",
-            uniformOverview: "Uniform",
-            storageUnit: "Storage units",
-            create: {
-                group: "Create",
-                cadet: "Person",
-                uniform: "Uniform",
+            members: {
+                group: "Members",
+                overview: "Overview",
+                create: "Create",
+                resignation: "Resignations"
+            },
+            uniform: {
+                group: "Uniform",
+                overview: "Overview",
+                create: "Create",
+                storage: "Storage"
             },
             inspection: {
                 group: "Inspection",
@@ -515,14 +559,15 @@ export default {
                 inspection: "Administration",
                 deficiencyType: "Deficiency types",
             },
-            administration: {
+            admin: {
                 group: "Administration",
                 uniform: "Uniform",
-                size: "Sizes",
+                uniformSizes: "Sizes",
                 material: "Materials",
-                dashboard: "Dashboard",
+                user: "Users",
+                orgSettings: "Settings",
             },
-            userOverview: "Accesses",
+            dashboard: "Dashboard",
             redirects: "Redirects",
         },
     },
@@ -685,6 +730,75 @@ export default {
                 'message#other': "Should the type really be deleted? All {count} existing deficiencies will also be deleted. This action cannot be undone.",
             },
         },
+        settings: {
+            header: "Settings",
+            anonymization: {
+                header: "Anonymisation Policy",
+                resignationProcessEnabled: "Resignation process enabled",
+                anonymizationMode: "Anonymisation mode",
+                anonymizationDelayDays: "Delay in days",
+                modes: {
+                    MANUAL: "Manual",
+                    AFTER_DAYS: "After days",
+                    IMMEDIATELY: "Immediately",
+                },
+                success: "Settings saved successfully",
+                error: "An error occurred while saving",
+                explanation: {
+                    toggle: "What does anonymisation mean?",
+                    description: "Anonymisation permanently removes a cadet's personal data: first and last name are overwritten and the comment is deleted. Afterwards the cadet is no longer shown. Issued uniform items, materials and inspections are kept without any personal reference, so that stock and statistics stay correct.",
+                    deletionNote: "Deleting a cadet is exactly this anonymisation. There is no separate delete function.",
+                    modesIntro: "The anonymisation mode defines when a cadet is anonymised after the resignation has been completed:",
+                    modes: {
+                        MANUAL: "Manual: an admin anonymises the cadet themselves.",
+                        AFTER_DAYS: "After days: the cadet is anonymised automatically after the configured number of days.",
+                        IMMEDIATELY: "Immediately: the cadet is anonymised right after the resignation has been completed.",
+                    },
+                },
+            },
+            resignationProcess: {
+                header: "Resignation",
+                addTemplate: "Add template",
+                templateName: "Template name",
+                defaultProcess: "Default process",
+                noTemplates: "No templates available",
+                addChecklistItem: "Add checklist item",
+                addItemLabel: "Add Item",
+                checklistItemLabel: "Label",
+                noChecklistItems: "No checklist items available",
+                create: {
+                    success: "Template created successfully",
+                    error: "An error occurred while creating the template",
+                },
+                update: {
+                    success: "Template updated successfully",
+                    error: "An error occurred while updating the template",
+                },
+                delete: {
+                    header: 'Delete template "{name}"',
+                    message: "Should the template really be deleted? Existing resignation processes remain unchanged. This action cannot be undone.",
+                    activeProcessError: "The template cannot be deleted because there are active resignation processes.",
+                    error: "An error occurred while deleting",
+                },
+                checklist: {
+                    create: {
+                        success: "Checklist item created successfully",
+                        error: "An error occurred while creating the checklist item",
+                    },
+                    update: {
+                        error: "An error occurred while updating the checklist item",
+                    },
+                    delete: {
+                        header: 'Delete checklist item "{label}"',
+                        message: "Should the checklist item really be deleted? It is only removed from the template, existing resignation processes remain unchanged.",
+                        error: "An error occurred while deleting the checklist item",
+                    },
+                    sortOrder: {
+                        error: "An error occurred while changing the order",
+                    },
+                },
+            },
+        },
         dashboard: {
             "header.page": "Dashboard",
             "header.uniformCounts": "Uniform Item Counts",
@@ -811,7 +925,8 @@ export default {
         "admin.uniform": "Uniform configuration - Uniformadmin",
         "admin.uniform.size": "Uniform size configuration - Uniformadmin",
         "admin.material": "material configuration - Uniformadmin",
-        "admin.deficiency": "deficiency configuration - Uniformadmin"
+        "admin.deficiency": "deficiency configuration - Uniformadmin",
+        "admin.settings": "Settings - Uniformadmin"
     },
     modals: {
         ariaLabel: {
@@ -874,6 +989,69 @@ export default {
             },
             cancel: "cancel",
             change: "change",
+        },
+    },
+    resignation: {
+        managementOverview: {
+            header: "Club exits",
+            headerActive: "Active exit processes",
+            headerFinished: "Completed exit processes",
+            noDataActive: "There are currently no members in an exit process.",
+            noDataFinished: "There are no resigned members. Deleted members are not listed here.",
+            tableheaders: {
+                startDate: "Start date",
+                cadet: "Member",
+                template: "Template",
+                hasProcess: "Has process",
+                todos: "Checklist items",
+                uniformAndMaterialReturned: "Uniform/ Material returned",
+                exitDate: "Exit date",
+                exitStartDate: "Exit start date",
+                expectedAnonymization: "Expected deletion",
+            },
+            finished: {
+                header: "Completed exit processes",
+            },
+            delete: {
+                header: "Delete {cadet}",
+                message: "All personal data of {cadet} (first name, last name, comment and resignation notes) will be removed permanently. The uniform and material history, deficiencies and inspections are kept without any personal reference.",
+                success: "{cadet} has been deleted",
+                error: "The person could not be deleted",
+            },
+            offcanvas: {
+                header: "Club exit of {cadet}",
+                processDetails: {
+                    header: "Process details",
+                    status: "Status",
+                    completed: "Completed",
+                    inProgress: "In progress",
+                    todos: "Checklist items",
+                    uniformReturned: "Uniform returned",
+                    materialReturned: "Material returned",
+                    template: "Template",
+                    startedAt: "Started at",
+                    finishedAt: "Finished at",
+                    lastUpdatedAt: "Last updated at",
+                    comment: "Comments",
+                },
+                todos: {
+                    header: "Checklist items",
+                },
+                missingReturns: {
+                    header: "Not returned",
+                    uniform: "Uniform parts",
+                    uniformComplete: "Uniform parts fully returned",
+                    material: "Materials",
+                    materialComplete: "Materials fully returned",
+                },
+                completeProcess: "Complete club exit",
+                errors: {
+                    toggleTask: "An error occurred while changing the checklist item",
+                    completeProcess: "An error occurred while completing the exit process",
+                    withdrawMaterial: "An error occurred while withdrawing the material",
+                    withdrawUniform: "An error occurred while withdrawing the uniform",
+                }
+            },
         },
     },
 } as const;
