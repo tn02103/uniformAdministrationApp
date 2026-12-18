@@ -1,8 +1,7 @@
 import { genericSANoDataValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { AdministrationMaterialGroup, materialGroupArgs } from "@/types/globalMaterialTypes";
-import { Prisma } from "@/prisma/client";
 
 /**
  * Genneral configuration for Materials. Can be used in for all Authroles 
@@ -46,7 +45,7 @@ export const getAdministrationConfiguration = (): Promise<AdministrationMaterial
         }));
     });
 
-const getAdminList = (organisationId: string, client?: Prisma.TransactionClient) =>
+const getAdminList = (organisationId: string, client?: DbTransactionClient) =>
     (client ?? prisma).materialGroup.findMany({
         select: {
             id: true,

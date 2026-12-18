@@ -1,16 +1,15 @@
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { uniformSizeArgs, uniformSizelistArgs } from "@/types/globalUniformTypes";
-import { PrismaClient } from "@/prisma/client";
 
 export default class UniformSizeDBHandler {
-    getSizelistList = (organisationId: string, client?: PrismaClient) =>
+    getSizelistList = (organisationId: string, client?: DbTransactionClient) =>
         (client ?? prisma).uniformSizelist.findMany({
             ...uniformSizelistArgs,
             where: { organisationId },
             orderBy: { name: "asc" }
         });
 
-    getTypeUsingSizelist = (fk_defaultSizelist: string, organisationId: string, client?: PrismaClient) =>
+    getTypeUsingSizelist = (fk_defaultSizelist: string, organisationId: string, client?: DbTransactionClient) =>
         (client ?? prisma).uniformType.findFirst({
             where: {
                 organisationId,
@@ -19,7 +18,7 @@ export default class UniformSizeDBHandler {
             }
         });
 
-    getGenerationUsingSizelist = (fk_sizelist: string, organisationId: string, client?: PrismaClient) =>
+    getGenerationUsingSizelist = (fk_sizelist: string, organisationId: string, client?: DbTransactionClient) =>
         (client ?? prisma).uniformGeneration.findFirst({
             where: {
                 type: {
@@ -31,19 +30,19 @@ export default class UniformSizeDBHandler {
             }
         });
 
-    getAllUniformSizesByOrganisation = (organisationId: string, client?: PrismaClient) =>
+    getAllUniformSizesByOrganisation = (organisationId: string, client?: DbTransactionClient) =>
         (client ?? prisma).uniformSize.findMany({
             where: { organisationId },
             ...uniformSizeArgs,
             orderBy: { sortOrder: "asc" },
         });
-    getUniformsize = (id: string, client?: PrismaClient) =>
+    getUniformsize = (id: string, client?: DbTransactionClient) =>
         (client ?? prisma).uniformSize.findUniqueOrThrow({
             where: { id },
             ...uniformSizeArgs,
         });
 
-    createSizelist = (name: string, organisationId: string, client: PrismaClient) =>
+    createSizelist = (name: string, organisationId: string, client: DbTransactionClient) =>
         client.uniformSizelist.create({
             data: {
                 organisationId,
@@ -52,18 +51,18 @@ export default class UniformSizeDBHandler {
             ...uniformSizelistArgs,
         });
 
-    renameSizelist = (id: string, name: string, client: PrismaClient) =>
+    renameSizelist = (id: string, name: string, client: DbTransactionClient) =>
         client.uniformSizelist.update({
             where: { id },
             data: { name }
         });
 
-    deleteSizelist = (id: string, client: PrismaClient) =>
+    deleteSizelist = (id: string, client: DbTransactionClient) =>
         client.uniformSizelist.delete({
             where: { id }
         });
 
-    createSize = (name: string, sortOrder: number, organisationId: string, client: PrismaClient) =>
+    createSize = (name: string, sortOrder: number, organisationId: string, client: DbTransactionClient) =>
         client.uniformSize.create({
             data: {
                 name,
@@ -72,7 +71,7 @@ export default class UniformSizeDBHandler {
             },
         });
 
-    moveMultipleSizes = (organisationId: string, minSortOrder: number, maxSortOrder: number, up: boolean, client: PrismaClient) =>
+    moveMultipleSizes = (organisationId: string, minSortOrder: number, maxSortOrder: number, up: boolean, client: DbTransactionClient) =>
         client.uniformSize.updateMany({
             where: {
                 organisationId,
@@ -87,13 +86,13 @@ export default class UniformSizeDBHandler {
             }
         }).then(r => r.count);
 
-    setSortorder = (id: string, sortOrder: number, client: PrismaClient) =>
+    setSortorder = (id: string, sortOrder: number, client: DbTransactionClient) =>
         client.uniformSize.update({
             where: { id },
             data: { sortOrder }
         });
 
-    deleteSize = (id: string, client: PrismaClient) =>
+    deleteSize = (id: string, client: DbTransactionClient) =>
         client.uniformSize.delete({
             where: { id }
         });

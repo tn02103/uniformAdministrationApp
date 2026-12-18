@@ -80,6 +80,7 @@ describe("<User> createUser", () => {
                 organisationId: staticData.ids.organisationId,
                 username: validInput.username,
             },
+            omit: { password: false },
         });
         expect(created).not.toBeNull();
         expect(compareSync(result.tempPassword, created!.password)).toBe(true);

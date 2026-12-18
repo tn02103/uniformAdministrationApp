@@ -1,8 +1,8 @@
 import { AuthenticationException, AuthenticationExceptionData } from "@/errors/Authentication";
 import dayjs from "@/lib/dayjs";
-import { prisma } from "@/lib/db";
+import { DbUser, prisma } from "@/lib/db";
 import { sendTokenViaEmail } from "@/lib/email/emailToken";
-import { Prisma, User } from "@/prisma/client";
+import { Prisma } from "@/prisma/client";
 import { randomBytes, randomInt } from "crypto";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import z from "zod";
@@ -17,7 +17,10 @@ export type LoginMfaMethod =
     | { id: string; type: "totp"; name: string };
 
 const challengeInclude = {
-    include: { user: true, organisation: true },
+    // the nested omit keeps the payload type in line with the global omit (GetPayload does not know it)
+    include: { user: { omit: { password: true } }, organisation: true },
+    // needed to verify the challenge secret of the cookie and the email code
+    omit: { secretHash: false, codeHash: false },
 } satisfies Prisma.LoginChallengeDefaultArgs;
 export type LoadedLoginChallenge = Prisma.LoginChallengeGetPayload<typeof challengeInclude>;
 
@@ -88,7 +91,7 @@ export const burnChallenge = (id: string) => prisma.loginChallenge.updateMany({
 /**
  * Second factors the user may use: email plus every verified TOTP app. The user's default method comes first.
  */
-export const getLoginMfaMethods = async (user: User): Promise<LoginMfaMethod[]> => {
+export const getLoginMfaMethods = async (user: DbUser): Promise<LoginMfaMethod[]> => {
     const apps = await prisma.twoFactorApp.findMany({
         where: {
             userId: user.id,
@@ -107,7 +110,7 @@ export const getLoginMfaMethods = async (user: User): Promise<LoginMfaMethod[]> 
 
 // ########## EMAIL CODE ##########
 type SendEmailCodeProps = {
-    user: User;
+    user: DbUser;
     logData: AuthenticationExceptionData;
     action: "LOGIN_MFA_CHALLENGE" | "LOGIN_MFA_RESEND_CODE";
 }
@@ -141,7 +144,7 @@ export const createAndSendEmailCode = async ({ user, logData, action }: SendEmai
 
 // ########## CREATE ##########
 type CreateLoginChallengeProps = {
-    user: User;
+    user: DbUser;
     methods: LoginMfaMethod[];
     ipAddress: string;
     logData: AuthenticationExceptionData;

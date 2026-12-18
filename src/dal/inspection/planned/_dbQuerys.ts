@@ -1,10 +1,10 @@
 
+import type { DbTransactionClient } from "@/lib/db";
 import dayjs from "@/lib/dayjs";
 import { plannedInspectionTypeArgs } from "@/types/inspectionTypes";
-import { Prisma } from "@/prisma/client";
 
 export class PlannedInspectionDBQuery {
-    plannedInspectionListQuery = (organisationId: string, client: Prisma.TransactionClient) =>
+    plannedInspectionListQuery = (organisationId: string, client: DbTransactionClient) =>
         client.inspection.findMany({
             ...plannedInspectionTypeArgs,
             where: {

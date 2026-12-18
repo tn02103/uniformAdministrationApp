@@ -107,7 +107,6 @@ export const createMockDBToken = (overrides?: DeepPartial<DBRefreshToken>): DBRe
         username: "teus",
         email: "testmail@example.com",
         lastLoginAt: null,
-        password: "hashed-password",
         twoFAEnabled: false,
         default2FAMethod: null,
         recDeleteUser: null,

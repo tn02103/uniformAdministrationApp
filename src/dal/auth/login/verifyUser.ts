@@ -1,4 +1,5 @@
 import { AuthenticationException } from "@/errors/Authentication";
+import { prisma } from "@/lib/db";
 import { compare } from 'bcrypt';
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 import { checkMFARequired } from "./checkMFARequired";
@@ -25,7 +26,12 @@ export const verifyUser = async ({ userData, password }: VerifyUserProps): Promi
         throw new AuthenticationException("User is blocked", "User Blocked", LogDebugLevel.WARNING, userData);
     }
 
-    const isValidPassword = await compare(password, user.password);
+    // The hash is loaded only here, so it never travels along in userData (e.g. in exception data)
+    const dbUser = await prisma.user.findUniqueOrThrow({
+        where: { id: user.id },
+        select: { password: true },
+    });
+    const isValidPassword = await compare(password, dbUser.password);
     if (!isValidPassword) {
         const { locked } = await registerFailedAttempt(user.id, "password", userData);
         if (locked) {

@@ -1,8 +1,7 @@
 import { genericSANoDataValidator, genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { UniformType, uniformTypeArgs } from "@/types/globalUniformTypes";
-import { Prisma } from "@/prisma/client";
 import { z } from "zod";
 
 export const getType = (props: string) => genericSAValidator(
@@ -23,7 +22,7 @@ export const getList = (): Promise<UniformType[]> =>
         __unsecuredGetUniformTypeList(organisationId),
     );
 
-export const __unsecuredGetUniformTypeList = async (organisationId: string, client?: Prisma.TransactionClient) =>
+export const __unsecuredGetUniformTypeList = async (organisationId: string, client?: DbTransactionClient) =>
     (client ?? prisma).uniformType.findMany({
         where: { organisationId, recdelete: null },
         orderBy: { sortOrder: "asc" },

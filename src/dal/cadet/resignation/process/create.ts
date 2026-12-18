@@ -1,7 +1,7 @@
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
-import { AnonymizationMode, CadetStatus, Prisma } from "@/prisma/client";
+import { prisma, DbTransactionClient } from "@/lib/db";
+import { AnonymizationMode, CadetStatus } from "@/prisma/client";
 import { __unsecuredAnonymizeCadet } from "../../anonymization/anonymize";
 import { createResignationProcessSchema, CreateResignationProcessInput } from "@/zod/resignationProcess";
 
@@ -10,7 +10,7 @@ import { createResignationProcessSchema, CreateResignationProcessInput } from "@
  * Used as part of the member resignation workflow within an existing transaction.
  */
 export const __unsecuredProcessCadetEquipmentReturn = async (
-    client: Prisma.TransactionClient,
+    client: DbTransactionClient,
     cadetId: string,
     organisationId: string,
     username: string,

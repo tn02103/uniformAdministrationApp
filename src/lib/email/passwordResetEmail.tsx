@@ -1,9 +1,9 @@
+import type { DbUser } from "@/lib/db";
 import { getScopedI18n } from "@/lib/locales/config";
-import { User } from "@/prisma/client";
 import { EmailButton, EmailParagraph, sendEmail } from "./template";
 
 /** Sends the link to reset the password. Throws if sending fails. */
-export const sendPasswordResetEmail = async (user: User, resetLink: string) => {
+export const sendPasswordResetEmail = async (user: DbUser, resetLink: string) => {
     const t = await getScopedI18n("emails.passwordReset");
     try {
         await sendEmail({

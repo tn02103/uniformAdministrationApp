@@ -1,10 +1,10 @@
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { PersonnelListCadet, cadetArgs } from "@/types/globalCadetTypes";
-import { Prisma, PrismaClient } from "@/prisma/client";
+import { Prisma } from "@/prisma/client";
 import dayjs from "@/lib/dayjs";
 
 export class CadetDBHandler {
-    getCadet = (id: string, client?: PrismaClient) =>
+    getCadet = (id: string, client?: DbTransactionClient) =>
         (client ?? prisma).cadet.findUniqueOrThrow({
             ...cadetArgs,
             where: {
@@ -91,7 +91,7 @@ export class CadetDBHandler {
     }
 
 
-    concatCadetComment = (id: string, comment: string, client?: PrismaClient) =>
+    concatCadetComment = (id: string, comment: string, client?: DbTransactionClient) =>
         (client ?? prisma).$executeRaw`
             UPDATE base.cadet
                SET comment = CONCAT(comment, ${comment}) 

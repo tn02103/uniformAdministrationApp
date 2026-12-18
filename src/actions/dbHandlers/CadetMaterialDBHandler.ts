@@ -1,11 +1,10 @@
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { CadetMaterialMap } from "@/types/globalCadetTypes";
 import { dbCadetMaterialArgs } from "@/types/globalMaterialTypes";
-import { PrismaClient } from "@/prisma/client";
 import { isToday } from "date-fns";
 
 export class CadetMaterialDBHandler {
-    getMaterialMap = (fk_cadet: string, organisationId: string, client?: PrismaClient) =>
+    getMaterialMap = (fk_cadet: string, organisationId: string, client?: DbTransactionClient) =>
         (client ?? prisma).material.findMany({
             select: {
                 ...dbCadetMaterialArgs.select,
@@ -49,7 +48,7 @@ export class CadetMaterialDBHandler {
             }, {})
         );
 
-    getMaterialIssued = async (fk_cadet: string, fk_material: string, client?: PrismaClient) =>
+    getMaterialIssued = async (fk_cadet: string, fk_material: string, client?: DbTransactionClient) =>
         (client ?? prisma).materialIssued.findFirstOrThrow({
             where: {
                 fk_cadet,
@@ -58,7 +57,7 @@ export class CadetMaterialDBHandler {
             },
         });
 
-    issueMaterial = async (fk_material: string, fk_cadet: string, quantity: number, client?: PrismaClient) =>
+    issueMaterial = async (fk_material: string, fk_cadet: string, quantity: number, client?: DbTransactionClient) =>
         (client ?? prisma).materialIssued.create({
             data: {
                 fk_cadet,
@@ -67,7 +66,7 @@ export class CadetMaterialDBHandler {
             }
         });
 
-    returnMaterial = async (issuedEntryId: string, dateIssued: Date, client?: PrismaClient) => {
+    returnMaterial = async (issuedEntryId: string, dateIssued: Date, client?: DbTransactionClient) => {
         if (isToday(dateIssued)) {
             // delete entry
             return (client ?? prisma).materialIssued.delete({

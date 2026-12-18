@@ -1,9 +1,8 @@
 import { genericSAValidator } from "@/actions/validations";
 import SaveDataException from "@/errors/SaveDataException";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { UniformType } from "@/types/globalUniformTypes";
-import { Prisma } from "@/prisma/client";
 import { z } from "zod";
 import { __unsecuredGetUniformTypeList } from "../type/get";
 
@@ -50,7 +49,7 @@ export const changeSortOrder = (props: PropType): Promise<UniformType[]> => gene
     return __unsecuredGetUniformTypeList(organisationId, client)
 }));
 
-const updateOtherTypes = async (upperLimit: number, lowerLimit: number, up: boolean, fk_uniformType: string, client: Prisma.TransactionClient) =>
+const updateOtherTypes = async (upperLimit: number, lowerLimit: number, up: boolean, fk_uniformType: string, client: DbTransactionClient) =>
     client.uniformGeneration.updateMany({
         where: {
             sortOrder: { gte: upperLimit, lte: lowerLimit },
@@ -62,7 +61,7 @@ const updateOtherTypes = async (upperLimit: number, lowerLimit: number, up: bool
         }
     }).then((result) => result.count === ((lowerLimit - upperLimit) + 1));
 
-const updateInitialType = async (id: string, newPosition: number, client: Prisma.TransactionClient) =>
+const updateInitialType = async (id: string, newPosition: number, client: DbTransactionClient) =>
     client.uniformGeneration.update({
         where: {
             id,

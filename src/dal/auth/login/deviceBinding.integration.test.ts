@@ -108,7 +108,7 @@ describe('Device binding to (browser, user)', () => {
         expect(account.organisationId).toBe(organisationId);
         expect(account.deviceSecret).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
-        const device = await prisma.device.findUniqueOrThrow({ where: { id: account.deviceId } });
+        const device = await prisma.device.findUniqueOrThrow({ where: { id: account.deviceId }, omit: { secretHash: false } });
         expect(device.userId).toBe(userA.id);
         expect(device.secretHash).toBe(hashDeviceSecret(account.deviceSecret));
         expect(device.secretHash).not.toContain(account.deviceSecret);

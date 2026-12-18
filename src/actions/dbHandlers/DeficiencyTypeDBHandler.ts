@@ -1,11 +1,10 @@
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { AdminDeficiencyType } from "@/types/deficiencyTypes";
 import { AdminDeficiencytypeFormSchema } from "@/zod/deficiency";
-import { Prisma } from "@/prisma/client";
 
 export class DeficiencyTypeDBHandler {
 
-    getDeficiencyAdmintypeList = (organisationId: string, client?: Prisma.TransactionClient): Promise<AdminDeficiencyType[]> =>
+    getDeficiencyAdmintypeList = (organisationId: string, client?: DbTransactionClient): Promise<AdminDeficiencyType[]> =>
         (client ?? prisma).$queryRaw<AdminDeficiencyType[]>`
              SELECT dt.id,
                     dt.name,
@@ -29,19 +28,19 @@ export class DeficiencyTypeDBHandler {
         );
 
 
-    update = (id: string, data: AdminDeficiencytypeFormSchema, client: Prisma.TransactionClient) =>
+    update = (id: string, data: AdminDeficiencytypeFormSchema, client: DbTransactionClient) =>
         client.deficiencyType.update({
             where: { id },
             data
         });
-    create = (data: AdminDeficiencytypeFormSchema, organisationId: string, client: Prisma.TransactionClient) =>
+    create = (data: AdminDeficiencytypeFormSchema, organisationId: string, client: DbTransactionClient) =>
         client.deficiencyType.create({
             data: {
                 ...data,
                 organisationId
             }
         });
-    markDeleted = (id: string, username: string, client: Prisma.TransactionClient) =>
+    markDeleted = (id: string, username: string, client: DbTransactionClient) =>
         client.deficiencyType.update({
             where: { id },
             data: {

@@ -1,7 +1,7 @@
 import { AuthenticationException, AuthenticationExceptionData } from "@/errors/Authentication";
-import { prisma } from "@/lib/db";
+import { DbTransactionClient, DbUser, prisma } from "@/lib/db";
 import { IronSession } from "@/lib/ironSession";
-import { Organisation, Prisma, User } from "@/prisma/client";
+import { Organisation } from "@/prisma/client";
 import crypto, { createHash } from 'crypto';
 import dayjs from "dayjs";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
@@ -16,7 +16,7 @@ export function sha256Hex(s: string): string {
 
 // ############## ISSUE Access Token ##################
 type IssueNewAccessTokenProps = {
-    user: User;
+    user: DbUser;
     sessionId: string;
     deviceId: string;
     ironSession: IronSession;
@@ -52,7 +52,7 @@ type CreateLoginRefreshTokenProps = {
  * with `setRefreshTokenCookie` after the transaction committed.
  * @returns the plaintext refresh token
  */
-export const __unsecuredCreateLoginRefreshToken = async (client: Prisma.TransactionClient, props: CreateLoginRefreshTokenProps): Promise<string> => {
+export const __unsecuredCreateLoginRefreshToken = async (client: DbTransactionClient, props: CreateLoginRefreshTokenProps): Promise<string> => {
     const { userId, deviceId, sessionId, ipAddress, endOfLife } = props;
     await client.refreshToken.updateMany({
         where: {

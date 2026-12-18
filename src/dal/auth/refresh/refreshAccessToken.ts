@@ -281,13 +281,17 @@ export const refreshToken = async (): Promise<RefreshResponse> => {
 
 const dbTokenInclude = {
     include: {
+        // the nested omit keeps the payload type in line with the global omit (GetPayload does not know it)
         user: {
             include: {
                 organisation: true
             },
+            omit: { password: true },
         },
-        device: true,
+        // device secret and token hash are needed to verify the refresh request
+        device: { omit: { secretHash: false } },
         session: true,
     },
+    omit: { token: false },
 } satisfies Prisma.RefreshTokenFindFirstArgs;
 export type DBRefreshToken = Prisma.RefreshTokenGetPayload<typeof dbTokenInclude>;

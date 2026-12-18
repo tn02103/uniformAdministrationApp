@@ -26,6 +26,7 @@ export const __unsecuredVerifyLoginTotp = async (organisationId: string, userId:
             userId,
             user: { organisationId },
         },
+        omit: { secret: false },
     });
     if (!app) {
         return { valid: false, reason: "appNotFound" };

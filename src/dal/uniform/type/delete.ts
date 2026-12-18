@@ -1,8 +1,7 @@
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { UniformType } from "@/types/globalUniformTypes";
-import { Prisma, PrismaClient } from "@/prisma/client";
 import { z } from "zod";
 import { __unsecuredGetUniformTypeList } from "./get";
 
@@ -19,13 +18,13 @@ export const markDeleted = (props: string): Promise<UniformType[]> => genericSAV
         resolvesAllUniformDeficiencies(typeId, username, client),
     ]);
 
-    const type = await deleteType(typeId, username, client as PrismaClient);
-    await moveSortOrderUp(organisationId, type.sortOrder, client as PrismaClient);
+    const type = await deleteType(typeId, username, client);
+    await moveSortOrderUp(organisationId, type.sortOrder, client);
 
     return __unsecuredGetUniformTypeList(organisationId, client);
 }));
 
-const returnAllUniformItems = (fk_uniformType: string, client: Prisma.TransactionClient) =>
+const returnAllUniformItems = (fk_uniformType: string, client: DbTransactionClient) =>
     client.uniformIssued.updateMany({
         where: {
             uniform: { fk_uniformType },
@@ -37,7 +36,7 @@ const returnAllUniformItems = (fk_uniformType: string, client: Prisma.Transactio
     });
 
     // TODO Ticket #54 Needs to change this part.
-const deleteAllUniformItems = (fk_uniformType: string, username: string, client: Prisma.TransactionClient) =>
+const deleteAllUniformItems = (fk_uniformType: string, username: string, client: DbTransactionClient) =>
     client.uniform.updateMany({
         where: {
             fk_uniformType,
@@ -48,7 +47,7 @@ const deleteAllUniformItems = (fk_uniformType: string, username: string, client:
             recdeleteUser: username,
         }
     });
-const deleteAllGenerations = (fk_uniformType: string, username: string, client: Prisma.TransactionClient) =>
+const deleteAllGenerations = (fk_uniformType: string, username: string, client: DbTransactionClient) =>
     client.uniformGeneration.updateMany({
         where: {
             fk_uniformType,
@@ -60,7 +59,7 @@ const deleteAllGenerations = (fk_uniformType: string, username: string, client: 
         },
     });
 
-const deleteType = (id: string, username: string, client: Prisma.TransactionClient) =>
+const deleteType = (id: string, username: string, client: DbTransactionClient) =>
     client.uniformType.update({
         where: { id },
         data: {
@@ -69,7 +68,7 @@ const deleteType = (id: string, username: string, client: Prisma.TransactionClie
         }
     });
 
-const moveSortOrderUp = (organisationId: string, minSortOrder: number, client: Prisma.TransactionClient) =>
+const moveSortOrderUp = (organisationId: string, minSortOrder: number, client: DbTransactionClient) =>
     client.uniformType.updateMany({
         where: {
             organisationId,
@@ -80,7 +79,7 @@ const moveSortOrderUp = (organisationId: string, minSortOrder: number, client: P
             sortOrder: { decrement: 1 }
         }
     });
-const resolvesAllUniformDeficiencies = (fk_uniformType: string, username: string, client: Prisma.TransactionClient) =>
+const resolvesAllUniformDeficiencies = (fk_uniformType: string, username: string, client: DbTransactionClient) =>
     client.deficiency.updateMany({
         where: {
             dateResolved: null,

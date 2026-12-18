@@ -1,11 +1,13 @@
 import { AuthenticationExceptionData } from "@/errors/Authentication";
-import { prisma } from "@/lib/db";
-import { Device, Organisation, Prisma, User } from "@/prisma/client";
+import { DbDevice, DbTransactionClient, DbUser, prisma } from "@/lib/db";
+import { Organisation, Prisma } from "@/prisma/client";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { deviceSecretMatches, DeviceIdsCookie, DeviceIdsCookieAccount, FingerprintValidationResult, generateDeviceSecret, getDeviceAccountFromCookies, hashDeviceSecret, RiskLevel, UserAgent, validateDeviceFingerprint } from "../helper";
 
 const deviceInclude = {
     include: { sessions: true },
+    // needed to verify the device secret of the cookie
+    omit: { secretHash: false },
 } satisfies Prisma.DeviceDefaultArgs;
 export type LoginDevice = Prisma.DeviceGetPayload<typeof deviceInclude>;
 
@@ -44,7 +46,7 @@ type CreateDeviceProps = {
  * Must only be called once the whole login (password and, if required, MFA) succeeded.
  * The caller writes the returned account into the device cookie after the transaction committed.
  */
-export const __unsecuredCreateDevice = async (client: Prisma.TransactionClient, props: CreateDeviceProps): Promise<{ device: Device, account: DeviceIdsCookieAccount }> => {
+export const __unsecuredCreateDevice = async (client: DbTransactionClient, props: CreateDeviceProps): Promise<{ device: DbDevice, account: DeviceIdsCookieAccount }> => {
     const { userId, organisationId, userAgent, ipAddress, mfaMethod } = props;
     const deviceSecret = generateDeviceSecret();
 
@@ -72,7 +74,7 @@ export const __unsecuredCreateDevice = async (client: Prisma.TransactionClient, 
 }
 
 export type UserLoginData = AuthenticationExceptionData & {
-    user: User;
+    user: DbUser;
     organisationId: string;
     organisation: Organisation;
     ipAddress: string;
@@ -88,7 +90,7 @@ export type UserLoginData = AuthenticationExceptionData & {
 
 type ResolveLoginContextProps = {
     cookieList: ReadonlyRequestCookies;
-    user: User;
+    user: DbUser;
     organisation: Organisation;
     ipAddress: string;
     agent: UserAgent;
