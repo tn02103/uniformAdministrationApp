@@ -1,5 +1,7 @@
 "use client";
 
+import { useModal } from "@/components/modals/modalProvider";
+import { useAuth } from "@/lib/auth";
 import { useScopedI18n } from "@/lib/locales/client";
 import type { OwnProfileData } from "@/dataFetcher/profile";
 import { TooltipActionButton } from "@/components/Buttons/TooltipIconButton";
@@ -14,13 +16,33 @@ type Props = {
 /**
  * Displays the list of trusted devices associated with the user's account.
  *
- * Edit, delete, and "log out from all devices" actions are present as
+ * "Log out from all devices" asks for confirmation, then ends all sessions of
+ * the user and logs them out on this device too. Edit and delete actions are
  * placeholders pending future implementation.
  *
  * @param devices - Array of trusted device records to display.
  */
 export const DevicesSection = ({ devices }: Props) => {
     const t = useScopedI18n("profile.devices");
+    const modal = useModal();
+    const { logoutAllDevices } = useAuth();
+
+    const handleLogoutAll = () => modal.simpleWarningModal({
+        header: t("logoutAllConfirm.header"),
+        message: t("logoutAllConfirm.message"),
+        primaryOption: t("logoutAll"),
+        primaryFunction: async () => {
+            try {
+                await logoutAllDevices();
+            } catch (error) {
+                console.error("Logout from all devices failed:", error);
+                modal.simpleErrorModal({
+                    header: t("logoutAllFailed.header"),
+                    message: t("logoutAllFailed.message"),
+                });
+            }
+        },
+    });
 
     return (
         <div className="card mb-4" data-testid="section-devices">
@@ -29,8 +51,8 @@ export const DevicesSection = ({ devices }: Props) => {
                 <button
                     type="button"
                     className="btn btn-outline-danger btn-sm"
-                    disabled
-                    onClick={() => {}}
+                    data-testid="btn_logoutAll"
+                    onClick={handleLogoutAll}
                 >
                     {t("logoutAll")}
                 </button>

@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, ReactNode, useC
 import { useParams, usePathname, useRouter } from "next/navigation";
 import dayjs from "@/lib/dayjs";
 import { mutate } from "swr";
-import { userLogout } from "@/dal/auth";
+import { userLogout, userLogoutAllDevices } from "@/dal/auth";
 import { AuthConfig } from "@/dal/auth/config";
 import { RefreshLockManager } from "./RefreshLockManager";
 
@@ -21,6 +21,8 @@ interface AuthState {
 interface AuthContextValue extends AuthState {
     refreshToken: () => Promise<void>;
     logout: () => Promise<void>;
+    /** Logs the user out on all devices. Throws if the server action fails. */
+    logoutAllDevices: () => Promise<void>;
     onLoginSuccess: () => void;
 }
 
@@ -251,23 +253,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
     }, [authState.isRefreshing, authState.lastAccessTokenRefresh.lastSuccess, router, params.locale]);
 
+    const finishLogout = useCallback(() => {
+        setAuthState(prev => ({
+            ...prev,
+            isAuthenticated: false
+        }));
+
+        // Broadcast to other tabs
+        broadcastChannelRef.current?.postMessage({ type: 'LOGOUT' });
+        localStorage.removeItem(storageKey);
+
+        mutate(() => true, null);
+        router.push(`/${params.locale}/login`);
+    }, [router, params.locale]);
+
     const logout = useCallback(async () => {
-        await userLogout().then(() => {
-            setAuthState(prev => ({
-                ...prev,
-                isAuthenticated: false
-            }));
-
-            // Broadcast to other tabs
-            broadcastChannelRef.current?.postMessage({ type: 'LOGOUT' });
-            localStorage.removeItem(storageKey);
-
-            mutate(() => true, null);
-            router.push(`/${params.locale}/login`);
-        }).catch((error) => {
+        await userLogout().then(finishLogout).catch((error) => {
             console.error('Logout failed:', error);
         });
-    }, [router, params.locale]);
+    }, [finishLogout]);
+
+    // Errors are passed on, so the caller can tell the user that the other devices were not logged out.
+    const logoutAllDevices = useCallback(async () => {
+        await userLogoutAllDevices();
+        finishLogout();
+    }, [finishLogout]);
 
     const onLoginSuccess = useCallback(() => {
         const redirectUrl = `/${params.locale}/app/cadet`;
@@ -308,6 +318,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         ...authState,
         refreshToken,
         logout,
+        logoutAllDevices,
         onLoginSuccess
     };
 

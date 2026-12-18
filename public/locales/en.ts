@@ -781,6 +781,8 @@ export default {
                 resetPasswordConfirm: "Generate a temporary password for {user}? All active sessions will be terminated.",
                 reset2FA: "Reset 2FA",
                 "reset2FA.notAvailable": "Not yet available",
+                logoutEverywhere: "Log out on all devices",
+                logoutEverywhereConfirm: "Log {user} out on all devices? All active sessions of this user will be ended.",
                 delete: "Delete user {user}",
                 deleteWarning: {
                     header: "Delete user {user}",
@@ -790,10 +792,12 @@ export default {
             success: {
                 deleted: "User deleted successfully",
                 passwordReset: "Temporary password generated",
+                loggedOutEverywhere: "User logged out on all devices",
                 saved: "User updated successfully",
             },
             error: {
                 passwordReset: "Resetting the password failed",
+                logoutEverywhere: "Logging the user out on all devices failed",
                 delete: "Deleting the user failed",
                 create: "Creating the user failed",
                 save: "Updating the user failed",
@@ -1190,6 +1194,14 @@ export default {
             lastUsed: "Last used",
             addedOn: "Added on",
             logoutAll: "Log out from all devices",
+            logoutAllConfirm: {
+                header: "Log out from all devices",
+                message: "Are you sure? You will be logged out on all devices.",
+            },
+            logoutAllFailed: {
+                header: "Logout failed",
+                message: "You could not be logged out on all devices. Please try again.",
+            },
             inactive: "Inactive",
         },
         changePassword: {
