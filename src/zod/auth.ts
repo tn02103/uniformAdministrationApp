@@ -18,9 +18,11 @@ const passwordConfirmationRefine = (data: { newPassword: string; confirmPassword
 };
 
 export const twoFactorAppName = z.string().min(1, "string.required").max(20, "string.max;value:20");
-export const twoFactorCodeSchema = z.string()
-    .min(6, "lengthRequired:value:6")
-    .max(6, "lengthRequired:value:6")
+/** 6-digit second-factor code. Messages are keys of `common.error` (format `<key>;<param>:<value>`). */
+export const twoFactorCodeSchema = z.string({ message: "string.required" })
+    .trim()
+    .min(1, "string.required")
+    .length(6, "string.lengthRequired;value:6")
     .regex(/^\d+$/, "string.numeric");
 
 // ####### EXPORT FORM-SCHEMAS #######
