@@ -1,11 +1,9 @@
-import { Html } from "@react-email/html";
-import { render } from "@react-email/render";
-import { AuthRole } from "../AuthRoles";
-import { prisma } from "../db";
-import { getMailAgend } from "./mailagend";
-import { getScopedI18n } from "../locales/config";
+import { AuthRole } from "@/lib/AuthRoles";
+import { prisma } from "@/lib/db";
+import { getScopedI18n } from "@/lib/locales/config";
+import { EmailGreeting, EmailParagraph, EmailSignature, sendEmail } from "./template";
 
-
+/** Notifies the blocked user and the administrators of the organisation. Never throws. */
 export const sendUserBlockedEmail = async (userId: string) => {
     const user = await prisma.user.findUnique({
         where: { id: userId },
@@ -25,46 +23,43 @@ export const sendUserBlockedEmail = async (userId: string) => {
     const t = await getScopedI18n("emails.userBlocked");
 
     try {
-        await getMailAgend().sendMail({
+        await sendEmail({
             to: user.email,
-            subject: t('user.subject'),
-            html: await render(await UserBlockedEmailBody(user.name)),
+            subject: t("user.subject"),
+            heading: t("user.heading"),
+            icon: "🔒",
+            body: (
+                <>
+                    <EmailGreeting>{t("user.line1", { name: user.name })}</EmailGreeting>
+                    <EmailParagraph>{t("user.line2")}</EmailParagraph>
+                    <EmailParagraph>{t("user.line3")}</EmailParagraph>
+                    <EmailSignature>{t("user.closing")}</EmailSignature>
+                </>
+            ),
         });
     } catch (error) {
         console.error(`sendUserBlockedEmail: Failed to send email to user ${user.email}`, error);
     }
+
+    if (administrators.length === 0) {
+        return;
+    }
     try {
-        await getMailAgend().sendMail({
+        await sendEmail({
             to: administrators.map(a => a.email),
-            subject: t('administrator.subject', { name: user.name }),
-            html: await render(await AdministratorUserBlockedEmailBody(user.name)),
+            subject: t("administrator.subject", { name: user.name }),
+            heading: t("administrator.heading"),
+            icon: "🔒",
+            body: (
+                <>
+                    <EmailGreeting>{t("administrator.line1")}</EmailGreeting>
+                    <EmailParagraph>{t("administrator.line2", { name: user.name })}</EmailParagraph>
+                    <EmailParagraph>{t("administrator.line3")}</EmailParagraph>
+                    <EmailSignature>{t("administrator.closing")}</EmailSignature>
+                </>
+            ),
         });
     } catch (error) {
         console.error(`sendUserBlockedEmail: Failed to send email to administrators`, error);
     }
-}
-
-const UserBlockedEmailBody = async (name: string) => {
-    const t = await getScopedI18n("emails.userBlocked.user");
-    return (
-        <Html>
-            <h1>{t('subject')}</h1>
-            <span>{t('line1', { name })}</span>
-            <span>{t('line2')}</span>
-            <span>{t('line3')}</span>
-            <span>{t('closing')}</span>
-        </Html>
-    )
-}
-
-const AdministratorUserBlockedEmailBody = async (name: string) => {
-    const t = await getScopedI18n("emails.userBlocked.administrator");
-    return (
-        <Html>
-            <h1>{t('subject', {name})}</h1>
-            <span>{t('line1')}</span>
-            <span>{t('line2', {name})}</span>
-            <span>{t('closing')}</span>
-        </Html>
-    )
-}
+};
