@@ -1,10 +1,23 @@
 
-import { UnauthorizedException } from "@/errors/CustomException";
+import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
+import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
+import { PasswordChangeRequiredException, UnauthorizedException } from "@/errors/CustomException";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { IronSessionUser, getIronSession } from "@/lib/ironSession";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { userAgent } from "next/server";
+import { cache } from "react";
 import { z } from "zod";
+
+export type SAValidatorOptions = {
+    /**
+     * Allows the action while the user has to change the password (`changePasswordOnLogin`).
+     * Only for the forced change-password action itself.
+     */
+    allowWhenPasswordChangeRequired?: boolean;
+}
 
 type OrganisationValidationDataType = {
     userId?: string | string[],
@@ -96,9 +109,10 @@ export const genericSAValidator = async <T>(
     requiredRole: AuthRole,
     data: T,
     shema: z.ZodType<T> | ((user: IronSessionUser) => Promise<z.ZodType<T>>),
-    organisationValidations?: OrganisationValidationDataType
+    organisationValidations?: OrganisationValidationDataType,
+    options?: SAValidatorOptions,
 ): Promise<[IronSessionUser, T]> => {
-    const [user] = await genericSANoDataValidator(requiredRole);
+    const [user] = await genericSANoDataValidator(requiredRole, options);
 
     if (typeof shema === "function") {
         shema = await shema(user);
@@ -115,15 +129,78 @@ export const genericSAValidator = async <T>(
     return [user, zodResult.data];
 }
 
-export const genericSANoDataValidator = async (requiredRole: AuthRole): Promise<[IronSessionUser]> => {
-    const { user } = await getIronSession();
+/**
+ * Validates the caller of a server action:
+ * - an access token (iron-session) with user and session id exists, otherwise redirect to /login
+ * - the DB session is still valid and the user active (#509): logout, logout-all, device removal and lockout
+ *   take effect immediately instead of when the access token expires. Otherwise: INFO audit entry and
+ *   redirect to /api/auth/end-session (clears the cookies, then /login)
+ * - `changePasswordOnLogin` (read from the DB, not the cookie) blocks every action that does not opt in
+ *   with `allowWhenPasswordChangeRequired`: throws PasswordChangeRequiredException
+ * - the user has the required role, otherwise throws UnauthorizedException
+ */
+export const genericSANoDataValidator = async (requiredRole: AuthRole, options?: SAValidatorOptions): Promise<[IronSessionUser]> => {
+    const { user, sessionId, deviceId } = await getIronSession();
     if (!user) {
         return redirect('/login');
-    } else if (user.role < requiredRole) {
+    }
+
+    const sessionState = sessionId ? await getSessionState(sessionId, user.id) : null;
+    if (!sessionState) {
+        await logRevokedSessionRequest(user, deviceId, sessionId);
+        return redirect('/api/auth/end-session');
+    }
+
+    if (sessionState.changePasswordOnLogin && !options?.allowWhenPasswordChangeRequired) {
+        throw new PasswordChangeRequiredException();
+    }
+    if (user.role < requiredRole) {
         throw new UnauthorizedException(`user does not have required role ${requiredRole}`);
     }
 
     return [user];
+}
+
+/**
+ * Loads the state of the DB session behind the access token. One indexed read, cached per request (React cache).
+ * The organisation is not checked here: it comes from the sealed access token and a user never changes organisation.
+ * @returns null if the session does not exist, was revoked, or the user is inactive or deleted
+ */
+const getSessionState = cache(async (sessionId: string, userId: string) => {
+    const session = await prisma.session.findFirst({
+        where: {
+            id: sessionId,
+            userId,
+            valid: true,
+            user: {
+                active: true,
+                recDelete: null,
+            },
+        },
+        select: {
+            user: { select: { changePasswordOnLogin: true } },
+        },
+    });
+    return session ? { changePasswordOnLogin: session.user.changePasswordOnLogin } : null;
+});
+
+const logRevokedSessionRequest = async (user: IronSessionUser, deviceId?: string, sessionId?: string) => {
+    try {
+        const headerList = await headers();
+        await logSecurityAuditEntry({
+            action: "SESSION_VALIDATION",
+            debugLevel: LogDebugLevel.INFO,
+            userId: user.id,
+            organisationId: user.organisationId,
+            deviceId,
+            success: false,
+            ipAddress: getIPAddress(headerList),
+            userAgent: userAgent({ headers: headerList }),
+            details: `Request with a revoked session (sessionId: ${sessionId ?? "none"})`,
+        });
+    } catch (error) {
+        console.error("Failed to log request with a revoked session", error);
+    }
 }
 
 /**

@@ -11,7 +11,7 @@
  *  - @/dal/auth/redis                 — replaced with ioredis-mock instance
  *  - @/lib/email/tokenReuseDetected   — prevent real email sending
  *
- * Not mocked: Prisma, sha256Hex, calculateSessionLifetime, verifyRefreshToken,
+ * Not mocked: Prisma, sha256Hex, calculateRefreshTokenEOL, verifyRefreshToken,
  *             handleRefreshTokenReuse, handleRetryRequest, issueNewRefreshToken,
  *             issueNewAccessToken (all run against real DB or pure functions)
  *
@@ -158,7 +158,9 @@ describe('refreshAccessToken Integration Tests', () => {
                 sessions: {
                     create: {
                         userId: testUserId,
-                        sessionRL: 'LOW',
+                        mfaUsed: false,
+                        absoluteEOL: dayjs().add(30, 'days').toDate(),
+                        lastUsedAt: dayjs().subtract(1, 'hour').toDate(),
                         lastLoginAt: new Date(),
                         lastIpAddress: authMockData.ipAddress,
                         userAgent: JSON.stringify(authMockData.userAgent),
@@ -232,16 +234,22 @@ describe('refreshAccessToken Integration Tests', () => {
             expect(newToken).not.toBeNull();
             expect(newToken?.tokenFamilyId).toBe(oldToken?.tokenFamilyId);
 
-            // SUCCESS audit log entry must be written
+            // Password-only session: new token ends at now + 7 days (idle timeout), within absoluteEOL
+            expect(dayjs(newToken!.endOfLife).diff(dayjs().add(7, 'days'), 'minutes')).toBeLessThanOrEqual(1);
+            expect(dayjs(newToken!.endOfLife).diff(dayjs().add(7, 'days'), 'minutes')).toBeGreaterThanOrEqual(-1);
+
+            // Successful refreshes only update Session.lastUsedAt, no audit entry
+            const session = await prisma.session.findUniqueOrThrow({ where: { id: testSessionId } });
+            expect(dayjs().diff(session.lastUsedAt, 'seconds')).toBeLessThan(10);
             const auditLog = await prisma.auditLog.findFirst({
                 where: {
                     userId: testUserId,
                     action: 'REFRESH_ACCESS_TOKEN',
                     state: 'SUCCESS',
+                    timestamp: { gte: dayjs().subtract(1, 'minute').toDate() },
                 },
-                orderBy: { timestamp: 'desc' },
             });
-            expect(auditLog).not.toBeNull();
+            expect(auditLog).toBeNull();
         });
 
         it('E21: should preserve tokenFamilyId through a chain of two consecutive rotations', async () => {
@@ -382,19 +390,7 @@ describe('refreshAccessToken Integration Tests', () => {
     // =========================================================================
     // GROUP D — INACTIVE SESSION LIFETIME
     // =========================================================================
-    describe('Inactive Session Lifetime (D)', () => {
-        /**
-         * We test the inactive-session gate in verifyRefreshToken.ts which checks:
-         *   if (now + inactiveRefreshMinAge > dbToken.endOfLife) AND
-         *      (issuedAt + inactiveCutoff < now)          → 401 (inactive)
-         *
-         * We control dbToken.endOfLife directly:
-         *   D16: endOfLife = now + 60 min  (<120 min → gate fires)   → 401
-         *   D17: endOfLife = now + 200 min (>120 min → gate skipped)  → 200
-         *
-         * session.lastLoginAt stays at new Date() (set in beforeEach) so
-         * calculateSessionLifetime always returns a far-future EOL.
-         */
+    describe('Fixed Session Lifetime (D)', () => {
         beforeEach(() => {
             mockHeadersGet.mockImplementation(
                 getHeaderGetMockImplementation({
@@ -404,35 +400,88 @@ describe('refreshAccessToken Integration Tests', () => {
             );
         });
 
-        it('D16: should return 401 when inactive session has fewer than 120 minutes remaining', async () => {
+        it('D16: should return 401 when the session was idle longer than its idle timeout', async () => {
             await prisma.refreshToken.update({
                 where: { id: testRefreshTokenId },
                 data: {
-                    // issuedAt older than inactiveCutoff so the session is "inactive"
-                    issuedAt: dayjs().subtract(AuthConfig.inactiveCutoff + 5, 'minutes').toDate(),
-                    // endOfLife < now + 120 min  → verifyRefreshToken inactive check fires
-                    endOfLife: dayjs().add(60, 'minutes').toDate(),
+                    issuedAt: dayjs().subtract(8, 'days').toDate(),
+                    endOfLife: dayjs().subtract(1, 'day').toDate(),
                 },
             });
 
             const result = await refreshAccessToken();
             expect(result.status).toBe(401);
+
+            const auditLog = await prisma.auditLog.findFirst({
+                where: { deviceId: testDeviceId, action: 'REFRESH_ACCESS_TOKEN', state: 'FAILURE' },
+                orderBy: { timestamp: 'desc' },
+            });
+            expect(auditLog?.details).toContain('Session expired (idle)');
+            expect(auditLog?.debugLevel).toBe(1); // INFO
         });
 
-        it('D17: should return 200 when inactive session still has more than 120 minutes remaining', async () => {
-            await prisma.refreshToken.update({
-                where: { id: testRefreshTokenId },
-                data: {
-                    issuedAt: dayjs().subtract(AuthConfig.inactiveCutoff + 5, 'minutes').toDate(),
-                    // endOfLife > now + 120 min  → verifyRefreshToken inactive check skipped
-                    // session.lastLoginAt stays at new Date() (from beforeEach) so
-                    // calculateSessionLifetime returns a far-future EOL (> 120 min)
-                    endOfLife: dayjs().add(200, 'minutes').toDate(),
-                },
+        it('D17: should return 401 when the session reached its absolute end of life', async () => {
+            await prisma.session.update({
+                where: { id: testSessionId },
+                data: { absoluteEOL: dayjs().subtract(1, 'minute').toDate() },
+            });
+
+            const result = await refreshAccessToken();
+            expect(result.status).toBe(401);
+
+            const auditLog = await prisma.auditLog.findFirst({
+                where: { deviceId: testDeviceId, action: 'REFRESH_ACCESS_TOKEN', state: 'FAILURE' },
+                orderBy: { timestamp: 'desc' },
+            });
+            expect(auditLog?.details).toContain('Session expired (absolute)');
+            expect(auditLog?.debugLevel).toBe(1); // INFO
+        });
+
+        it('D18: should never issue a refresh token that outlives the absolute end of life', async () => {
+            const absoluteEOL = dayjs().add(2, 'days').startOf('second').toDate();
+            await prisma.session.update({
+                where: { id: testSessionId },
+                data: { absoluteEOL },
             });
 
             const result = await refreshAccessToken();
             expect(result.status).toBe(200);
+
+            const newToken = await prisma.refreshToken.findFirstOrThrow({
+                where: { deviceId: testDeviceId, status: 'active' },
+            });
+            expect(newToken.endOfLife).toEqual(absoluteEOL);
+        });
+
+        it('D19: should give an MFA session a 30 day idle window', async () => {
+            await prisma.session.update({
+                where: { id: testSessionId },
+                data: { mfaUsed: true, absoluteEOL: dayjs().add(90, 'days').toDate() },
+            });
+
+            const result = await refreshAccessToken();
+            expect(result.status).toBe(200);
+
+            const newToken = await prisma.refreshToken.findFirstOrThrow({
+                where: { deviceId: testDeviceId, status: 'active' },
+            });
+            expect(Math.abs(dayjs(newToken.endOfLife).diff(dayjs().add(30, 'days'), 'minutes'))).toBeLessThanOrEqual(1);
+        });
+
+        it('D20: should refresh normally while the user has to change the password', async () => {
+            await prisma.user.update({
+                where: { id: testUserId },
+                data: { changePasswordOnLogin: true },
+            });
+            try {
+                const result = await refreshAccessToken();
+                expect(result.status).toBe(200);
+            } finally {
+                await prisma.user.update({
+                    where: { id: testUserId },
+                    data: { changePasswordOnLogin: false },
+                });
+            }
         });
     });
 
@@ -497,8 +546,8 @@ describe('refreshAccessToken Integration Tests', () => {
             expect(mockIronSessionDestroy).toHaveBeenCalled();
         });
 
-        it('F25: should revoke all device tokens and sessions when fingerprint mismatch is detected', async () => {
-            // Same IP but totally different browser / OS → SEVERE risk
+        it('F25: should revoke all device tokens and sessions when the browser / OS changed', async () => {
+            // Same IP but a different browser / OS → client changed
             await prisma.refreshToken.update({
                 where: { id: testRefreshTokenId },
                 data: {

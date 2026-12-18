@@ -4,11 +4,10 @@ import { AuthenticationException, AuthenticationExceptionData } from "@/errors/A
 import { prisma } from "@/lib/db";
 import { getIronSession } from "@/lib/ironSession";
 import { Prisma } from "@/prisma/client";
-import dayjs from "dayjs";
 import { cookies, headers } from "next/headers";
 import { userAgent } from "next/server";
 import { AuthConfig } from "../config";
-import { calculateSessionLifetime, getDeviceAccountFromCookies, getIPAddress, logSecurityAuditEntry, type UserAgent } from "../helper";
+import { calculateRefreshTokenEOL, getDeviceAccountFromCookies, getIPAddress, logSecurityAuditEntry, type UserAgent } from "../helper";
 import { issueNewAccessToken, issueNewRefreshToken, sha256Hex } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 import { createRateLimiter } from "../rateLimiter";
@@ -130,7 +129,7 @@ export const refreshToken = async (): Promise<RefreshResponse> => {
         }
 
         // ##### AUTHORIZE User ####
-        const fingerprintValidation = await verifyRefreshToken({
+        await verifyRefreshToken({
             dbToken,
             agent,
             ipAddress: ipAddress ?? "unknown",
@@ -143,61 +142,17 @@ export const refreshToken = async (): Promise<RefreshResponse> => {
             throw e;
         });
 
-        // ##### CALCULATE SESSION LIFETIME ####
-        const { session, device } = dbToken;
-        const endOfLife = calculateSessionLifetime({
-            lastPWValidation: session.lastLoginAt,
-            mfa: (device.lastMFAAt && device.lastUsedMFAType) ? {
-                lastValidation: device.lastMFAAt,
-                type: device.lastUsedMFAType,
-            } : undefined,
-            fingerprintRisk: fingerprintValidation.riskLevel,
-            userRole: dbToken.user.role,
-            isNewDevice: false,
-        });
-
-        if (!endOfLife) {
-            throw new AuthenticationException(
-                "Session lifetime could not be determined, password re-authentication required",
-                "AuthenticationFailed",
-                LogDebugLevel.WARNING,
-                logData
-            );
-        }
-
-        if (dayjs().subtract(AuthConfig.inactiveCutoff, "minutes").isAfter(dbToken.issuedAt)) {
-            // INACTIVE SESSION: EOL needs to be at least 2 hours, 
-            // otherwise reauth required so it does not happen in the middle of the session
-            if (dayjs().add(AuthConfig.inactiveRefreshMinAge, "minutes").isAfter(endOfLife)) {
-                throw new AuthenticationException(
-                    `Inactive Session: EOL is under ${AuthConfig.inactiveRefreshMinAge} minutes away. Reauth required`,
-                    "AuthenticationFailed",
-                    LogDebugLevel.INFO,
-                    logData,
-                );
-            }
-        }
-
         // ##### ISSUE NEW TOKENS ####
-        logSecurityAuditEntry({
-            userId: dbToken.userId,
-            organisationId: dbToken.user.organisationId,
-            success: true,
-            ipAddress,
-            details: "Refresh token valid",
-            action: "REFRESH_ACCESS_TOKEN",
-            userAgent: agent,
-            deviceId: account?.deviceId,
-            debugLevel: LogDebugLevel.SUCCESS,
-        });
-        
+        // The session lifetime is fixed at login: the new token ends at min(absoluteEOL, now + idle timeout) (#509).
+        // A successful refresh is not audit-logged (Session.lastUsedAt only).
+        const endOfLife = calculateRefreshTokenEOL(dbToken.session);
         const newRefreshToken = await issueNewRefreshToken({
             cookieList,
             userId: dbToken.userId,
             usedRefreshTokenId: dbToken.id,
             deviceId: dbToken.deviceId,
             ipAddress,
-            endOfLife: endOfLife,
+            endOfLife,
             userAgent: agent,
             logData,
             mode: "refresh",

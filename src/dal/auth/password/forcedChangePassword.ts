@@ -38,6 +38,8 @@ export const forcedChangePassword = async (data: ForcedChangePasswordDALType): P
         AuthRole.user,
         data,
         ForcedChangePasswordDALSchema,
+        undefined,
+        { allowWhenPasswordChangeRequired: true },
     );
 
     const headerList = await headers();

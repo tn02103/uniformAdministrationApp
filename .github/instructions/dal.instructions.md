@@ -60,6 +60,11 @@ export const getUniformTypeList = () =>
         );
 ```
 
+### Session check and forced password change (#509)
+Both validators check the DB session behind the access token on every call (`Session.valid`, user active): a revoked session redirects to `/api/auth/end-session`.
+While `changePasswordOnLogin` is set, every action throws `PasswordChangeRequiredException` unless it opts in with the 5th argument `{ allowWhenPasswordChangeRequired: true }` (only the forced change-password action does).
+Integration tests: the mocked iron-session carries a valid seeded session of the mocked user; override it with `global.__SESSIONID__`.
+
 ### Org-scoping validation keys
 Pass an object with any of these keys to have the validator confirm the IDs belong to the caller's organisation. Each accepts a single `string` or `string[]`:
 ```

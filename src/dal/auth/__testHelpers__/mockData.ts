@@ -87,8 +87,9 @@ export const createMockDBToken = (overrides?: DeepPartial<DBRefreshToken>): DBRe
         deviceId: authMockData.deviceId,
         userId: authMockData.userId,
         lastIpAddress: authMockData.ipAddress,
-        sessionLifetime: dayjs().add(7, 'days').toDate(), // 7 days
-        sessionRL: 'LOW',
+        mfaUsed: false,
+        absoluteEOL: dayjs().add(29, 'days').toDate(),
+        lastUsedAt: dayjs().subtract(10, 'minutes').toDate(),
         elevatedSessionTill: null,
         valid: true,
         userAgent: JSON.stringify(getMockUserAgent()),

@@ -37,9 +37,18 @@ vi.mock('@/lib/ironSession', () => ({
     getIronSession: vi.fn(() => {
         const role = global.__ROLE__ ?? AuthRole.materialManager;
         const organisationId = global.__ORGANISATION__ ?? staticData.organisationId;
+        const userId = global.__USERID__ ?? staticData.ids.userIds[0];
+        // genericSAValidator checks the DB session behind the access token (#509): use a valid seeded session of the user
+        const { userIds, sessionIds } = staticData.ids;
+        const defaultSessionIds: Record<string, string> = {
+            [userIds[0]]: sessionIds[0],
+            [userIds[1]]: sessionIds[2],
+            [userIds[2]]: sessionIds[4],
+        };
         return {
+            sessionId: global.__SESSIONID__ ?? defaultSessionIds[userId],
             user: {
-                id: global.__USERID__ ?? staticData.ids.userIds[0],
+                id: userId,
                 name: 'VK Verwaltung',
                 username: global.__USERNAME__ ?? 'mana',
                 organisationId: organisationId,
