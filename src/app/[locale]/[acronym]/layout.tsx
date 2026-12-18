@@ -3,7 +3,7 @@ import "server-only";
 import { getUniformSizelists } from "@/actions/controllers/UniformSizeController";
 import GlobalDataProvider from "@/components/globalDataProvider";
 import Sidebar from "@/components/navigation/Sidebar";
-import { prisma } from "@/lib/db";
+import { getValidSessionUser } from "@/dal/auth/session/getValidSessionUser";
 import { getIronSession } from "@/lib/ironSession";
 import { redirect } from "next/navigation";
 import { ReactNode } from "react";
@@ -18,29 +18,36 @@ const Layout = async ({
     params
 }: {
     children: ReactNode;
-    params: Promise<{ acronym: string }>
+    params: Promise<{ locale: string, acronym: string }>
 }) => {
-    const { acronym } = await params;
-    const { user } = await getIronSession();
-    
-    if (!user) {
-        return redirect('/login');
+    const { locale, acronym } = await params;
+    const { user: cookieUser } = await getIronSession();
 
+    // Expired access token: the login page can still use the refresh token, so do not end the session here.
+    if (!cookieUser) {
+        return redirect('/login');
     }
+
+    // The cookie can outlive its DB data (e.g. after a DB reset). A Server Component cannot
+    // delete the cookie, so the end-session route removes it. Redirecting to /login instead
+    // would loop: the login page sends a logged-in user back to /app.
+    const validSession = await getValidSessionUser();
+    if (!validSession) {
+        return redirect(`/api/auth/end-session?locale=${locale}`);
+    }
+    const { user, organisation } = validSession;
+
+    // Valid session, but the URL points to another organisation: the login page sends
+    // the user to /app of their own organisation.
     if (user.acronym !== acronym) {
         return redirect('/login');
     }
 
-    const [typeList, organisation, sizelists, inspectionState] = await Promise.all([
+    const [typeList, sizelists, inspectionState] = await Promise.all([
         getUniformTypeList(),
-        prisma.organisation.findUnique({ where: { id: user.organisationId } }),
         getUniformSizelists(),
         (user.role > AuthRole.user) ? getInspectionState() : null,
-    ])
-
-    if (!organisation) {
-        redirect(`/login`);
-    }
+    ]);
 
     return (
         <GlobalDataProvider
