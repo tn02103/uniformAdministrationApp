@@ -122,6 +122,39 @@ describe("MfaSection", () => {
         });
     });
 
+    describe("active badge", () => {
+        const withRule = (rule: "optional" | "administrators" | "required", overrides: Partial<OwnProfileData> = {}): OwnProfileData => ({
+            ...baseProfile,
+            ...overrides,
+            organisation: { name: "Test Org", organisationConfiguration: { twoFactorAuthRule: rule } },
+        });
+
+        it("shows the badge in the header when the user enabled 2FA", () => {
+            render(<MfaSection profile={withRule("optional", { twoFAEnabled: true })} mutate={mockMutate} />);
+            expect(screen.getByTestId("badge-mfa-active")).toBeInTheDocument();
+        });
+
+        it("hides the badge when 2FA is disabled and not enforced", () => {
+            render(<MfaSection profile={withRule("optional", { twoFAEnabled: false })} mutate={mockMutate} />);
+            expect(screen.queryByTestId("badge-mfa-active")).not.toBeInTheDocument();
+        });
+
+        it("shows the badge when the organisation requires 2FA for everyone", () => {
+            render(<MfaSection profile={withRule("required", { twoFAEnabled: false })} mutate={mockMutate} />);
+            expect(screen.getByTestId("badge-mfa-active")).toBeInTheDocument();
+        });
+
+        it("shows the badge for admins when the organisation requires 2FA for administrators", () => {
+            render(<MfaSection profile={withRule("administrators", { twoFAEnabled: false, role: AuthRole.admin })} mutate={mockMutate} />);
+            expect(screen.getByTestId("badge-mfa-active")).toBeInTheDocument();
+        });
+
+        it("hides the badge for non-admins when the organisation requires 2FA only for administrators", () => {
+            render(<MfaSection profile={withRule("administrators", { twoFAEnabled: false, role: AuthRole.user })} mutate={mockMutate} />);
+            expect(screen.queryByTestId("badge-mfa-active")).not.toBeInTheDocument();
+        });
+    });
+
     describe("toggle 2FA", () => {
         it("calls toggleUserMfa with enabled=false when disabling (2FA currently on)", async () => {
             const user = userEvent.setup();

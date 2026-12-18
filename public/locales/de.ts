@@ -1176,6 +1176,7 @@ export default {
         },
         twoFactor: {
             title: "Zwei-Faktor-Authentifizierung",
+            active: "Aktiv",
             enabled: "2FA aktiviert",
             disabled: "2FA deaktiviert",
             enableToggle: "Aktivieren",
