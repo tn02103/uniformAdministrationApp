@@ -391,6 +391,9 @@ test.describe('Resignation Process Template section', () => {
         await expect(firstRowHandle).toBeVisible();
         await expect(secondRowHandle).toBeVisible();
 
+        // Center the rows so the drag does not start near the viewport edge (would trigger auto-scroll)
+        await firstRowHandle.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+
         await firstRowHandle.dragTo(secondRowHandle, {
             targetPosition: { x: 10, y: 5 },
             steps: 50,
@@ -400,4 +403,55 @@ test.describe('Resignation Process Template section', () => {
         await expect(rows.nth(0)).toContainText(items[1].label);
         await expect(rows.nth(1)).toContainText(items[0].label);
     });
+});
+
+// ─── Two-Factor Authentication Config ────────────────────────────────────────
+test.describe('Two-Factor Authentication Config section', () => {
+    test.beforeEach(async ({ settingsPage }) => {
+        await settingsPage.goto();
+    });
+
+    test.afterEach(async ({ staticData }) => {
+        await prisma.organisationConfiguration.update({
+            where: { organisationId: staticData.organisationId },
+            data: { twoFactorAuthRule: staticData.data.organisationConfiguration.twoFactorAuthRule },
+        });
+    });
+
+    test('shows the current rule and save is disabled until changed', async ({ settingsPage }) => {
+        const { twoFactorAuthConfig: tfa } = settingsPage;
+
+        await expect(tfa.rad_optional).toBeChecked();
+        await expect(tfa.rad_administrators).not.toBeChecked();
+        await expect(tfa.rad_required).not.toBeChecked();
+        await expect(tfa.btn_save).toBeDisabled();
+
+        await tfa.rad_required.check();
+        await expect(tfa.btn_save).toBeEnabled();
+    });
+
+    for (const rule of ['administrators', 'required'] as const) {
+        test(`changing the rule to ${rule} is saved and persists after reload`, async ({ page, settingsPage, staticData }) => {
+            const { twoFactorAuthConfig: tfa } = settingsPage;
+            const radio = rule === 'required' ? tfa.rad_required : tfa.rad_administrators;
+
+            await radio.check();
+            await tfa.btn_save.click();
+
+            await expect(tfa.txt_success).toBeVisible();
+            await expect(tfa.btn_save).toBeDisabled();
+
+            const dbConfig = await prisma.organisationConfiguration.findUniqueOrThrow({
+                where: { organisationId: staticData.organisationId },
+            });
+            expect(dbConfig.twoFactorAuthRule).toBe(rule);
+
+            // Fresh page instead of reload: reload would race with the router.refresh() triggered by saving
+            const freshSettingsPage = new SettingsPage(await page.context().newPage());
+            await freshSettingsPage.goto();
+            const freshTfa = freshSettingsPage.twoFactorAuthConfig;
+            await expect(rule === 'required' ? freshTfa.rad_required : freshTfa.rad_administrators).toBeChecked();
+            await expect(freshTfa.rad_optional).not.toBeChecked();
+        });
+    }
 });
