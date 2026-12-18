@@ -31,7 +31,9 @@ In `src/dal/<domain>/`:
 - `__unsecured` helpers for internal calls — never exported from `index.ts`
 - Export via `index.ts` with domain-prefixed name
 
-### 4. Write/update unit tests (`*.test.ts`)
+### 4. Write/update unit tests (`*.test.ts`) — only for complex logic
+- **Skip this step for simple read/write functions** (validate → Prisma call → return). Those get integration tests only.
+- Write unit tests only when the function has significant in-process logic (branches, transformations, hashing, token generation, error handling not driven by the DB) — see `testing-dal.instructions.md`
 - One test file per function file (e.g., `get.ts` → `get.test.ts`)
 - Test all business logic branches, conditional paths, and error handling
 - Use `prismaMock` from `@test-utils/prisma-mock` — no `vi.mock()` call needed

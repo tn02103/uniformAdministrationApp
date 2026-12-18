@@ -174,7 +174,7 @@ export const ResignationProcessTemplateSection = ({ initialTemplates, resignatio
     };
 
     return (
-        <div style={{ minWidth: "400px" }}>
+        <div className="w-100">
             <h2>{t("admin.settings.resignationProcess.header")}</h2>
             <hr />
             <div className="form-check form-switch mb-3">

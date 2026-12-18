@@ -15,3 +15,11 @@ export const updateAnonymizationConfigSchema = z.object({
 });
 
 export type UpdateAnonymizationConfigInput = z.infer<typeof updateAnonymizationConfigSchema>;
+
+export const twoFactorAuthRuleValues = ["optional", "administrators", "required"] as const;
+
+export const updateMfaConfigSchema = z.object({
+    twoFactorAuthRule: z.enum(twoFactorAuthRuleValues),
+});
+
+export type UpdateMfaConfigInput = z.infer<typeof updateMfaConfigSchema>;

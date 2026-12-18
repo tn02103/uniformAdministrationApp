@@ -20,7 +20,8 @@ type MfaSectionProps = {
 /**
  * Manages two-factor authentication settings for the current user.
  *
- * Features: enable/disable 2FA toggle (with org-rule enforcement), list and
+ * Features: "active" badge in the header when 2FA is enabled by the user or
+ * enforced by the organisation rule, enable/disable 2FA toggle (with org-rule enforcement), list and
  * delete verified TOTP apps, add new TOTP apps, and set the default 2FA method.
  * Destructive actions (disable 2FA, remove app) require confirmation via a
  * warning modal.
@@ -37,6 +38,11 @@ export const MfaSection = ({ profile, mutate }: MfaSectionProps) => {
     const [showAddModal, setShowAddModal] = useState(false);
 
     const twoFactorAuthRule = profile.organisation?.organisationConfiguration?.twoFactorAuthRule;
+    const enforcedByOrganisation =
+        twoFactorAuthRule === "required" ||
+        (twoFactorAuthRule === "administrators" && profile.role >= AuthRole.admin);
+    // Same logic as the login check (getUserMFAConfig): enabled by the user or enforced by the org rule
+    const mfaActive = profile.twoFAEnabled || enforcedByOrganisation;
     const showToggle =
         twoFactorAuthRule === "optional" ||
         (twoFactorAuthRule === "administrators" && profile.role < AuthRole.admin);
@@ -82,8 +88,11 @@ export const MfaSection = ({ profile, mutate }: MfaSectionProps) => {
 
     return (
         <div className="card mb-4" data-testid="section-mfa">
-            <div className="card-header">
+            <div className="card-header d-flex align-items-center gap-2">
                 <h2 className="h5 mb-0">{t("title")}</h2>
+                {mfaActive && (
+                    <span className="badge bg-success" data-testid="badge-mfa-active">{t("active")}</span>
+                )}
             </div>
             <div className="card-body">
                 {showToggle && (

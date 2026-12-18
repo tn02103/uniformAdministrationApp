@@ -19,6 +19,8 @@ applyTo: src/dal/**/*.test.ts, src/dal/**/*.integration.test.ts
 
 **Integration tests are the default.** Every DAL function should have an integration test that verifies actual DB behaviour.
 
+**Simple read/write DAL functions get NO unit tests** — only integration tests. Do not add a `*.test.ts` just for coverage or to mirror the integration test.
+
 **Unit tests** (`*.test.ts`) — only when the function contains significant internal logic NOT primarily driven by a DB call:
 - Complex data transformations or business rules computed in-process (e.g., password hashing algorithm, random token generation)
 - Error handling that can be triggered without a real DB (e.g., bcrypt throws)

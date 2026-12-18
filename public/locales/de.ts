@@ -838,6 +838,26 @@ export default {
         },
         settings: {
             header: "Einstellungen",
+            twoFactorAuth: {
+                header: "Zwei-Faktor-Authentifizierung",
+                twoFactorAuthRule: "Regel für die Zwei-Faktor-Authentifizierung",
+                rules: {
+                    optional: {
+                        label: "Optional",
+                        description: "Jeder Benutzer kann die Zwei-Faktor-Authentifizierung selbst aktivieren oder deaktivieren.",
+                    },
+                    administrators: {
+                        label: "Pflicht für Administratoren",
+                        description: "Benutzer mit der Rolle Administrator müssen die Zwei-Faktor-Authentifizierung verwenden. Für alle anderen ist sie optional.",
+                    },
+                    required: {
+                        label: "Pflicht für alle",
+                        description: "Alle Benutzer müssen die Zwei-Faktor-Authentifizierung verwenden.",
+                    },
+                },
+                success: "Die Regel für die Zwei-Faktor-Authentifizierung wurde gespeichert.",
+                error: "Die Regel für die Zwei-Faktor-Authentifizierung konnte nicht gespeichert werden.",
+            },
             anonymization: {
                 header: "Anonymisierungsrichtlinie",
                 resignationProcessEnabled: "Austrittsprozess aktiviert",
@@ -1156,6 +1176,7 @@ export default {
         },
         twoFactor: {
             title: "Zwei-Faktor-Authentifizierung",
+            active: "Aktiv",
             enabled: "2FA aktiviert",
             disabled: "2FA deaktiviert",
             enableToggle: "Aktivieren",

@@ -837,6 +837,26 @@ export default {
         },
         settings: {
             header: "Settings",
+            twoFactorAuth: {
+                header: "Two-Factor Authentication",
+                twoFactorAuthRule: "Two-factor authentication rule",
+                rules: {
+                    optional: {
+                        label: "Optional",
+                        description: "Each user can enable or disable two-factor authentication themselves.",
+                    },
+                    administrators: {
+                        label: "Required for administrators",
+                        description: "Users with the administrator role must use two-factor authentication. It is optional for everyone else.",
+                    },
+                    required: {
+                        label: "Required for everyone",
+                        description: "All users must use two-factor authentication.",
+                    },
+                },
+                success: "The two-factor authentication rule has been saved.",
+                error: "The two-factor authentication rule could not be saved.",
+            },
             anonymization: {
                 header: "Anonymisation Policy",
                 resignationProcessEnabled: "Resignation process enabled",
@@ -1155,6 +1175,7 @@ export default {
         },
         twoFactor: {
             title: "Two-Factor Authentication",
+            active: "Active",
             enabled: "2FA enabled",
             disabled: "2FA disabled",
             enableToggle: "Activate",
