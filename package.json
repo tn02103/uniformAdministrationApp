@@ -65,7 +65,7 @@
         "react-toastify": "11.2.0",
         "react-tooltip": "6.0.13",
         "recharts": "3.11.3",
-        "sass": "1.108.2",
+        "sass": "1.109.0",
         "server-only": "0.0.1",
         "swr": "2.5.1",
         "timers": "0.1.1",
