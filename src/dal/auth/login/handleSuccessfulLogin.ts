@@ -80,10 +80,11 @@ export const handleSuccessfulLogin = async (props: HandleSuccessfulLoginProps): 
         success: true,
         ipAddress,
         userAgent: agent,
-        details: `Successful login (mfa: ${mfaMethod ?? "none"}, new device: ${isNewDevice ? "yes" : "no"})`,
+        details: `Successful login (mfa: ${mfaMethod ?? "none"}, new device: ${isNewDevice ? "yes" : "no"})`
+            + (userLoginData.clientFamilyChanged ? ". Device cookie of a known device used from a different browser or OS: new device created" : ""),
         action: "LOGIN_ATTEMPT",
         deviceId: account.deviceId,
-        debugLevel: LogDebugLevel.SUCCESS,
+        debugLevel: userLoginData.clientFamilyChanged ? LogDebugLevel.WARNING : LogDebugLevel.SUCCESS,
     });
 
     if (isNewDevice) {

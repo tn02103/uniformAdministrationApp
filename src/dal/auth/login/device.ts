@@ -2,7 +2,7 @@ import { AuthenticationExceptionData } from "@/errors/Authentication";
 import { DbDevice, DbTransactionClient, DbUser, prisma } from "@/lib/db";
 import { Organisation, Prisma } from "@/prisma/client";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
-import { deviceSecretMatches, DeviceIdsCookie, DeviceIdsCookieAccount, generateDeviceSecret, getDeviceAccountFromCookies, hashDeviceSecret, UserAgent } from "../helper";
+import { deviceSecretMatches, DeviceIdsCookie, DeviceIdsCookieAccount, generateDeviceSecret, getDeviceAccountFromCookies, hashDeviceSecret, UserAgent, userAgentFamilyChanged } from "../helper";
 
 const deviceInclude = {
     // needed to verify the device secret of the cookie
@@ -10,13 +10,19 @@ const deviceInclude = {
 } satisfies Prisma.DeviceDefaultArgs;
 export type LoginDevice = Prisma.DeviceGetPayload<typeof deviceInclude>;
 
+type ValidatedDeviceResult = {
+    device: LoginDevice | null;
+    /** true if deviceId, userId and secret matched but the client family (browser / OS name) differs from the device */
+    clientFamilyChanged: boolean;
+}
 /**
- * Loads the device of the cookie account. A device is only returned if deviceId, userId and the device secret all match.
- * Any mismatch means "unknown device" and returns null.
+ * Loads the device of the cookie account. A device is only returned if deviceId, userId and the device secret all match
+ * and the client family (browser name + OS name, see userAgentFamilyChanged) is the one stored on the device.
+ * Any mismatch means "unknown device" and returns no device: the login then creates a new one.
  */
-export const getValidatedDevice = async (account: DeviceIdsCookieAccount | null, userId: string): Promise<LoginDevice | null> => {
+export const getValidatedDevice = async (account: DeviceIdsCookieAccount | null, userId: string, agent: UserAgent): Promise<ValidatedDeviceResult> => {
     if (!account || account.userId !== userId) {
-        return null;
+        return { device: null, clientFamilyChanged: false };
     }
 
     const device = await prisma.device.findFirst({
@@ -28,9 +34,13 @@ export const getValidatedDevice = async (account: DeviceIdsCookieAccount | null,
         ...deviceInclude,
     });
     if (!device || !deviceSecretMatches(account.deviceSecret, device.secretHash)) {
-        return null;
+        return { device: null, clientFamilyChanged: false };
     }
-    return device;
+    // the cookies of a known device were moved to a different browser / OS: treat it as a new device (new-login email)
+    if (userAgentFamilyChanged(device.userAgent, agent)) {
+        return { device: null, clientFamilyChanged: true };
+    }
+    return { device, clientFamilyChanged: false };
 }
 
 type CreateDeviceProps = {
@@ -84,6 +94,8 @@ export type UserLoginData = AuthenticationExceptionData & {
     device: LoginDevice | null;
     /** Parsed device cookie (all accounts of this browser) */
     accountCookie: DeviceIdsCookie | null;
+    /** true if the cookie matched a device of the user, but from a different client family: the device counts as unknown */
+    clientFamilyChanged: boolean;
 }
 
 type ResolveLoginContextProps = {
@@ -100,7 +112,7 @@ type ResolveLoginContextProps = {
 export const resolveLoginContext = async ({ cookieList, user, organisation, ipAddress, agent }: ResolveLoginContextProps): Promise<UserLoginData> => {
     // A device is the tuple (browser, user): it is only known if deviceId, userId and device secret match
     const { account: cookieAccount, accountCookie } = getDeviceAccountFromCookies({ cookieList, organisationId: organisation.id, userId: user.id });
-    const device = await getValidatedDevice(cookieAccount, user.id);
+    const { device, clientFamilyChanged } = await getValidatedDevice(cookieAccount, user.id, agent);
     const account = device ? cookieAccount : null;
 
     return {
@@ -115,5 +127,6 @@ export const resolveLoginContext = async ({ cookieList, user, organisation, ipAd
         account,
         device,
         accountCookie,
+        clientFamilyChanged,
     };
 }

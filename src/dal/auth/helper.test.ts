@@ -235,7 +235,7 @@ describe('device secret', () => {
 describe('userAgentFamilyChanged', () => {
     const stored = JSON.stringify(getMockUserAgent());
 
-    it('returns false for the same browser, OS and device type', () => {
+    it('returns false for the same browser and OS', () => {
         expect(userAgentFamilyChanged(stored, getMockUserAgent())).toBe(false);
     });
     it('ignores browser and OS version updates', () => {
@@ -244,17 +244,39 @@ describe('userAgentFamilyChanged', () => {
             os: { name: 'Windows', version: '11' },
         }))).toBe(false);
     });
+    it('ignores device type, model, vendor, engine and CPU', () => {
+        expect(userAgentFamilyChanged(stored, getMockUserAgent({
+            device: { type: 'mobile', vendor: 'Samsung', model: 'K' },
+            engine: { name: 'Other', version: '1' },
+            cpu: { architecture: 'arm64' },
+            ua: 'something else',
+        }))).toBe(false);
+    });
     it('returns true when the browser name changes', () => {
         expect(userAgentFamilyChanged(stored, getMockUserAgent({ browser: { name: 'Firefox', version: '120', major: '120' } }))).toBe(true);
     });
     it('returns true when the OS name changes', () => {
         expect(userAgentFamilyChanged(stored, getMockUserAgent({ os: { name: 'Linux', version: '6' } }))).toBe(true);
     });
-    it('returns true when the device type changes', () => {
-        expect(userAgentFamilyChanged(stored, getMockUserAgent({ device: { type: 'mobile', vendor: undefined, model: undefined } }))).toBe(true);
-    });
     it('returns true when the stored user agent cannot be parsed', () => {
         expect(userAgentFamilyChanged('not json', getMockUserAgent())).toBe(true);
+    });
+    it('returns true when no user agent is stored', () => {
+        expect(userAgentFamilyChanged(null, getMockUserAgent())).toBe(true);
+        expect(userAgentFamilyChanged(undefined, getMockUserAgent())).toBe(true);
+        expect(userAgentFamilyChanged('null', getMockUserAgent())).toBe(true);
+    });
+    it('returns true when the browser or OS name is missing on either side', () => {
+        const noBrowser = getMockUserAgent({ browser: { name: undefined } });
+        const noOS = getMockUserAgent({ os: { name: undefined } });
+        expect(userAgentFamilyChanged(stored, noBrowser)).toBe(true);
+        expect(userAgentFamilyChanged(stored, noOS)).toBe(true);
+        expect(userAgentFamilyChanged(JSON.stringify(noBrowser), getMockUserAgent())).toBe(true);
+        expect(userAgentFamilyChanged(JSON.stringify(noOS), getMockUserAgent())).toBe(true);
+    });
+    it('returns true when both sides have no browser and OS name (unknown clients never match)', () => {
+        const unknown = getMockUserAgent({ browser: { name: undefined }, os: { name: undefined } });
+        expect(userAgentFamilyChanged(JSON.stringify(unknown), unknown)).toBe(true);
     });
 });
 

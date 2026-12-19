@@ -9,6 +9,7 @@
  * - User status validation
  * - Device binding (deviceId, userId, device secret)
  * - Organization ID matching
+ * - Client family (browser / OS name) compared with the login of the session
  */
 
 import { verifyRefreshToken } from './verifyRefreshToken';
@@ -20,7 +21,8 @@ import { deviceSecretMatches } from '../helper';
 import { isValid } from 'date-fns';
 import dayjs from 'dayjs';
 import { createMockAuthExceptionData } from '../__testHelpers__/mockFactories';
-import { authMockData, createMockDBToken, getCookieMockFactory, getMockUserAgent } from '../__testHelpers__/mockData';
+import { authMockData, createMockDBToken, getCookieMockFactory, getMockUserAgent, mockUserAgentVariants } from '../__testHelpers__/mockData';
+import { prisma } from '@/lib/db';
 
 // Mock dependencies
 vi.mock('../helper.tokens', () => ({
@@ -31,8 +33,10 @@ vi.mock('./handleReuse', () => ({
     handleRefreshTokenReuse: vi.fn(),
 }));
 
-vi.mock('../helper', () => ({
+vi.mock('../helper', async (importOriginal) => ({
     deviceSecretMatches: vi.fn(),
+    // real implementation: the family rule itself is part of the verification
+    userAgentFamilyChanged: (await importOriginal<typeof import('../helper')>()).userAgentFamilyChanged,
 }));
 
 vi.mock('date-fns', () => ({
@@ -43,6 +47,7 @@ const mockSha256Hex = vi.mocked(sha256Hex);
 const mockHandleRefreshTokenReuse = vi.mocked(handleRefreshTokenReuse);
 const mockDeviceSecretMatches = vi.mocked(deviceSecretMatches);
 const mockIsValid = vi.mocked(isValid);
+const mockPrisma = vi.mocked(prisma);
 
 describe('verifyRefreshToken - Unit Tests', () => {
     const mockAgent = getMockUserAgent();
@@ -629,6 +634,91 @@ describe('verifyRefreshToken - Unit Tests', () => {
             ).rejects.toThrow();
 
             expect(mockDeviceSecretMatches).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('Client Family Validation', () => {
+        const callVerify = (agent: ReturnType<typeof getMockUserAgent>, dbToken = createMockDBToken()) => verifyRefreshToken({
+            dbToken,
+            agent,
+            ipAddress: authMockData.ipAddress,
+            sendToken: 'sent-token',
+            cookieList: mockCookies,
+            account: mockAccount,
+            logData: mockLogData,
+        });
+        const expectFamilyFailure = (promise: Promise<unknown>) => expect(promise).rejects.toMatchObject({
+            message: expect.stringContaining('Client family changed'),
+            exceptionType: 'AuthenticationFailed',
+            debugLevel: LogDebugLevel.WARNING,
+        });
+        const expectSessionEnded = () => {
+            expect(mockPrisma.refreshToken.updateMany).toHaveBeenCalledWith({
+                where: { sessionId: authMockData.sessionId, status: 'active' },
+                data: { status: 'revoked' },
+            });
+            expect(mockPrisma.session.update).toHaveBeenCalledWith({
+                where: { id: authMockData.sessionId },
+                data: { valid: false },
+            });
+        };
+
+        it('should pass when browser and OS are the same as at login', async () => {
+            await expect(callVerify(mockAgent)).resolves.toBeUndefined();
+            expect(mockPrisma.session.update).not.toHaveBeenCalled();
+            expect(mockPrisma.refreshToken.updateMany).not.toHaveBeenCalled();
+        });
+
+        it('should pass after browser and OS version updates', async () => {
+            const updated = getMockUserAgent({
+                browser: { name: 'Chrome', version: '131', major: '131' },
+                os: { name: 'Windows', version: '11' },
+            });
+            await expect(callVerify(updated)).resolves.toBeUndefined();
+        });
+
+        it('should pass when only the device type changes', async () => {
+            const otherType = getMockUserAgent({ device: { type: 'tablet', vendor: undefined, model: undefined } });
+            await expect(callVerify(otherType)).resolves.toBeUndefined();
+        });
+
+        it('should end the session when the browser name differs from the login', async () => {
+            const firefox = getMockUserAgent({ browser: { name: 'Firefox', version: '120', major: '120' } });
+            await expectFamilyFailure(callVerify(firefox));
+            expectSessionEnded();
+        });
+
+        it('should end the session when the OS name differs from the login', async () => {
+            const linux = getMockUserAgent({ os: { name: 'Linux', version: '6' } });
+            await expectFamilyFailure(callVerify(linux));
+            expectSessionEnded();
+        });
+
+        it('should end the session when the client sends no browser or OS name', async () => {
+            const unknown = getMockUserAgent({ browser: { name: undefined }, os: { name: undefined } });
+            await expectFamilyFailure(callVerify(unknown));
+            expectSessionEnded();
+        });
+
+        it('should compare with the user agent of the login (Session.userAgent), not the last used one', async () => {
+            // the token was last used by Firefox, the session was created by Firefox / Android: a Firefox / Android refresh matches
+            const dbToken = createMockDBToken({
+                usedUserAgent: JSON.stringify(mockAgent),
+                session: { userAgent: JSON.stringify(mockUserAgentVariants.firefoxMobile) },
+            });
+            await expect(callVerify(mockUserAgentVariants.firefoxMobile, dbToken)).resolves.toBeUndefined();
+
+            // ... and the Chrome / Windows user agent stored as last used does not
+            await expectFamilyFailure(callVerify(mockAgent, dbToken));
+        });
+
+        it('should not check the client family when the device validation already failed', async () => {
+            mockDeviceSecretMatches.mockReturnValue(false);
+            const firefox = getMockUserAgent({ browser: { name: 'Firefox', version: '120', major: '120' } });
+            await expect(callVerify(firefox)).rejects.toMatchObject({
+                message: expect.stringContaining('Device validation failed'),
+            });
+            expect(mockPrisma.session.update).not.toHaveBeenCalled();
         });
     });
 

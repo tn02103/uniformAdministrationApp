@@ -1,10 +1,11 @@
 import { AuthenticationException, AuthenticationExceptionData } from "@/errors/Authentication";
+import { prisma } from "@/lib/db";
 import crypto from "crypto";
 import { isValid } from "date-fns";
 import dayjs from "dayjs";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { DBRefreshToken } from "./refreshAccessToken";
-import { deviceSecretMatches, DeviceIdsCookieAccount, UserAgent } from "../helper";
+import { deviceSecretMatches, DeviceIdsCookieAccount, UserAgent, userAgentFamilyChanged } from "../helper";
 import { sha256Hex } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 import { handleRefreshTokenReuse } from "./handleReuse";
@@ -24,6 +25,8 @@ type verificationsProp = {
  * The session lifetime is fixed at login (#509): a refresh is refused once the session reached its absoluteEOL
  * or the refresh token expired (the session was idle longer than its idle timeout).
  * A pending forced password change (`changePasswordOnLogin`) does NOT block the refresh: it is enforced by genericSAValidator.
+ * A refresh from a different client family (browser name or OS name differ from the login, see userAgentFamilyChanged)
+ * ends the session: all cookies matched, so they were most likely copied to another client.
  */
 export const verifyRefreshToken = async (props: verificationsProp): Promise<void> => {
     const { agent, ipAddress, sendToken, dbToken, account, logData } = props;
@@ -103,4 +106,28 @@ export const verifyRefreshToken = async (props: verificationsProp): Promise<void
             logData
         );
     }
+
+    // ##### VALIDATE CLIENT FAMILY ####
+    // compared with the user agent of the login (Session.userAgent), never with the last used one: no step-by-step drift
+    if (userAgentFamilyChanged(dbToken.session.userAgent, agent)) {
+        await endSession(dbToken.sessionId);
+        throw new AuthenticationException(
+            "Client family changed: browser or OS name differ from the login of this session. Session ended",
+            "AuthenticationFailed",
+            LogDebugLevel.WARNING,
+            logData
+        );
+    }
 }
+
+/** Ends the session and revokes its active refresh tokens. The device and other sessions are not affected. */
+const endSession = (sessionId: string) => prisma.$transaction([
+    prisma.refreshToken.updateMany({
+        where: { sessionId, status: "active" },
+        data: { status: "revoked" },
+    }),
+    prisma.session.update({
+        where: { id: sessionId },
+        data: { valid: false },
+    }),
+]);

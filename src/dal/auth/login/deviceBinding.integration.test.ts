@@ -11,10 +11,12 @@
  */
 
 import { prisma } from '@/lib/db';
+import { sendNewLoginEmail } from '@/lib/email/newLoginEmail';
 import { getIronSession } from '@/lib/ironSession';
+import { userAgent } from 'next/server';
 import { randomUUID } from 'crypto';
 import { staticData } from '../../../../vitest/setup-dal-integration';
-import { getHeaderGetMockImplementation, getMockUserAgent } from '../__testHelpers__/mockData';
+import { getHeaderGetMockImplementation, getMockUserAgent, mockUserAgentVariants } from '../__testHelpers__/mockData';
 import { AuthConfig } from '../config';
 import { DeviceIdsCookie, DeviceIdsCookieAccount, generateDeviceSecret, hashDeviceSecret, sha256Hash } from '../helper';
 import { logout } from '../logout';
@@ -43,6 +45,14 @@ vi.mock('next/headers', () => ({
 vi.mock('next/server', () => ({
     userAgent: vi.fn(() => getMockUserAgent()),
 }));
+
+// all email modules resolve to one stub file (vitest.dal-integration.config.ts): keep its other stubs
+vi.mock('@/lib/email/newLoginEmail', async (importOriginal) => ({
+    ...await importOriginal<object>(),
+    sendNewLoginEmail: vi.fn().mockResolvedValue(undefined),
+}));
+const mockSendNewLoginEmail = vi.mocked(sendNewLoginEmail);
+const mockUserAgent = vi.mocked(userAgent);
 
 // ===== IRON SESSION MOCK =====
 const mockGetIronSession = vi.mocked(getIronSession);
@@ -249,6 +259,65 @@ describe('Device binding to (browser, user)', () => {
         expect(result).toEqual({ loginSuccessful: true });
         expect(await countDevices(userA.id)).toBe(devicesBefore + 1);
         expect(getAccount(userA.id)).toBeDefined();
+    });
+
+    describe('client family (browser / OS name) of a known device', () => {
+        it('treats a known device cookie used from a different browser / OS as a new device', async () => {
+            await login(userA.identifier);
+            const original = getAccount(userA.id)!;
+            const originalSessionId = ironSession.sessionId;
+            mockSendNewLoginEmail.mockClear();
+
+            // the cookies of the Chrome / Windows browser are used by Firefox / Android
+            mockUserAgent.mockReturnValue(mockUserAgentVariants.firefoxMobile);
+            const result = await login(userA.identifier);
+            expect(result).toEqual({ loginSuccessful: true });
+
+            const current = getAccount(userA.id)!;
+            expect(current.deviceId).not.toBe(original.deviceId);
+            expect(current.deviceSecret).not.toBe(original.deviceSecret);
+            expect(mockSendNewLoginEmail).toHaveBeenCalledTimes(1);
+
+            // the new device and session carry the new client; the original device is left untouched
+            const newDevice = await prisma.device.findUniqueOrThrow({ where: { id: current.deviceId } });
+            expect(JSON.parse(newDevice.userAgent).browser.name).toBe('Firefox');
+            const originalDevice = await prisma.device.findUniqueOrThrow({ where: { id: original.deviceId } });
+            expect(originalDevice.valid).toBe(true);
+            expect(JSON.parse(originalDevice.userAgent).browser.name).toBe('Chrome');
+            expect((await prisma.session.findUniqueOrThrow({ where: { id: originalSessionId } })).valid).toBe(true);
+
+            const auditLog = await prisma.auditLog.findFirstOrThrow({
+                where: { userId: userA.id, deviceId: current.deviceId, action: 'LOGIN_ATTEMPT', state: 'SUCCESS' },
+                orderBy: { timestamp: 'desc' },
+            });
+            expect(auditLog.details).toContain('different browser or OS');
+            expect(auditLog.debugLevel).toBe(2); // WARNING
+        });
+
+        it('reuses the device after a browser and OS version update', async () => {
+            await login(userA.identifier);
+            const original = getAccount(userA.id)!;
+            mockSendNewLoginEmail.mockClear();
+
+            mockUserAgent.mockReturnValue(getMockUserAgent({
+                browser: { name: 'Chrome', version: '131', major: '131' },
+                os: { name: 'Windows', version: '11' },
+            }));
+            await login(userA.identifier);
+
+            expect(getAccount(userA.id)!.deviceId).toBe(original.deviceId);
+            expect(mockSendNewLoginEmail).not.toHaveBeenCalled();
+
+            const auditLog = await prisma.auditLog.findFirstOrThrow({
+                where: { userId: userA.id, deviceId: original.deviceId, action: 'LOGIN_ATTEMPT', state: 'SUCCESS' },
+                orderBy: { timestamp: 'desc' },
+            });
+            expect(auditLog.debugLevel).toBe(0); // SUCCESS
+        });
+
+        afterEach(() => {
+            mockUserAgent.mockImplementation(() => getMockUserAgent());
+        });
     });
 
     it('deleting a device also deletes its sessions and refresh tokens', async () => {

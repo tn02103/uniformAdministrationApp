@@ -89,6 +89,7 @@ const IPS = {
     sessionLifetime: '10.0.3.1',
     tokenReuse:      '10.0.4.1',
     idempotency:     '10.0.5.1',
+    clientFamily:    '10.0.6.1',
 };
 
 /** Flushes the ioredis-mock store so each test starts with an empty cache. */
@@ -590,6 +591,70 @@ describe('refreshAccessToken Integration Tests', () => {
 
             const successCount = [r1, r2].filter((r) => r.status === 200).length;
             expect(successCount).toBeGreaterThanOrEqual(1);
+        });
+    });
+
+    // =========================================================================
+    // GROUP H — CLIENT FAMILY (browser / OS name compared with the login)
+    // =========================================================================
+    describe('Client Family (H)', () => {
+        beforeEach(() => {
+            mockHeadersGet.mockImplementation(
+                getHeaderGetMockImplementation({
+                    ipAddress: IPS.clientFamily,
+                    idempotencyKey: null,
+                })
+            );
+        });
+
+        const refreshWithAgent = async (agent: ReturnType<typeof getMockUserAgent>) => {
+            const { userAgent: mockUserAgent } = await import('next/server');
+            vi.mocked(mockUserAgent).mockReturnValueOnce(agent);
+            return refreshAccessToken();
+        };
+
+        it('H31: should refuse the refresh and end the session when the browser / OS differs from the login', async () => {
+            const result = await refreshWithAgent(mockUserAgentVariants.firefoxMobile);
+            expect(result.status).toBe(401);
+
+            const session = await prisma.session.findUniqueOrThrow({ where: { id: testSessionId } });
+            expect(session.valid).toBe(false);
+
+            const token = await prisma.refreshToken.findUniqueOrThrow({ where: { id: testRefreshTokenId } });
+            expect(token.status).toBe('revoked');
+            expect(token.usedAt).toBeNull(); // not rotated: no new token was issued
+            expect(await prisma.refreshToken.count({ where: { rotatedFromTokenId: testRefreshTokenId } })).toBe(0);
+
+            // only the session ends, the device stays valid
+            const device = await prisma.device.findUniqueOrThrow({ where: { id: testDeviceId } });
+            expect(device.valid).toBe(true);
+
+            const auditLog = await prisma.auditLog.findFirst({
+                where: { deviceId: testDeviceId, action: 'REFRESH_ACCESS_TOKEN', state: 'FAILURE' },
+                orderBy: { timestamp: 'desc' },
+            });
+            expect(auditLog?.details).toContain('Client family changed');
+            expect(auditLog?.debugLevel).toBe(2); // WARNING
+
+            expect(mockIronSessionDestroy).toHaveBeenCalled();
+        });
+
+        it('H32: should not allow a later refresh with the original browser once the session was ended', async () => {
+            await refreshWithAgent(mockUserAgentVariants.firefoxMobile);
+
+            const result = await refreshAccessToken(); // original Chrome / Windows user agent
+            expect(result.status).toBe(401);
+        });
+
+        it('H33: should refresh normally after a browser and OS version update', async () => {
+            const result = await refreshWithAgent(getMockUserAgent({
+                browser: { name: 'Chrome', version: '131', major: '131' },
+                os: { name: 'Windows', version: '11' },
+            }));
+            expect(result.status).toBe(200);
+
+            const session = await prisma.session.findUniqueOrThrow({ where: { id: testSessionId } });
+            expect(session.valid).toBe(true);
         });
     });
 

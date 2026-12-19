@@ -198,21 +198,28 @@ export const sha256HashMatches = (value: string, storedHash: string): boolean =>
 export const deviceSecretMatches = (secret: string, storedHash: string): boolean => sha256HashMatches(secret, storedHash);
 
 /**
- * Binary check whether a request comes from a different kind of client than the stored user agent:
- * browser name, OS name or device type differ. Version updates are ignored.
- * An unparsable stored user agent counts as changed.
+ * Binary check whether a request comes from a different client family than the stored user agent.
+ * The family is browser name + OS name; versions, device type, model and CPU are ignored
+ * (they change with updates or are frozen by the browsers).
+ * Counts as changed: a different browser or OS name, a missing browser or OS name on either side,
+ * or a stored user agent that cannot be parsed.
  * @param stored - JSON string of the stored user agent (as written by JSON.stringify(userAgent(...)))
  */
-export const userAgentFamilyChanged = (stored: string, current: UserAgent): boolean => {
-    let storedUA: Partial<UserAgent>;
+export const userAgentFamilyChanged = (stored: string | null | undefined, current: UserAgent): boolean => {
+    let storedUA: Partial<UserAgent> | null;
     try {
-        storedUA = JSON.parse(stored);
+        storedUA = JSON.parse(stored ?? "null");
     } catch {
         return true;
     }
-    return storedUA.browser?.name !== current.browser?.name
-        || storedUA.os?.name !== current.os?.name
-        || storedUA.device?.type !== current.device?.type;
+    const storedBrowser = storedUA?.browser?.name;
+    const storedOS = storedUA?.os?.name;
+    const currentBrowser = current?.browser?.name;
+    const currentOS = current?.os?.name;
+    if (!storedBrowser || !storedOS || !currentBrowser || !currentOS) {
+        return true;
+    }
+    return storedBrowser !== currentBrowser || storedOS !== currentOS;
 }
 
 export const getUserMFAConfig = async (userId: string) => {
