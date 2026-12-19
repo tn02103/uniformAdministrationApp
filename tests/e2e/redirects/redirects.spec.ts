@@ -105,7 +105,7 @@ test.describe('Redirects Configuration', () => {
                 }).toPass();
 
                 await expect(async () => {
-                    const response2 = await page.request.get('http://localhost:3021/api/redirects?code=' + data.redirects[0].code, { maxRedirects: 0 });
+                    const response2 = await page.request.get(`${baseURL}/api/redirects?code=${data.redirects[0].code}`, { maxRedirects: 0 });
                     if (process.env.DEFAULT_REDIRECT_URL) {
                         expect(response2.status()).toBe(302);
                         expect(response2.headers()['location']).toBe(new URL(process.env.DEFAULT_REDIRECT_URL).toString());

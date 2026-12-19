@@ -1,0 +1,14 @@
+# Example values for the Dev stage: the database is reset and seeded on every pod start.
+# Used by `helm lint` / `helm template` checks.
+existingSecret: uniform-administration-dev
+env:
+  STAGE: DEV
+  SITE_URL: https://uniform-dev.example.org
+migration:
+  mode: reset
+ingress:
+  host: uniform-dev.example.org
+  tlsSecretName: uniform-dev-tls
+resources:
+  requests: { cpu: 50m, memory: 256Mi }
+  limits: { memory: 512Mi }

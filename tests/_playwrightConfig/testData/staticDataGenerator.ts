@@ -1,4 +1,4 @@
-import { AssosiationConfiguration, Deregistration, Prisma, Redirect, StorageUnit, Uniform } from "@/prisma/client";
+import { AnonymizationMode, AssosiationConfiguration, Cadet, CadetStatus, Deregistration, Prisma, Redirect, StorageUnit, Uniform } from "@/prisma/client";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat.js";
 import utc from "dayjs/plugin/utc.js";
@@ -24,6 +24,10 @@ export type StaticDataIdType = {
     uniformTypeIds: string[];
     storageUnitIds: string[];
     redirectIds: string[];
+    resignationChecklistItemTemplateIds: string[];
+    resignationProcessTemplateIds: string[];
+    resignationProcessIds: string[];
+    resignationChecklistItemIds: string[];
     dynamic: {
         firstInspection: {
             id: string;
@@ -37,8 +41,8 @@ export type StaticDataIdType = {
 export function getStaticDataIds(): StaticDataIdType {
     return {
         fk_assosiation: uuid(),
-        userIds: uuidArray(5),
-        cadetIds: uuidArray(10),
+        userIds: uuidArray(5), // Changed to use uuidArray
+        cadetIds: uuidArray(12),
         sizeIds: uuidArray(21),
         sizelistIds: uuidArray(4),
         uniformTypeIds: uuidArray(5),
@@ -51,6 +55,10 @@ export function getStaticDataIds(): StaticDataIdType {
         deficiencyIds: uuidArray(16),
         inspectionIds: uuidArray(6),
         redirectIds: uuidArray(4),
+        resignationChecklistItemTemplateIds: uuidArray(5),
+        resignationProcessTemplateIds: uuidArray(2),
+        resignationProcessIds: uuidArray(3),
+        resignationChecklistItemIds: uuidArray(4),
         dynamic: {
             firstInspection: {
                 id: uuid(),
@@ -72,8 +80,11 @@ export default class StaticDataGenerator {
     assosiationConfiguration() {
         return {
             assosiationId: this.ids.fk_assosiation,
-            sendEmailAfterInspection: true,
+            sendEmailAfterInspection: true, // Updated to reflect new logic
             inspectionReportEmails: [process.env.EMAIL_ADRESS_TESTS ?? 'admin@example.com'],
+            resignationProcessEnabled: true,
+            anonymizationMode: AnonymizationMode.MANUAL,
+            anonymizationDelayDays: 30,
         } satisfies AssosiationConfiguration
     }
 
@@ -81,17 +92,54 @@ export default class StaticDataGenerator {
         const { cadetIds, fk_assosiation } = this.ids
         const defaultDate = new Date('2020-01-01');
         return [
-            { id: cadetIds[0], fk_assosiation, firstname: 'Antje', lastname: 'Fried', dateCreated: defaultDate, active: true, comment: '', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[1], fk_assosiation, firstname: 'Marie', lastname: 'Becker', dateCreated: defaultDate, active: true, comment: 'Bemerkung Test', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[2], fk_assosiation, firstname: 'Sven', lastname: 'Keller', dateCreated: defaultDate, active: true, comment: '', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[3], fk_assosiation, firstname: 'Lucas', lastname: 'Schwartz', dateCreated: defaultDate, active: true, comment: '', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[4], fk_assosiation, firstname: 'Uwe', lastname: 'Luft', dateCreated: defaultDate, active: true, comment: 'initial-comment', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[5], fk_assosiation, firstname: 'Maik', lastname: 'Finkel', dateCreated: defaultDate, active: true, comment: 'initial-comment', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[6], fk_assosiation, firstname: 'Tim', lastname: 'Weissmuller', dateCreated: defaultDate, active: true, comment: '', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[7], fk_assosiation, firstname: 'Juliane', lastname: 'Unger', dateCreated: defaultDate, active: true, comment: '', recdelete: null, recdeleteUser: null },
-            { id: cadetIds[8], fk_assosiation, firstname: 'Simone', lastname: 'Osterhagen', dateCreated: defaultDate, active: true, comment: '', recdelete: new Date('2023-08-16 09:45:25'), recdeleteUser: 'test4' },
-            { id: cadetIds[9], fk_assosiation, firstname: 'Christina', lastname: 'Faber', dateCreated: defaultDate, active: true, comment: '', recdelete: null, recdeleteUser: null },
-        ]
+            { id: cadetIds[0], fk_assosiation, firstname: 'Antje', lastname: 'Fried', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[1], fk_assosiation, firstname: 'Marie', lastname: 'Becker', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: 'Bemerkung Test', deletedAt: null }, // Updated comment
+            { id: cadetIds[2], fk_assosiation, firstname: 'Sven', lastname: 'Keller', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[3], fk_assosiation, firstname: 'Lucas', lastname: 'Schwartz', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[4], fk_assosiation, firstname: 'Uwe', lastname: 'Luft', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: 'initial-comment', deletedAt: null },
+            { id: cadetIds[5], fk_assosiation, firstname: 'Maik', lastname: 'Finkel', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: 'initial-comment', deletedAt: null },
+            { id: cadetIds[6], fk_assosiation, firstname: 'Tim', lastname: 'Weissmuller', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[7], fk_assosiation, firstname: 'Juliane', lastname: 'Unger', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[8], fk_assosiation, firstname: 'xxxx', lastname: 'xxxx', createdAt: defaultDate, resignedAt: new Date('2023-08-16T09:45:25.000Z'), status: CadetStatus.DELETED, comment: '', deletedAt: new Date('2023-08-16T09:45:25.000Z') },
+            { id: cadetIds[9], fk_assosiation, firstname: 'Christina', lastname: 'Faber', createdAt: defaultDate, resignedAt: null, status: CadetStatus.ACTIVE, comment: '', deletedAt: null },
+            { id: cadetIds[10], fk_assosiation, firstname: 'NewReturning', lastname: 'Cadet', createdAt: defaultDate, resignedAt: new Date('2023-08-11T09:45:25.000Z'), status: CadetStatus.RESIGNING, comment: '', deletedAt: null },
+            { id: cadetIds[11], fk_assosiation, firstname: 'NewReturned', lastname: 'Cadet', createdAt: defaultDate, resignedAt: new Date('2023-11-16T09:45:25.000Z'), status: CadetStatus.RESIGNED, comment: '', deletedAt: null },
+        ] satisfies Cadet[];
+    }
+
+    resignationChecklistItemTemplates() {
+        const { resignationChecklistItemTemplateIds, resignationProcessTemplateIds, fk_assosiation } = this.ids;
+        return [
+            { id: resignationChecklistItemTemplateIds[0], fk_assosiation, processTemplateId: resignationProcessTemplateIds[0], label: 'Hose abgeben', sortOrder: 0 },
+            { id: resignationChecklistItemTemplateIds[1], fk_assosiation, processTemplateId: resignationProcessTemplateIds[0], label: 'Jacke abgeben', sortOrder: 1 },
+            { id: resignationChecklistItemTemplateIds[2], fk_assosiation, processTemplateId: resignationProcessTemplateIds[1], label: 'Schuhe abgeben', sortOrder: 0 },
+        ];
+    }
+
+    resignationProcessTemplates() {
+        const { resignationProcessTemplateIds, fk_assosiation } = this.ids;
+        return [
+            { id: resignationProcessTemplateIds[0], fk_assosiation, name: 'Standard Rückgabe', defaultProcess: true },
+            { id: resignationProcessTemplateIds[1], fk_assosiation, name: 'Alternative Rückgabe', defaultProcess: false },
+        ];
+    }
+
+    resignationProcesses() {
+        const { resignationProcessIds, resignationProcessTemplateIds, cadetIds, fk_assosiation } = this.ids;
+        return [
+            { id: resignationProcessIds[0], cadetId: cadetIds[10], templateId: resignationProcessTemplateIds[0], fk_assosiation, inspectorComment: null, finishedAt: null },
+            { id: resignationProcessIds[1], cadetId: cadetIds[11], templateId: resignationProcessTemplateIds[0], fk_assosiation, inspectorComment: null, finishedAt: new Date('2023-11-20T09:45:25.000Z') },
+        ];
+    }
+
+    resignationChecklistItems() {
+        const { resignationProcessIds, resignationChecklistItemTemplateIds, resignationChecklistItemIds } = this.ids;
+        return [
+            { id: resignationChecklistItemIds[0], processId: resignationProcessIds[0], checklistTemplateId: resignationChecklistItemTemplateIds[0], label: 'Hose abgeben', sortOrder: 0, completedAt: null, completedByUser: null },
+            { id: resignationChecklistItemIds[1], processId: resignationProcessIds[0], checklistTemplateId: resignationChecklistItemTemplateIds[1], label: 'Jacke abgeben', sortOrder: 1, completedAt: null, completedByUser: null },
+            { id: resignationChecklistItemIds[2], processId: resignationProcessIds[1], checklistTemplateId: resignationChecklistItemTemplateIds[0], label: 'Hose abgeben', sortOrder: 0, completedAt: new Date('2023-11-18T09:45:25.000Z'), completedByUser: 'test4' },
+            { id: resignationChecklistItemIds[3], processId: resignationProcessIds[1], checklistTemplateId: resignationChecklistItemTemplateIds[1], label: 'Jacke abgeben', sortOrder: 1, completedAt: new Date('2023-11-19T09:45:25.000Z'), completedByUser: 'test4' },
+        ] satisfies Prisma.ResignationChecklistItemCreateManyInput[];
     }
 
     uniformSize() {
@@ -348,6 +396,8 @@ export default class StaticDataGenerator {
             { fk_cadet: this.ids.cadetIds[8], fk_uniform: this.ids.uniformIds[0][55], dateIssued: new Date('2023-08-13T09:10:55.000Z'), dateReturned: new Date('2023-08-16T09:45:25.000Z') },
             { fk_cadet: this.ids.cadetIds[8], fk_uniform: this.ids.uniformIds[0][56], dateIssued: new Date('2023-08-13T09:11:00.000Z'), dateReturned: new Date('2023-08-16T09:45:25.000Z') },
             { fk_cadet: this.ids.cadetIds[8], fk_uniform: this.ids.uniformIds[0][57], dateIssued: new Date('2023-08-13T09:11:05.000Z'), dateReturned: new Date('2023-08-16T09:45:25.000Z') },
+            { fk_cadet: this.ids.cadetIds[10], fk_uniform: this.ids.uniformIds[0][57], dateIssued: new Date('2023-08-16T11:11:05.000Z'), dateReturned: new Date('2023-09-16T09:45:25.000Z') },
+            { fk_cadet: this.ids.cadetIds[11], fk_uniform: this.ids.uniformIds[0][57], dateIssued: new Date('2023-10-13T09:11:05.000Z'), dateReturned: new Date('2023-11-16T09:45:25.000Z') },
             { fk_cadet: this.ids.cadetIds[0], fk_uniform: this.ids.uniformIds[3][10], dateIssued: new Date('2023-08-13T09:19:32.000Z'), dateReturned: null },
             { fk_cadet: this.ids.cadetIds[0], fk_uniform: this.ids.uniformIds[3][1], dateIssued: new Date('2023-08-13T09:05:19.000Z'), dateReturned: null },
             { fk_cadet: this.ids.cadetIds[0], fk_uniform: this.ids.uniformIds[1][15], dateIssued: new Date('2023-08-13T09:29:50.000Z'), dateReturned: null },

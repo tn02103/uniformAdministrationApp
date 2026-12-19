@@ -1,6 +1,6 @@
 import { logout } from "@/actions/auth";
 import { useI18n } from "@/lib/locales/client";
-import { AuthItem } from "@/lib/storageTypes";
+import { AuthItem, LOCAL_AUTH_KEY } from "@/lib/storageTypes";
 import { faAngleLeft, faAngleRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useRouter } from "next/navigation";
@@ -27,12 +27,12 @@ export const SidebarFooter = ({ username, collapseButtonRef, handleCollapseButto
 
     function handleLogout() {
         logout().then(() => {
-            const authItemString = localStorage.getItem(process.env.NEXT_PUBLIC_LOCAL_AUTH_KEY as string);
+            const authItemString = localStorage.getItem(LOCAL_AUTH_KEY);
             if (authItemString) {
                 const item: AuthItem = JSON.parse(authItemString);
                 item.authToken = undefined;
                 item.lastLogin = undefined;
-                localStorage.setItem(process.env.NEXT_PUBLIC_LOCAL_AUTH_KEY as string, JSON.stringify(item))
+                localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(item))
             }
             router.push('/login');
             mutate(() => true, undefined);

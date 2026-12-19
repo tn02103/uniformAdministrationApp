@@ -6,11 +6,16 @@ import { uuidValidationPattern } from "@/lib/validations";
 import { revalidatePath } from "next/cache";
 import { genericSAValidatorV2 } from "../validations";
 
+/**
+ * @deprecated
+ * @param cadetId 
+ * @returns 
+ */
 export const deleteCadet = async (cadetId: string) => genericSAValidatorV2(
     AuthRole.inspector,
     uuidValidationPattern.test(cadetId),
     { cadetId }
-).then(({ username }) => prisma.$transaction([
+).then(() => prisma.$transaction([
     // RETURN uniform
     // -- remove issuedEntries issued today
     prisma.uniformIssued.deleteMany({
@@ -56,8 +61,8 @@ export const deleteCadet = async (cadetId: string) => genericSAValidatorV2(
             id: cadetId,
         },
         data: {
-            recdelete: new Date(),
-            recdeleteUser: username,
+            status: 'DELETED',
+            deletedAt: new Date(),
         }
     }),
 ])).then(() => {

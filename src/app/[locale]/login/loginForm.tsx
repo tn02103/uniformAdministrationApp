@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/lib/locales/client";
-import { AuthItem } from "@/lib/storageTypes";
+import { AuthItem, LOCAL_AUTH_KEY } from "@/lib/storageTypes";
 import { faSpinner } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Assosiation } from "@/prisma/client";
@@ -31,7 +31,7 @@ const LoginForm = ({ assosiations }: PropType) => {
 
     const [failedLogin, setFailedLogin] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [authItem, setAuthItem] = useLocalStorage<AuthItem | null>(process.env.NEXT_PUBLIC_LOCAL_AUTH_KEY as string, null);
+    const [authItem, setAuthItem] = useLocalStorage<AuthItem | null>(LOCAL_AUTH_KEY, null);
 
     useEffect(() => {
         if (authItem) {
