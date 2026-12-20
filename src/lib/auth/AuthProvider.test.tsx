@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AuthProvider, useAuth } from "./AuthProvider";
+import { refreshTokens, RefreshOutcome } from "./refreshTokens";
 
 const mockPush = vi.fn();
 
@@ -18,14 +19,11 @@ vi.mock("swr", () => ({
     mutate: vi.fn(),
 }));
 
-vi.mock("./RefreshLockManager", () => ({
-    RefreshLockManager: {
-        getInstance: () => ({
-            acquireLock: vi.fn().mockResolvedValue("process-id"),
-            releaseLock: vi.fn().mockReturnValue(true),
-        }),
-    },
+vi.mock("./refreshTokens", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("./refreshTokens")>()),
+    refreshTokens: vi.fn(),
 }));
+const mockRefreshTokens = vi.mocked(refreshTokens);
 
 const AuthStateConsumer = () => {
     const { refreshToken, isAuthenticated, lastAccessTokenRefresh } = useAuth();
@@ -44,53 +42,58 @@ const renderProvider = () => render(
     </AuthProvider>
 );
 
-const mockRefreshResponse = (status: number) => {
-    vi.mocked(global.fetch).mockResolvedValue(
-        new Response(JSON.stringify({ message: "" }), { status })
-    );
-};
-
-describe("AuthProvider refreshToken", () => {
+describe("AuthProvider", () => {
     beforeEach(() => {
-        global.fetch = vi.fn();
         mockPush.mockClear();
+        mockRefreshTokens.mockReset();
+        mockRefreshTokens.mockResolvedValue("skipped");
     });
 
-    it("redirects to login and marks the user as logged out when the refresh returns 401", async () => {
-        mockRefreshResponse(401);
+    it("does not refresh on mount: the interval and the activity events trigger it", () => {
         renderProvider();
+        expect(mockRefreshTokens).not.toHaveBeenCalled();
+    });
+
+    it.each(["visibilitychange", "pageshow", "online"])("runs the shared refresh on %s", async (event) => {
+        renderProvider();
+
+        await act(async () => {
+            (event === "visibilitychange" ? document : window).dispatchEvent(new Event(event));
+        });
+
+        expect(mockRefreshTokens).toHaveBeenCalledTimes(1);
+    });
+
+    it("redirects to login and marks the user as logged out when the refresh ends the session", async () => {
+        renderProvider();
+        mockRefreshTokens.mockResolvedValue("loggedOut" satisfies RefreshOutcome);
 
         await userEvent.click(screen.getByRole("button", { name: "refresh" }));
 
-        expect(global.fetch).toHaveBeenCalledWith("/api/auth/refresh", expect.objectContaining({ method: "POST" }));
         expect(mockPush).toHaveBeenCalledWith("/de/login");
         expect(screen.getByTestId("authenticated")).toHaveTextContent("false");
         expect(screen.getByTestId("refresh-state")).toHaveTextContent("failed");
     });
 
-    it.each([429, 500])(
-        "does not redirect to login when the refresh returns %i (session cookie still exists, login page would send the user back)",
-        async (status) => {
-            mockRefreshResponse(status);
-            renderProvider();
-
-            await userEvent.click(screen.getByRole("button", { name: "refresh" }));
-
-            expect(global.fetch).toHaveBeenCalled();
-            expect(mockPush).not.toHaveBeenCalled();
-            expect(screen.getByTestId("authenticated")).toHaveTextContent("true");
-            expect(screen.getByTestId("refresh-state")).toHaveTextContent("failed");
-        }
-    );
-
     it("keeps the user logged in when the refresh succeeds", async () => {
-        mockRefreshResponse(200);
         renderProvider();
+        mockRefreshTokens.mockResolvedValue("refreshed" satisfies RefreshOutcome);
 
         await userEvent.click(screen.getByRole("button", { name: "refresh" }));
 
         expect(mockPush).not.toHaveBeenCalled();
         expect(screen.getByTestId("authenticated")).toHaveTextContent("true");
         expect(screen.getByTestId("refresh-state")).toHaveTextContent("success");
+    });
+
+    it("goes to login when another tab broadcasts LOGOUT", async () => {
+        renderProvider();
+        const otherTab = new BroadcastChannel("uniform-auth-sync");
+
+        otherTab.postMessage({ type: "LOGOUT" });
+
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/de/login"));
+        expect(screen.getByTestId("authenticated")).toHaveTextContent("false");
+        otherTab.close();
     });
 });

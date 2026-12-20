@@ -5,6 +5,7 @@ import { InputFormField } from "@/components/fields/InputFormField";
 import { SelectFormField } from "@/components/fields/SelectFormField";
 import { userLogin } from "@/dal/auth";
 import { useAuth } from "@/lib/auth/AuthProvider";
+import { refreshTokens } from "@/lib/auth/refreshTokens";
 import { useCurrentLocale, useI18n } from "@/lib/locales/client";
 import type { LoginMfaMethod } from "@/dal/auth/login/challenge";
 import { LoginPasswordFormSchema, LoginPasswordFormType } from "@/zod/auth";
@@ -84,12 +85,10 @@ const LoginForm = ({ organisations, lastUsedOrganisationId, ...props }: PropType
 
     useEffect(() => {
         if (tryRefreshToken) {
-            console.debug("🚀 ~ LoginForm ~ Trying to refresh access token using refresh token");
-            fetch('/api/auth/refresh', { method: 'POST' }).then((result) => {
-                if (result.ok) {
-                    // Use AuthProvider's login success - find the user's organization
-                    // We don't have the organization acronym here, so we redirect to a default
-                    console.debug("🚀 ~ LoginForm ~ Token refreshed successfully, calling onLoginSuccess");
+            // same function as the AuthProvider (Web Lock, idempotency key, retries, #494);
+            // forced: this browser has no valid access token, whatever lastSuccess of another tab says
+            refreshTokens({ force: true }).then((outcome) => {
+                if (outcome === "refreshed") {
                     onLoginSuccess();
                 } else {
                     setTryRefreshToken(false);
