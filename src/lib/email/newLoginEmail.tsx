@@ -8,15 +8,14 @@ type NewLoginEmailProps = {
     userId: string;
     loginAt: Date;
     agent: UserAgent;
-    ipAddress: string;
 }
 
 /**
  * "New login" notice (#509): sent when a login creates a new device (unknown browser for this user).
- * Shows time, browser / OS and IP address of the login.
+ * Shows time and browser / OS of the login.
  * Never throws: a failed notification must not change the login response.
  */
-export const sendNewLoginEmail = async ({ userId, loginAt, agent, ipAddress }: NewLoginEmailProps) => {
+export const sendNewLoginEmail = async ({ userId, loginAt, agent }: NewLoginEmailProps) => {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
         console.error(`sendNewLoginEmail: user ${userId} not found, skipping notification`);
@@ -43,7 +42,6 @@ export const sendNewLoginEmail = async ({ userId, loginAt, agent, ipAddress }: N
                         { label: t("time"), value: dayjs(loginAt).tz().format("DD.MM.YYYY HH:mm") },
                         { label: t("browser"), value: browser },
                         { label: t("os"), value: os },
-                        { label: t("ipAddress"), value: ipAddress },
                     ]} />
                     <EmailParagraph>{t("ifNotYou")}</EmailParagraph>
                 </>

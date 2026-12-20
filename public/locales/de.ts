@@ -1170,7 +1170,6 @@ export default {
             time: "Zeitpunkt",
             browser: "Browser",
             os: "Betriebssystem",
-            ipAddress: "IP-Adresse",
             unknown: "Unbekannt",
             ifNotYou: "Falls Sie das waren, können Sie diese E-Mail ignorieren.",
             securityNotice: "Falls Sie das nicht waren, ändern Sie umgehend Ihr Passwort und melden Sie sich in Ihrem Profil auf allen anderen Geräten ab.",

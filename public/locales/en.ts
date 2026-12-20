@@ -1169,7 +1169,6 @@ export default {
             time: "Time",
             browser: "Browser",
             os: "Operating system",
-            ipAddress: "IP address",
             unknown: "Unknown",
             ifNotYou: "If this was you, you can ignore this email.",
             securityNotice: "If this was not you, change your password immediately and log out on all other devices in your profile.",

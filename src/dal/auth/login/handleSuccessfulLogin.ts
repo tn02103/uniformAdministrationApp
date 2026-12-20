@@ -88,7 +88,7 @@ export const handleSuccessfulLogin = async (props: HandleSuccessfulLoginProps): 
     });
 
     if (isNewDevice) {
-        await sendNewLoginEmail({ userId: user.id, loginAt: now, agent, ipAddress });
+        await sendNewLoginEmail({ userId: user.id, loginAt: now, agent });
     }
 };
 
