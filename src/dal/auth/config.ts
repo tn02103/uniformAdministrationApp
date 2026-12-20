@@ -21,9 +21,32 @@ export const AuthConfig = {
         refreshInterval: 5 * 60,
         keepAliveCheckInterval: 60,
     },
-    refreshTokenReuse: {
-        acceptedTime: 1000,
-        mediumRiskTime: 5000,
+    /**
+     * Refresh-token rotation and reuse detection (#494). Constraints that keep client and server consistent:
+     * - requestTimeoutMs > txTimeoutMs × (1 + txRetries)
+     * - graceRetryDelayMs < graceWindowSeconds
+     * - keyRetryWindowSeconds ≤ accessToken.age − accessToken.refreshInterval
+     * - maxAttemptsPerKey ≥ attempts of retryBackoffMs within keyRetryWindowSeconds (≈ 14)
+     */
+    refresh: {
+        // ----- client -----
+        /** AbortController timeout of one refresh attempt */
+        requestTimeoutMs: 15_000,
+        /** pause before the next attempt with the same key; the last value repeats */
+        retryBackoffMs: [1_000, 2_000, 5_000, 10_000, 30_000, 60_000],
+        /** pause after a 409 RETRY */
+        graceRetryDelayMs: 1_000,
+        // ----- server -----
+        /** a rotated token presented again without its key within this window gets 409 RETRY instead of a reuse decision */
+        graceWindowSeconds: 10,
+        /** retries with the rotation key are accepted for this long after the rotation; afterwards plain 401 */
+        keyRetryWindowSeconds: 10 * 60,
+        /** highest accepted X-Refresh-Attempt */
+        maxAttemptsPerKey: 20,
+        /** timeout of the Serializable rotation transaction */
+        txTimeoutMs: 5_000,
+        /** retries of the rotation transaction on a serialization failure (P2034) */
+        txRetries: 1,
     },
     accessTokenAgeMinutes: 15,
     /**

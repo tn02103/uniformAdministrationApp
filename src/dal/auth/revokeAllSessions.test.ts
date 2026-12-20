@@ -13,17 +13,17 @@ describe("__unsecuredRevokeAllSessions", () => {
 
     afterEach(() => vi.clearAllMocks());
 
-    it("revokes only the active refresh tokens of the user", async () => {
-        await __unsecuredRevokeAllSessions(userId, organisationId);
+    it("revokes only the active refresh tokens of the user and records the reason", async () => {
+        await __unsecuredRevokeAllSessions(userId, organisationId, "ADMIN_LOGOUT_ALL");
 
         expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
             where: { userId, status: "active", user: { organisationId } },
-            data: { status: "revoked" },
+            data: { status: "revoked", revokedReason: "ADMIN_LOGOUT_ALL", revokedAt: expect.any(Date) },
         });
     });
 
     it("ends all valid sessions of the user", async () => {
-        await __unsecuredRevokeAllSessions(userId, organisationId);
+        await __unsecuredRevokeAllSessions(userId, organisationId, "ADMIN_LOGOUT_ALL");
 
         expect(prismaMock.session.updateMany).toHaveBeenCalledWith({
             where: { userId, valid: true, user: { organisationId } },
@@ -32,13 +32,13 @@ describe("__unsecuredRevokeAllSessions", () => {
     });
 
     it("returns the number of ended sessions and revoked tokens", async () => {
-        const result = await __unsecuredRevokeAllSessions(userId, organisationId);
+        const result = await __unsecuredRevokeAllSessions(userId, organisationId, "ADMIN_LOGOUT_ALL");
 
         expect(result).toEqual({ sessionCount: 2, refreshTokenCount: 3 });
     });
 
     it("runs in its own transaction when no client is given", async () => {
-        await __unsecuredRevokeAllSessions(userId, organisationId);
+        await __unsecuredRevokeAllSessions(userId, organisationId, "ADMIN_LOGOUT_ALL");
 
         expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
     });
@@ -49,7 +49,7 @@ describe("__unsecuredRevokeAllSessions", () => {
             refreshToken: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
         } as unknown as DbTransactionClient;
 
-        await __unsecuredRevokeAllSessions(userId, organisationId, tx);
+        await __unsecuredRevokeAllSessions(userId, organisationId, "ADMIN_LOGOUT_ALL", tx);
 
         expect(prismaMock.$transaction).not.toHaveBeenCalled();
         expect(tx.session.updateMany).toHaveBeenCalled();
@@ -57,7 +57,7 @@ describe("__unsecuredRevokeAllSessions", () => {
     });
 
     it("keeps the given session and its refresh tokens when exceptSessionId is passed", async () => {
-        await __unsecuredRevokeAllSessions(userId, organisationId, undefined, "session-1");
+        await __unsecuredRevokeAllSessions(userId, organisationId, "LOGOUT_OTHER_DEVICES", undefined, "session-1");
 
         expect(prismaMock.session.updateMany).toHaveBeenCalledWith({
             where: { userId, valid: true, user: { organisationId }, NOT: { id: "session-1" } },
@@ -65,7 +65,7 @@ describe("__unsecuredRevokeAllSessions", () => {
         });
         expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
             where: { userId, status: "active", user: { organisationId }, NOT: { sessionId: "session-1" } },
-            data: { status: "revoked" },
+            data: { status: "revoked", revokedReason: "LOGOUT_OTHER_DEVICES", revokedAt: expect.any(Date) },
         });
     });
 });

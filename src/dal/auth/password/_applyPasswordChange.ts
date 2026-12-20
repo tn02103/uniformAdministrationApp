@@ -3,6 +3,7 @@ import { sendPasswordChangedEmail } from "@/lib/email/passwordChangedEmail";
 import { hash } from "bcrypt";
 import { userAgent } from "next/server";
 import { logSecurityAuditEntry } from "../helper";
+import { revokedTokenData } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 
 const SALT_ROUNDS = 12;
@@ -13,7 +14,7 @@ const SALT_ROUNDS = 12;
  *
  * - Hashes `newPassword` with bcrypt (12 rounds)
  * - DB transaction: updates password + clears changePasswordOnLogin flag,
- *   invalidates other sessions, deletes other refresh tokens
+ *   invalidates other sessions, revokes their active refresh tokens (PASSWORD_CHANGE)
  * - Writes a security audit log entry
  * - Sends a password-changed notification email (fire-and-forget)
  *
@@ -52,11 +53,14 @@ export const applyPasswordChange = async (
             data: { valid: false },
         });
 
-        await tx.refreshToken.deleteMany({
+        // revoked, never deleted: the rows keep the history for reuse detection, deleting is the job of the cleanup (#760)
+        await tx.refreshToken.updateMany({
             where: {
                 userId,
+                status: "active",
                 ...(currentSessionId ? { NOT: { sessionId: currentSessionId } } : {}),
             },
+            data: revokedTokenData("PASSWORD_CHANGE"),
         });
     });
 

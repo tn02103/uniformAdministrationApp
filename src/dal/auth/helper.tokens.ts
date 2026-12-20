@@ -1,13 +1,10 @@
-import { AuthenticationException, AuthenticationExceptionData } from "@/errors/Authentication";
-import { DbTransactionClient, DbUser, prisma } from "@/lib/db";
+import { DbClient, DbTransactionClient, DbUser, prisma } from "@/lib/db";
 import { IronSession } from "@/lib/ironSession";
-import { Organisation } from "@/prisma/client";
+import { Organisation, RefreshTokenRevokedReason } from "@/prisma/client";
 import crypto, { createHash } from 'crypto';
-import dayjs from "dayjs";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
-import { UserAgent } from "./helper";
 import { AuthConfig } from "./config";
-import { LogDebugLevel } from "./LogDebugLeve.enum";
+import { calculateRefreshTokenEOL, UserAgent } from "./helper";
 
 
 export function sha256Hex(s: string): string {
@@ -38,6 +35,32 @@ export const issueNewAccessToken = async (props: IssueNewAccessTokenProps) => {
     await ironSession.save();
 }
 
+// ############## REVOCATION ##################
+/**
+ * Update data that revokes a refresh token. Every revocation records why and when (#494);
+ * rows are never deleted here, that is the job of the cleanup (#760).
+ */
+export const revokedTokenData = (reason: RefreshTokenRevokedReason, revokedAt: Date = new Date()) => ({
+    status: "revoked" as const,
+    revokedReason: reason,
+    revokedAt,
+});
+
+/** Ends one session: revokes its active refresh tokens with `reason` and invalidates it. Device and other sessions stay. */
+export const __unsecuredEndSession = async (sessionId: string, reason: RefreshTokenRevokedReason, client?: DbTransactionClient) => {
+    const run = async (tx: DbTransactionClient) => {
+        await tx.refreshToken.updateMany({
+            where: { sessionId, status: "active" },
+            data: revokedTokenData(reason),
+        });
+        await tx.session.updateMany({
+            where: { id: sessionId, valid: true },
+            data: { valid: false },
+        });
+    };
+    return client ? run(client) : prisma.$transaction(run);
+}
+
 // ############## CREATE REFRESH TOKEN (login) ##################
 type CreateLoginRefreshTokenProps = {
     userId: string;
@@ -48,8 +71,8 @@ type CreateLoginRefreshTokenProps = {
 }
 /**
  * Creates the refresh token of a new login (new token family) inside the caller's transaction.
- * Revokes the other active tokens of this user on this device. Does not set the cookie: the caller sets it
- * with `setRefreshTokenCookie` after the transaction committed.
+ * Revokes the other active tokens of this user on this device (NEW_LOGIN); the caller ends their sessions.
+ * Does not set the cookie: the caller sets it with `setRefreshTokenCookie` after the transaction committed.
  * @returns the plaintext refresh token
  */
 export const __unsecuredCreateLoginRefreshToken = async (client: DbTransactionClient, props: CreateLoginRefreshTokenProps): Promise<string> => {
@@ -59,12 +82,11 @@ export const __unsecuredCreateLoginRefreshToken = async (client: DbTransactionCl
             deviceId,
             userId,
             status: "active",
-            endOfLife: { gt: new Date() },
         },
-        data: { status: "revoked" },
+        data: revokedTokenData("NEW_LOGIN"),
     });
 
-    const token = crypto.randomBytes(64).toString('base64url');
+    const token = generateRefreshToken();
     await client.refreshToken.create({
         data: {
             userId,
@@ -80,149 +102,212 @@ export const __unsecuredCreateLoginRefreshToken = async (client: DbTransactionCl
     return token;
 }
 
+const refreshCookieOptions = {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'strict',
+    path: '/api/auth/refresh',
+} as const;
+
 export const setRefreshTokenCookie = (cookieList: ReadonlyRequestCookies, token: string, endOfLife: Date) => {
-    cookieList.set(AuthConfig.refreshTokenCookie, token, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'strict',
-        expires: endOfLife,
-        path: '/api/auth/refresh',
-    });
+    cookieList.set(AuthConfig.refreshTokenCookie, token, { ...refreshCookieOptions, expires: endOfLife });
 }
 
-// ############## ISSUE REFRESH TOKEN ##################
-type IssueNewRefreshTokenProps = {
-    cookieList: ReadonlyRequestCookies;
-    userId: string;
-    deviceId: string;
-    sessionId: string;
-    ipAddress: string;
-    endOfLife?: Date;
-    logData: AuthenticationExceptionData;
-} & ({
-    mode: "new";
-    userAgent?: undefined;
-    usedRefreshTokenId?: undefined,
-} | {
-    mode: "refresh";
-    userAgent: UserAgent;
-    usedRefreshTokenId: string;
-})
+export const clearRefreshTokenCookie = (cookieList: ReadonlyRequestCookies) => {
+    cookieList.set(AuthConfig.refreshTokenCookie, "", { ...refreshCookieOptions, maxAge: 0 });
+}
+
+/** 64 random bytes, base64url. Only its sha256 hex hash is stored. */
+const generateRefreshToken = () => crypto.randomBytes(64).toString('base64url');
+
+// ############## DATABASE TIME / SERIALIZABLE TRANSACTIONS ##################
 /**
- * Issues a new refresh token for the user.
- * Uses database transaction to ensure atomic token rotation.
- * @returns The plaintext refresh token that was created
+ * Current database time. Used for `usedAt` and all refresh window checks, so clock skew between app replicas
+ * cannot shift the grace or key-retry windows. Inside a transaction it is the start time of the transaction.
  */
-export const issueNewRefreshToken = async (props: IssueNewRefreshTokenProps): Promise<string> => {
-    const {
-        cookieList,
-        deviceId,
-        userId,
-        ipAddress,
-        usedRefreshTokenId,
-        endOfLife = dayjs().add(3, "days").toDate(),
-        userAgent,
-        mode,
-    } = props;
+export const getDbNow = async (client: DbClient | DbTransactionClient = prisma): Promise<Date> => {
+    // epoch milliseconds: independent of the session time zone and of how the driver parses timestamptz
+    const [{ ms }] = await client.$queryRaw<{ ms: number }[]>`SELECT (extract(epoch from now()) * 1000)::float8 AS ms`;
+    return new Date(Math.floor(ms));
+}
 
-    let newTokenPlaintext: string = '';
+/** true for a serialization failure of a Serializable transaction (Prisma P2034, Postgres 40001) */
+export const isSerializationFailure = (error: unknown): boolean => {
+    if (!error || typeof error !== "object") return false;
+    if ("code" in error && error.code === "P2034") return true;
+    const message = "message" in error && typeof error.message === "string" ? error.message : "";
+    return message.includes("40001") || message.includes("could not serialize access");
+}
 
+/**
+ * Runs `fn` in a Serializable transaction (timeout `AuthConfig.refresh.txTimeoutMs`) and retries it
+ * `AuthConfig.refresh.txRetries` times on a serialization failure. A failure after the last retry is rethrown.
+ */
+export const runSerializableTransaction = async <T>(fn: (tx: DbTransactionClient) => Promise<T>): Promise<T> => {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await prisma.$transaction(fn, {
+                isolationLevel: "Serializable",
+                timeout: AuthConfig.refresh.txTimeoutMs,
+            });
+        } catch (error) {
+            if (attempt < AuthConfig.refresh.txRetries && isSerializationFailure(error)) {
+                continue;
+            }
+            throw error;
+        }
+    }
+}
+
+// ############## ROTATION / RE-ISSUE ##################
+export type IssuedRefreshToken = {
+    outcome: "issued";
+    /** plaintext of the new token: set it as cookie after the commit */
+    refreshToken: string;
+    endOfLife: Date;
+    /** database time of the transaction */
+    now: Date;
+};
+export type RotationResult =
+    | IssuedRefreshToken
+    /** the token was rotated in between (0 rows): re-read it and handle it as rotated */
+    | { outcome: "notActive" }
+    /** Session.valid was false when re-read inside the transaction */
+    | { outcome: "sessionInvalid" }
+    /** re-issue only: the successor is no longer unused */
+    | { outcome: "successorChanged" }
+    /** re-issue only: a later attempt with the same key already re-issued */
+    | { outcome: "superseded" };
+
+/** Thrown inside the transaction to roll it back; turned into the result by `runRotation` */
+class RotationRollback extends Error {
+    constructor(readonly result: Exclude<RotationResult, IssuedRefreshToken>) {
+        super(`refresh token rotation rolled back: ${result.outcome}`);
+    }
+}
+
+const runRotation = async (fn: (tx: DbTransactionClient) => Promise<IssuedRefreshToken>): Promise<RotationResult> => {
     try {
-        await prisma.$transaction(async (client) => {
-            let tokenFamilyId: string;
-
-            if (mode === "refresh") {
-                // Step 1: Mark old token as used (ATOMIC)
-                const oldToken = await client.refreshToken.update({
-                    where: {
-                        id: usedRefreshTokenId,
-                        userId: userId,
-                        status: "active",
-                        usedAt: null, // Database checks this atomically
-                    },
-                    data: {
-                        usedAt: new Date(),
-                        usedIpAddress: ipAddress,
-                        usedUserAgent: JSON.stringify(userAgent),
-                        status: "rotated",
-                    }
-                });
-
-                tokenFamilyId = oldToken.tokenFamilyId;
-
-                // Successful refreshes are not audit-logged: Session.lastUsedAt records the last use (#509)
-                // updateMany: a P2025 of update() would be read as token reuse below
-                await client.session.updateMany({
-                    where: { id: props.sessionId, userId },
-                    data: { lastUsedAt: new Date() },
-                });
-            } else {
-                // "new" mode - generate new family
-                tokenFamilyId = crypto.randomUUID();
-            }
-
-            // Step 2: Revoke any other active tokens for this device
-            // Ensures only one valid refresh token exists per device
-            await client.refreshToken.updateMany({
-                where: {
-                    deviceId: deviceId,
-                    userId: userId,
-                    status: "active",
-                    endOfLife: { gt: new Date() },
-                    ...(mode === "refresh" ? { id: { not: usedRefreshTokenId } } : {}),
-                },
-                data: {
-                    status: "revoked",
-                }
-            });
-
-            // Step 3: Create new token (same for both modes)
-            const newToken = crypto.randomBytes(64).toString('base64url');
-            const newTokenHash = sha256Hex(newToken);
-            newTokenPlaintext = newToken; // Capture for return
-
-            await client.refreshToken.create({
-                data: {
-                    userId: userId,
-                    deviceId: deviceId,
-                    sessionId: props.sessionId,
-                    token: newTokenHash,
-                    endOfLife,
-                    issuerIpAddress: ipAddress,
-                    tokenFamilyId: tokenFamilyId,
-                    rotatedFromTokenId: mode === "refresh" ? usedRefreshTokenId : null,
-                    status: "active",
-                }
-            });
-
-            // Step 4: Set cookie (done after transaction commits)
-            cookieList.set(AuthConfig.refreshTokenCookie, newToken, {
-                httpOnly: true,
-                secure: true,
-                sameSite: 'strict',
-                expires: endOfLife,
-                path: '/api/auth/refresh',
-            });
-        }, {
-            isolationLevel: 'Serializable',
-            timeout: 5000,
-        });
-
-        return newTokenPlaintext; // Return the plaintext token
+        return await runSerializableTransaction(fn);
     } catch (error) {
-        // Handle race condition
-        if (error && typeof error === 'object' && 'code' in error) {
-            const prismaError = error as { code: string };
-            if (prismaError.code === 'P2025') {
-                // Record not found = token already used
-                throw new AuthenticationException(
-                    "Refresh token was already used (race condition or replay attack)",
-                    "RefreshTokenReuseDetected",
-                    LogDebugLevel.CRITICAL,
-                    props.logData
-                );
-            }
+        if (error instanceof RotationRollback) {
+            return error.result;
         }
         throw error;
     }
+}
+
+type TokenChainData = {
+    id: string;
+    userId: string;
+    deviceId: string;
+    sessionId: string;
+    tokenFamilyId: string;
 };
+
+/** Re-reads Session.valid inside the transaction: a logout between the issuance gate and the commit wins. */
+const createSuccessorToken = async (tx: DbTransactionClient, props: {
+    token: TokenChainData;
+    rotatedFromTokenId: string;
+    ipAddress: string;
+    now: Date;
+}): Promise<IssuedRefreshToken> => {
+    const { token, rotatedFromTokenId, ipAddress, now } = props;
+    const session = await tx.session.findUnique({
+        where: { id: token.sessionId },
+        select: { valid: true, mfaUsed: true, absoluteEOL: true },
+    });
+    if (!session?.valid) {
+        throw new RotationRollback({ outcome: "sessionInvalid" });
+    }
+
+    const refreshToken = generateRefreshToken();
+    const endOfLife = calculateRefreshTokenEOL(session, now);
+    await tx.refreshToken.create({
+        data: {
+            userId: token.userId,
+            deviceId: token.deviceId,
+            sessionId: token.sessionId,
+            token: sha256Hex(refreshToken),
+            endOfLife,
+            issuerIpAddress: ipAddress,
+            tokenFamilyId: token.tokenFamilyId,
+            rotatedFromTokenId,
+            status: "active",
+        },
+    });
+    return { outcome: "issued", refreshToken, endOfLife, now };
+}
+
+type RotateRefreshTokenProps = {
+    token: TokenChainData;
+    /** sha256 of the X-Idempotency-Key, null for a request without key */
+    keyHash: string | null;
+    attempt: number | null;
+    ipAddress: string;
+    userAgent: UserAgent;
+};
+/**
+ * Rotates an active refresh token in a Serializable transaction (#494):
+ * marks it as rotated (guarded by `usedAt IS NULL`), records the idempotency key and attempt,
+ * re-reads Session.valid and creates the successor in the same family.
+ * Sets no cookie: the caller sets the cookie and the access token after the commit.
+ * Rethrows a serialization failure that is still failing after the retries.
+ */
+export const __unsecuredRotateRefreshToken = (props: RotateRefreshTokenProps): Promise<RotationResult> => {
+    const { token, keyHash, attempt, ipAddress, userAgent } = props;
+    return runRotation(async (tx) => {
+        const now = await getDbNow(tx);
+        const { count } = await tx.refreshToken.updateMany({
+            where: { id: token.id, status: "active", usedAt: null },
+            data: {
+                status: "rotated",
+                usedAt: now,
+                usedIpAddress: ipAddress,
+                usedUserAgent: JSON.stringify(userAgent),
+                rotationKeyHash: keyHash,
+                rotationAttempt: attempt,
+            },
+        });
+        if (count === 0) {
+            throw new RotationRollback({ outcome: "notActive" });
+        }
+        return createSuccessorToken(tx, { token, rotatedFromTokenId: token.id, ipAddress, now });
+    });
+}
+
+type ReissueRefreshTokenProps = {
+    /** the rotated token whose key matched */
+    token: TokenChainData;
+    /** the current (unused) successor of the rotated token */
+    successorId: string;
+    attempt: number;
+    ipAddress: string;
+};
+/**
+ * Re-issues after a lost response (#494), in the same transaction pattern as the rotation:
+ * the unused successor becomes `replaced`, the rotated token records the new attempt and a new token
+ * (same family, rotated from the successor) is created.
+ * Sets no cookie: the caller sets the cookie and the access token after the commit.
+ */
+export const __unsecuredReissueRefreshToken = (props: ReissueRefreshTokenProps): Promise<RotationResult> => {
+    const { token, successorId, attempt, ipAddress } = props;
+    return runRotation(async (tx) => {
+        const now = await getDbNow(tx);
+        const replaced = await tx.refreshToken.updateMany({
+            where: { id: successorId, tokenFamilyId: token.tokenFamilyId, status: "active", usedAt: null },
+            data: { status: "replaced" },
+        });
+        if (replaced.count === 0) {
+            throw new RotationRollback({ outcome: "successorChanged" });
+        }
+        const bumped = await tx.refreshToken.updateMany({
+            where: { id: token.id, status: "rotated", rotationAttempt: { lt: attempt } },
+            data: { rotationAttempt: attempt },
+        });
+        if (bumped.count === 0) {
+            throw new RotationRollback({ outcome: "superseded" });
+        }
+        return createSuccessorToken(tx, { token, rotatedFromTokenId: successorId, ipAddress, now });
+    });
+}

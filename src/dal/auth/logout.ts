@@ -2,6 +2,7 @@ import { getIronSession } from "@/lib/ironSession";
 import { cookies } from "next/headers";
 import { AuthConfig } from "./config";
 import { prisma } from "@/lib/db";
+import { revokedTokenData } from "./helper.tokens";
 
 
 export const logout = async () => {
@@ -32,7 +33,7 @@ export const logout = async () => {
                     userId,
                     status: "active",
                 },
-                data: { status: "revoked" },
+                data: revokedTokenData("LOGOUT"),
             });
         }
     } catch (error) {

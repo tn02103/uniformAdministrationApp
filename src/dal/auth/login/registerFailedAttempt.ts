@@ -2,11 +2,12 @@ import { AuthenticationExceptionData } from "@/errors/Authentication";
 import { prisma } from "@/lib/db";
 import { sendUserBlockedEmail } from "@/lib/email/userBlockedEmail";
 import { logSecurityAuditEntry } from "../helper";
+import { revokedTokenData } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 import { consumeUserFailureLimit } from "./limits";
 
-/** Failed attempts at which the account is locked */
-const LOCKOUT_THRESHOLD = 10;
+/** Failed attempts at which the account is locked (a locked user: active = false and failedLoginCount ≥ this) */
+export const LOCKOUT_THRESHOLD = 10;
 
 export type FailedAttemptSource = "password" | "mfa";
 
@@ -52,7 +53,7 @@ export const registerFailedAttempt = async (
         }),
         prisma.refreshToken.updateMany({
             where: { userId, status: "active" },
-            data: { status: "revoked" },
+            data: revokedTokenData("USER_LOCKED"),
         }),
         prisma.session.updateMany({
             where: { userId, valid: true },

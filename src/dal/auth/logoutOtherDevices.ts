@@ -34,6 +34,7 @@ export const logoutOtherDevices = async (): Promise<void> => {
     const { sessionCount, refreshTokenCount } = await __unsecuredRevokeAllSessions(
         user.id,
         user.organisationId,
+        "LOGOUT_OTHER_DEVICES",
         undefined,
         sessionId,
     );

@@ -1,5 +1,6 @@
 import { genericSAValidator } from "@/actions/validations";
 import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
+import { revokedTokenData } from "@/dal/auth/helper.tokens";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
@@ -50,7 +51,7 @@ export const adminTriggerPasswordReset = (data: AdminTriggerPasswordResetInput) 
                 await prisma.$transaction([
                     prisma.refreshToken.updateMany({
                         where: { userId, status: "active" },
-                        data: { status: "revoked" },
+                        data: revokedTokenData("PASSWORD_RESET"),
                     }),
                     prisma.session.updateMany({
                         where: { userId, valid: true },

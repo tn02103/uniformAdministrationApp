@@ -7,8 +7,8 @@
 // emailToken.tsx stubs
 export const sendTokenViaEmail = async () => {};
 
-// tokenReuseDetected.tsx stubs
-export const sendTokenReuseDetectedEmail = async () => {};
+// refreshTokenReuseConfirmed.tsx stubs
+export const sendRefreshTokenReuseConfirmedEmail = async () => {};
 
 // userBlockedEmail.tsx stubs
 export const sendUserBlockedEmail = async () => {};

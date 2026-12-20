@@ -85,7 +85,7 @@ describe("<Auth> logoutOtherDevices", () => {
         await logoutOtherDevices();
 
         expect((await prisma.refreshToken.findUnique({ where: { id: current.id } }))?.status).toBe("active");
-        expect((await prisma.refreshToken.findUnique({ where: { id: other.id } }))?.status).toBe("revoked");
+        expect(await prisma.refreshToken.findUnique({ where: { id: other.id } })).toMatchObject({ status: "revoked", revokedReason: "LOGOUT_OTHER_DEVICES" });
     });
 
     it("leaves already revoked and rotated refresh tokens unchanged", async () => {

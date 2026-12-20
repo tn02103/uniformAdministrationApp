@@ -84,7 +84,7 @@ describe("changePassword", () => {
             mockBcryptCompare.mockResolvedValue(true as any);
             mockBcryptHash.mockResolvedValue("hashed-new-password" as any);
             prismaMock.user.update.mockResolvedValue({} as any);
-            prismaMock.refreshToken.deleteMany.mockResolvedValue({ count: 0 } as any);
+            prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 0 } as any);
 
             await changePassword(baseProps);
 
@@ -156,7 +156,7 @@ describe("changePassword", () => {
             mockBcryptHash.mockResolvedValue("hashed-new-password" as any);
             prismaMock.user.update.mockResolvedValue({} as any);
             prismaMock.session.updateMany.mockResolvedValue({ count: 0 } as any);
-            prismaMock.refreshToken.deleteMany.mockResolvedValue({ count: 0 } as any);
+            prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 0 } as any);
         });
 
         it("returns undefined on success", async () => {
@@ -225,11 +225,14 @@ describe("changePassword", () => {
         it("revokes all refresh tokens for the user except the current session", async () => {
             await changePassword(baseProps);
 
-            expect(prismaMock.refreshToken.deleteMany).toHaveBeenCalledWith({
+            expect(prismaMock.refreshToken.deleteMany).not.toHaveBeenCalled();
+            expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
                 where: {
                     userId: mockUserId,
+                    status: "active",
                     NOT: { sessionId: mockSessionId },
                 },
+                data: { status: "revoked", revokedReason: "PASSWORD_CHANGE", revokedAt: expect.any(Date) },
             });
         });
 
@@ -238,8 +241,9 @@ describe("changePassword", () => {
 
             await changePassword(baseProps);
 
-            expect(prismaMock.refreshToken.deleteMany).toHaveBeenCalledWith({
-                where: { userId: mockUserId },
+            expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+                where: { userId: mockUserId, status: "active" },
+                data: { status: "revoked", revokedReason: "PASSWORD_CHANGE", revokedAt: expect.any(Date) },
             });
         });
 

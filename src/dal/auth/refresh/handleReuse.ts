@@ -1,115 +1,107 @@
-import { AuthenticationException, AuthenticationExceptionData } from "@/errors/Authentication";
-import dayjs from "@/lib/dayjs";
-import { prisma } from "@/lib/db";
-import { sendTokenReuseDetectedEmail } from "@/lib/email/tokenReuseDetected";
-import { UserAgent, userAgentFamilyChanged } from "../helper";
+import { DbTransactionClient, prisma } from "@/lib/db";
+import { sendRefreshTokenReuseConfirmedEmail } from "@/lib/email/refreshTokenReuseConfirmed";
+import { revokedTokenData } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
-import { isRedisAvailable } from "../redis";
-import { DBRefreshToken } from "./refreshAccessToken";
+import { RefreshContext, RefreshRefusal, unauthorized } from "./types";
+
+export type SuccessorState = {
+    id: string;
+    status: "active" | "rotated" | "replaced" | "revoked";
+    usedAt: Date | null;
+};
 
 type HandleRefreshTokenReuseProps = {
-    token: DBRefreshToken;
-    ipAddress: string;
-    agent: UserAgent;
-    logData: AuthenticationExceptionData;
-}
-export const handleRefreshTokenReuse = async ({ token, ipAddress, agent, logData }: HandleRefreshTokenReuseProps): Promise<void> => {
-    if (!token.usedAt || !token.usedIpAddress || !token.usedUserAgent) {
-        throw new AuthenticationException(
-            "Refresh token reuse detected but no previous usage data found",
-            "AuthenticationFailed",
-            LogDebugLevel.CRITICAL,
-            logData
+    ctx: RefreshContext;
+    /** current successor of the presented rotated token (replaced successors skipped), null if there is none */
+    successor: SuccessorState | null;
+};
+/**
+ * Reuse decision (#494) for a rotated token that is presented again outside the grace window, or with its
+ * matching key after the successor was no longer unused.
+ *
+ * - Successor already used for a refresh → REUSE CONFIRMED: every token of the family and the session are revoked
+ *   (REUSE_DETECTED), AUDIT CRITICAL, developer email once per family (after the commit, not awaited).
+ * - Otherwise → REUSE SUSPECTED: the active tokens of the family and the session are revoked quietly
+ *   (REUSE_SUSPECTED), AUDIT WARNING, no email. Covers a lost response, a reload or a browser crash.
+ *   Rotated tokens stay rotated: presenting the old token again stays "suspected", only a token revoked as
+ *   REUSE_SUSPECTED (the second holder's successor) escalates, see `escalateSuspectedReuse`.
+ *
+ * No email to the user in either case.
+ */
+export const handleRefreshTokenReuse = async ({ ctx, successor }: HandleRefreshTokenReuseProps): Promise<RefreshRefusal> => {
+    const { token, now } = ctx;
+    if (successor?.usedAt) {
+        await markFamilyReuseDetected(ctx, "successorUsed");
+        return unauthorized(LogDebugLevel.CRITICAL,
+            `Refresh token reuse confirmed: rotated token presented, its successor was already used for a refresh at ${successor.usedAt.toISOString()}. `
+            + `Token family ${token.tokenFamilyId} and session revoked`
         );
     }
 
-    const clientChanged = userAgentFamilyChanged(token.usedUserAgent, agent);
-    const ipChanged = token.usedIpAddress !== ipAddress;
-    const timeSinceUse = Math.abs(dayjs().diff(dayjs(token.usedAt), 'milliseconds'));
-
-    // SCENARIO 1: Network retry without Redis (defense in depth)
-    // Only fires if both frontend lock AND Redis idempotency failed
-    if (!isRedisAvailable() &&
-        !clientChanged &&
-        !ipChanged &&
-        timeSinceUse < 100) {
-        // Inform developers but don't spook users
-        await sendTokenReuseDetectedEmail(token.userId, false); // sendUserEmail=false
-
-        throw new AuthenticationException(
-            "Token already used (possible network retry - Redis unavailable)",
-            "AuthenticationFailed",
-            LogDebugLevel.WARNING,
-            logData
-        );
-    }
-
-    // SCENARIO 2: Different IP (token in two locations = definite attack)
-    if (ipChanged) {
-        // Revoke device + all sessions
-        await prisma.refreshToken.updateMany({
-            where: { deviceId: token.deviceId, status: "active" },
-            data: { status: "revoked" }
+    await prisma.$transaction(async (tx) => {
+        await tx.refreshToken.updateMany({
+            where: { tokenFamilyId: token.tokenFamilyId, status: "active" },
+            data: revokedTokenData("REUSE_SUSPECTED", now),
         });
-        await prisma.session.updateMany({
-            where: { deviceId: token.deviceId, valid: true },
-            data: { valid: false }
+        await tx.session.updateMany({
+            where: { id: token.sessionId, valid: true },
+            data: { valid: false },
         });
-
-        // Alert BOTH developers and user (high certainty)
-        await sendTokenReuseDetectedEmail(token.userId, true); // sendUserEmail=true
-
-        throw new AuthenticationException(
-            "Refresh token reuse detected - Different IP address",
-            "RefreshTokenReuseDetected",
-            LogDebugLevel.CRITICAL,
-            logData
-        );
-    }
-
-    // SCENARIO 3: Different client (browser / OS / device type changed = likely attack)
-    if (clientChanged) {
-        // Revoke device + all sessions
-        await prisma.refreshToken.updateMany({
-            where: { deviceId: token.deviceId, status: "active" },
-            data: { status: "revoked" }
-        });
-        await prisma.session.updateMany({
-            where: { deviceId: token.deviceId, valid: true },
-            data: { valid: false }
-        });
-
-        // Alert BOTH developers and user (high certainty)
-        await sendTokenReuseDetectedEmail(token.userId, true); // sendUserEmail=true
-
-        throw new AuthenticationException(
-            "Refresh token reuse detected - Different browser, OS or device type",
-            "RefreshTokenReuseDetected",
-            LogDebugLevel.CRITICAL,
-            logData
-        );
-    }
-
-    // SCENARIO 4: Same device + Same IP + Slow (>100ms = suspicious but not certain)
-    // Revoke token family only (this device session chain)
-    await prisma.refreshToken.updateMany({
-        where: { tokenFamilyId: token.tokenFamilyId, status: "active" },
-        data: { status: "revoked" }
     });
-    await prisma.session.updateMany({
-        where: {
-            refreshTokens: { some: { tokenFamilyId: token.tokenFamilyId } }
-        },
-        data: { valid: false }
-    });
-
-    // Alert developers only (not certain enough to alarm user)
-    await sendTokenReuseDetectedEmail(token.userId, false); // sendUserEmail=false
-
-    throw new AuthenticationException(
-        "Refresh token reuse detected - Token family revoked",
-        "RefreshTokenReuseDetected",
-        LogDebugLevel.CRITICAL,
-        logData
+    return unauthorized(LogDebugLevel.WARNING,
+        `Refresh token reuse suspected: rotated token presented, its successor was not used yet (lost response, reload, crash or a racing thief). `
+        + `Token family ${token.tokenFamilyId} and session revoked quietly`
     );
 }
+
+/**
+ * Escalation (#494): a token revoked as REUSE_SUSPECTED is presented, so the second holder of the chain showed up.
+ * The family becomes REUSE_DETECTED, AUDIT CRITICAL, developer email once per family.
+ */
+export const escalateSuspectedReuse = async (ctx: RefreshContext): Promise<RefreshRefusal> => {
+    await markFamilyReuseDetected(ctx, "escalation");
+    return unauthorized(LogDebugLevel.CRITICAL,
+        `Refresh token reuse confirmed (escalation): token of family ${ctx.token.tokenFamilyId} revoked as REUSE_SUSPECTED was presented. `
+        + "Token family and session revoked"
+    );
+}
+
+/**
+ * Revokes every token of the family that is not revoked yet and upgrades REUSE_SUSPECTED to REUSE_DETECTED,
+ * ends the session and sends the developer email if the family was not flagged as REUSE_DETECTED before.
+ * The family rows are locked first, so parallel requests send at most one email.
+ */
+const markFamilyReuseDetected = async (ctx: RefreshContext, trigger: "successorUsed" | "escalation") => {
+    const { token, now } = ctx;
+    const newlyDetected = await prisma.$transaction(async (tx) => {
+        await lockFamily(tx, token.tokenFamilyId);
+        const alreadyDetected = await tx.refreshToken.count({
+            where: { tokenFamilyId: token.tokenFamilyId, revokedReason: "REUSE_DETECTED" },
+        });
+        await tx.refreshToken.updateMany({
+            where: { tokenFamilyId: token.tokenFamilyId, revokedReason: "REUSE_SUSPECTED" },
+            data: { revokedReason: "REUSE_DETECTED" },
+        });
+        await tx.refreshToken.updateMany({
+            where: { tokenFamilyId: token.tokenFamilyId, status: { not: "revoked" } },
+            data: revokedTokenData("REUSE_DETECTED", now),
+        });
+        await tx.session.updateMany({
+            where: { id: token.sessionId, valid: true },
+            data: { valid: false },
+        });
+        return alreadyDetected === 0;
+    });
+
+    if (newlyDetected) {
+        void sendRefreshTokenReuseConfirmedEmail({
+            userId: token.userId,
+            tokenFamilyId: token.tokenFamilyId,
+            trigger,
+            detectedAt: now,
+        }).catch((error) => console.error("markFamilyReuseDetected: failed to send the developer email", error));
+    }
+}
+
+const lockFamily = (tx: DbTransactionClient, tokenFamilyId: string) =>
+    tx.$queryRaw`SELECT id FROM "authentication"."refresh_token" WHERE "tokenFamilyId" = ${tokenFamilyId} FOR UPDATE`;

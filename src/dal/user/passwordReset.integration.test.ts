@@ -93,7 +93,7 @@ describe("<User> adminTriggerPasswordReset", () => {
             where: { userId: userIds[1] },
         });
         expect(tokens.length).toBeGreaterThan(0);
-        expect(tokens.every((t) => t.status === "revoked")).toBe(true);
+        expect(tokens.every((t) => t.status === "revoked" && t.revokedReason === "PASSWORD_RESET" && t.revokedAt)).toBe(true);
     });
 
     it("invalidates all valid sessions for the target user", async () => {

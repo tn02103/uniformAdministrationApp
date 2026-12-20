@@ -1,23 +1,31 @@
 "use server";
 
-import { AuthenticationException, AuthenticationExceptionData } from "@/errors/Authentication";
+import { AuthenticationExceptionData } from "@/errors/Authentication";
+import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
 import { getIronSession } from "@/lib/ironSession";
-import { Prisma } from "@/prisma/client";
+import { RefreshRequestHeadersSchema } from "@/zod/auth";
 import { cookies, headers } from "next/headers";
 import { userAgent } from "next/server";
 import { AuthConfig } from "../config";
-import { calculateRefreshTokenEOL, getDeviceAccountFromCookies, getIPAddress, logSecurityAuditEntry, type UserAgent } from "../helper";
-import { issueNewAccessToken, issueNewRefreshToken, sha256Hex } from "../helper.tokens";
+import { deviceSecretMatches, getDeviceAccountFromCookies, getIPAddress, logSecurityAuditEntry, sha256HashMatches, type UserAgent } from "../helper";
+import {
+    __unsecuredReissueRefreshToken,
+    __unsecuredRotateRefreshToken,
+    clearRefreshTokenCookie,
+    getDbNow,
+    isSerializationFailure,
+    issueNewAccessToken,
+    IssuedRefreshToken,
+    RotationResult,
+    setRefreshTokenCookie,
+    sha256Hex,
+} from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 import { createRateLimiter } from "../rateLimiter";
-import { verifyRefreshToken } from "./verifyRefreshToken";
-import { releaseLock, storeCachedResult, tryAcquireLockWithPolling, type CachedRefreshData } from "./idempotency.redis";
-
-type RefreshResponse = {
-    status: number;
-    message: string;
-}
+import { escalateSuspectedReuse, handleRefreshTokenReuse, SuccessorState } from "./handleReuse";
+import { dbRefreshTokenArgs, RefreshContext, RefreshRefusal, RefreshResponse, unauthorized } from "./types";
+import { verifyIssuanceGate } from "./verifyRefreshToken";
 
 const ipLimiter = createRateLimiter({
     keyPrefix: "refresh_ip",
@@ -25,228 +33,290 @@ const ipLimiter = createRateLimiter({
     duration: 60 * 15, // reset after 15 minutes
 });
 
-
-const consumeIpLimiter = async (ipAddress: string, points: number, userAgent: UserAgent, deviceId?: string) => {
+/** Failed refreshes cost points of the IP limit: missing cookie 2, unknown token 5, failed check 1 */
+const consumeIpLimiter = async (ipAddress: string, points: number, agent: UserAgent, deviceId?: string) => {
+    const logLimitReached = () => logSecurityAuditEntry({
+        success: false,
+        ipAddress,
+        details: "IP limit reached: IP temporarily blocked due to too many failed refresh attempts",
+        action: "REFRESH_ACCESS_TOKEN",
+        userAgent: agent,
+        deviceId,
+        debugLevel: LogDebugLevel.WARNING,
+    });
+    // once per window: afterwards the limit check answers 429 before anything is consumed
     return ipLimiter.consume(ipAddress, points)
-        .then((limit) => {
-            if (limit.remainingPoints <= 0) {
-                logSecurityAuditEntry({
-                    success: false,
-                    ipAddress,
-                    details: "IP temporarily blocked due to too many failed login attempts",
-                    action: "REFRESH_ACCESS_TOKEN",
-                    userAgent,
-                    deviceId,
-                    debugLevel: LogDebugLevel.CRITICAL
-                });
-            }
-        }).catch(() =>
-            logSecurityAuditEntry({
-                ipAddress,
-                success: false,
-                details: "IP temporarily blocked due to too many failed login attempts",
-                action: "REFRESH_ACCESS_TOKEN",
-                userAgent,
-                deviceId,
-                debugLevel: LogDebugLevel.CRITICAL
-            })
-        );
+        .then(async (limit) => {
+            if (limit.remainingPoints <= 0) await logLimitReached();
+        })
+        .catch(logLimitReached);
 }
 
+/**
+ * Handles POST /api/auth/refresh: rotates the refresh token and issues a new access token (#494).
+ *
+ * 1. IP limit (#510) → 429
+ * 2. Lookup by sha256(cookie). Unknown → cookies cleared, 401
+ * 3. Device check: device cookie matches the token's device, user and device secret (#752). Otherwise 401, nothing revoked
+ * 4. Token status: revoked / replaced / expired → 401 (REUSE_SUSPECTED → escalation); active → issuance gate → rotation;
+ *    rotated → key retry (re-issue, 409 SUPERSEDED, 401 outside the limits), 409 RETRY inside the grace window or reuse decision
+ *
+ * Cookie and access token are set only after the commit. A successful refresh is not audit-logged (Session.lastUsedAt only).
+ * @returns the HTTP status and message for the client; 409 carries the code RETRY or SUPERSEDED
+ */
 export const refreshToken = async (): Promise<RefreshResponse> => {
     const headerList = await headers();
     const cookieList = await cookies();
-    const userAgentStructure = { headers: headerList };
-    const agent: UserAgent = userAgent(userAgentStructure);
+    const agent: UserAgent = userAgent({ headers: headerList });
     const ipAddress = getIPAddress(headerList);
-    const refreshTokenCookie = cookieList.get(AuthConfig.refreshTokenCookie);
+    const requestLog: AuthenticationExceptionData = { ipAddress, userAgent: agent };
+
+    const parsedHeaders = RefreshRequestHeadersSchema.safeParse({
+        idempotencyKey: headerList.get("x-idempotency-key"),
+        attempt: headerList.get("x-refresh-attempt"),
+    });
+    if (!parsedHeaders.success) {
+        return { status: 400, message: "Invalid refresh request" };
+    }
+    const { idempotencyKey, attempt } = parsedHeaders.data;
+
+    // ##### 1. IP LIMIT #####
+    const limit = await ipLimiter.get(ipAddress);
+    if (limit && limit.remainingPoints <= 0) {
+        return { status: 429, message: "Too many requests. Try again later." };
+    }
+
+    // ##### 2. LOOKUP BY HASH #####
+    const cookieValue = cookieList.get(AuthConfig.refreshTokenCookie)?.value;
+    if (!cookieValue) {
+        await consumeIpLimiter(ipAddress, 2, agent);
+        return refuse(requestLog, unauthorized(LogDebugLevel.INFO, "Refresh token cookie is missing"));
+    }
+    const token = await prisma.refreshToken.findUnique({
+        where: { token: sha256Hex(cookieValue) },
+        ...dbRefreshTokenArgs,
+    });
+    if (!token) {
+        await consumeIpLimiter(ipAddress, 5, agent);
+        clearRefreshTokenCookie(cookieList);
+        return refuse(requestLog, unauthorized(LogDebugLevel.INFO, "Refresh token unknown (old cookie)"));
+    }
+    const logData: AuthenticationExceptionData = {
+        ...requestLog,
+        userId: token.userId,
+        organisationId: token.user.organisationId,
+        deviceId: token.deviceId,
+    };
+
+    // ##### 3. DEVICE CHECK #####
+    // A device is bound to (browser, user): deviceId, userId and device secret must all match. Nothing is revoked:
+    // without the matching device cookie the request does not come from the token's browser.
     const { accountCookie } = getDeviceAccountFromCookies({ cookieList });
     const account = accountCookie?.lastUsed;
-    const idempotencyKey = headerList.get('x-idempotency-key');
-
-    if (!ipAddress) {
-        console.warn("RefreshAccessToken: IP Address is required and was not provided");
-        return { status: 400, message: "IP Address is required" };
+    if (!account
+        || account.deviceId !== token.deviceId
+        || account.userId !== token.userId
+        || account.organisationId !== token.user.organisationId
+        || token.device.userId !== token.userId
+        || !token.device.valid
+        || !deviceSecretMatches(account.deviceSecret, token.device.secretHash)) {
+        await consumeIpLimiter(ipAddress, 1, agent, token.deviceId);
+        return refuse(logData, unauthorized(LogDebugLevel.WARNING,
+            "Device validation failed: the device cookie does not match the device, user or device secret of the refresh token (stolen cookie?)"
+        ));
     }
 
-    // ===== REDIS LOCK ACQUISITION WITH POLLING =====
-    let lockAcquired = false;
-    if (idempotencyKey) {
-        const lockResult = await tryAcquireLockWithPolling(
-            idempotencyKey,
-            ipAddress,
-            agent,
-            refreshTokenCookie?.value,
-            cookieList
-        );
-
-        if (!lockResult.lockAcquired) {
-            // Another request processed this, return cached response
-            return lockResult.cachedResponse;
-        }
-
-        // Lock acquired successfully
-        lockAcquired = true;
-        console.debug('Lock acquired, processing token refresh');
-    }
-
-    try {
-        // ===== EXISTING VALIDATION LOGIC =====
-        const limit = await ipLimiter.get(ipAddress);
-        if (limit && limit.remainingPoints <= 0) {
-            console.warn("IP temporarily blocked due to too many failed login attempts", ipAddress);
-            return { status: 429, message: "Too many requests. Try again later." };
-        }
-        const logData: AuthenticationExceptionData = {
-            ipAddress,
-            userAgent: agent,
-            organisationId: account?.organisationId,
-            deviceId: account?.deviceId,
-        }
-
-        // ##### Get Refresh Token from Cookie####
-        if (!refreshTokenCookie) {
-            await consumeIpLimiter(ipAddress, 2, agent, account?.deviceId);
-            throw new AuthenticationException("Refresh token cookie is missing", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
-        }
-
-        if (!account) {
-            await consumeIpLimiter(ipAddress, 2, agent);
-            throw new AuthenticationException("Account from AccountCookie is missing", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
-        }
-
-        const dbToken = await prisma.refreshToken.findFirst({
-            where: {
-                deviceId: account.deviceId,
-                userId: account.userId,
-                status: "active",
-            },
-            ...dbTokenInclude,
-        });
-        if (!dbToken) {
-            await consumeIpLimiter(ipAddress, 5, agent, account?.deviceId);
-            throw new AuthenticationException("Refresh token not found in database", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
-        }
-
-        // ##### AUTHORIZE User ####
-        await verifyRefreshToken({
-            dbToken,
-            agent,
-            ipAddress: ipAddress ?? "unknown",
-            sendToken: refreshTokenCookie.value,
-            cookieList,
-            account,
-            logData,
-        }).catch(async (e) => {
-            await consumeIpLimiter(ipAddress, 1, agent);
-            throw e;
-        });
-
-        // ##### ISSUE NEW TOKENS ####
-        // The session lifetime is fixed at login: the new token ends at min(absoluteEOL, now + idle timeout) (#509).
-        // A successful refresh is not audit-logged (Session.lastUsedAt only).
-        const endOfLife = calculateRefreshTokenEOL(dbToken.session);
-        const newRefreshToken = await issueNewRefreshToken({
-            cookieList,
-            userId: dbToken.userId,
-            usedRefreshTokenId: dbToken.id,
-            deviceId: dbToken.deviceId,
-            ipAddress,
-            endOfLife,
-            userAgent: agent,
-            logData,
-            mode: "refresh",
-            sessionId: dbToken.sessionId,
-        });
-        
-        await issueNewAccessToken({
-            ironSession: await getIronSession(),
-            user: dbToken.user,
-            organisation: dbToken.user.organisation,
-            sessionId: dbToken.sessionId,
-            deviceId: dbToken.deviceId,
-        });
-
-        const response: RefreshResponse = {
-            status: 200,
-            message: "Tokens refreshed successfully"
-        };
-
-        // ===== STORE METADATA WITH RESPONSE =====
-        if (idempotencyKey && lockAcquired) {
-            const cacheData: CachedRefreshData = {
-                response,
-                metadata: {
-                    ipAddress,
-                    userAgent: JSON.stringify(agent),
-                    oldRefreshTokenHash: sha256Hex(refreshTokenCookie.value),
-                    cookieExpiry: endOfLife.toISOString(),
-                    newRefreshTokenPlaintext: newRefreshToken,
-                }
-            };
-
-            await storeCachedResult(idempotencyKey, cacheData);
-            await releaseLock(idempotencyKey);
-        }
-
-        return response;
-    } catch (error) {
-        // ===== RELEASE LOCK ON ERROR =====
-        if (idempotencyKey && lockAcquired) {
-            await releaseLock(idempotencyKey);
-            console.debug('Released lock after error');
-        }
-        if (error instanceof AuthenticationException) {
-            await logSecurityAuditEntry({
-                ...error.data,
-                success: false,
-                debugLevel: error.debugLevel,
-                action: "REFRESH_ACCESS_TOKEN",
-                details: error.message,
-            });
-
-            if (error.exceptionType === "AuthenticationFailed") {
-                const session = await getIronSession();
-                session.destroy();
-            } else if (error.exceptionType === "RefreshTokenReuseDetected") {
-                if (error.debugLevel === LogDebugLevel.CRITICAL) {
-                    const session = await getIronSession();
-                    session.destroy();
-                }
-            }
-
-            switch (error.exceptionType) {
-                case "AuthenticationFailed":
-                    return {
-                        status: 401,
-                        message: "Authentication failed"
-                    };
-                default:
-                    return {
-                        status: 500,
-                        message: "An unknown error occurred"
-                    };
-            }
-        } else {
-            console.error("Error refreshing access token:", error);
-            return { status: 500, message: "Unknown error occurred" };
-        }
+    const ctx: RefreshContext = {
+        token,
+        agent,
+        ipAddress,
+        cookieList,
+        logData,
+        idempotencyKey,
+        attempt,
+        now: await getDbNow(),
     };
+    try {
+        return await handleTokenStatus(ctx, 0);
+    } catch (error) {
+        if (isSerializationFailure(error)) {
+            return refuse(logData, {
+                response: { status: 503, message: "Service temporarily unavailable. Try again." },
+                debugLevel: LogDebugLevel.WARNING,
+                details: "Refresh token transaction still failing after the retry (serialization failure)",
+            });
+        }
+        throw error;
+    }
 };
 
-const dbTokenInclude = {
-    include: {
-        // the nested omit keeps the payload type in line with the global omit (GetPayload does not know it)
-        user: {
-            include: {
-                organisation: true
-            },
-            omit: { password: true },
-        },
-        // device secret and token hash are needed to verify the refresh request
-        device: { omit: { secretHash: false } },
-        session: true,
-    },
-    omit: { token: false },
-} satisfies Prisma.RefreshTokenFindFirstArgs;
-export type DBRefreshToken = Prisma.RefreshTokenGetPayload<typeof dbTokenInclude>;
+// ##### 4. TOKEN STATUS #####
+/** `depth` counts re-reads after a concurrent change; a second concurrent change answers 503 (the client retries) */
+const handleTokenStatus = async (ctx: RefreshContext, depth: number): Promise<RefreshResponse> => {
+    const { token, now } = ctx;
+    if (token.status === "revoked") {
+        if (token.revokedReason === "REUSE_SUSPECTED") {
+            return refuse(ctx.logData, await escalateSuspectedReuse(ctx));
+        }
+        return refuse(ctx.logData, unauthorized(LogDebugLevel.INFO, `Refresh token has been revoked (${token.revokedReason ?? "no reason recorded"})`));
+    }
+    if (token.status === "replaced") {
+        return refuse(ctx.logData, unauthorized(LogDebugLevel.INFO, "Refresh token was replaced by a key retry (late cookie of a lost response)"));
+    }
+    if (!dayjs(now).isBefore(token.endOfLife)) {
+        return refuse(ctx.logData, unauthorized(LogDebugLevel.INFO,
+            `Refresh token expired (session idle): the token expired ${dayjs(now).diff(token.endOfLife, 'seconds')} seconds ago`
+        ));
+    }
+    if (token.status === "active") {
+        return rotate(ctx, depth);
+    }
+    return handleRotatedToken(ctx, depth);
+}
+
+const rotate = async (ctx: RefreshContext, depth: number): Promise<RefreshResponse> => {
+    const gateRefusal = await verifyIssuanceGate(ctx);
+    if (gateRefusal) {
+        return refuse(ctx.logData, gateRefusal);
+    }
+
+    const result = await __unsecuredRotateRefreshToken({
+        token: ctx.token,
+        keyHash: ctx.idempotencyKey ? sha256Hex(ctx.idempotencyKey) : null,
+        attempt: ctx.attempt,
+        ipAddress: ctx.ipAddress,
+        userAgent: ctx.agent,
+    });
+    return handleIssueResult(ctx, result, depth);
+}
+
+/** Rotated token: key retry, grace window or reuse decision */
+const handleRotatedToken = async (ctx: RefreshContext, depth: number): Promise<RefreshResponse> => {
+    const { token, now, idempotencyKey, attempt } = ctx;
+    const { graceWindowSeconds, keyRetryWindowSeconds, maxAttemptsPerKey } = AuthConfig.refresh;
+    const secondsSinceRotation = dayjs(now).diff(token.usedAt ?? token.issuedAt, "milliseconds") / 1000;
+    const keyMatches = !!idempotencyKey && !!token.rotationKeyHash && sha256HashMatches(idempotencyKey, token.rotationKeyHash);
+
+    if (!keyMatches || attempt === null) {
+        if (secondsSinceRotation < graceWindowSeconds) {
+            return refuse(ctx.logData, {
+                response: { status: 409, message: "Refresh already in progress. Retry.", code: "RETRY" },
+                debugLevel: LogDebugLevel.INFO,
+                details: "Grace window hit: rotated token presented again without its key (parallel refresh)",
+            });
+        }
+        return refuse(ctx.logData, await handleRefreshTokenReuse({ ctx, successor: await findCurrentSuccessor(token.id) }));
+    }
+
+    // ##### KEY RETRY #####
+    if (token.rotationAttempt !== null && attempt <= token.rotationAttempt) {
+        return superseded(ctx);
+    }
+    const successor = await findCurrentSuccessor(token.id);
+    if (!successor || successor.status !== "active" || successor.usedAt) {
+        return refuse(ctx.logData, await handleRefreshTokenReuse({ ctx, successor }));
+    }
+    if (secondsSinceRotation > keyRetryWindowSeconds || attempt > maxAttemptsPerKey) {
+        return refuse(ctx.logData, unauthorized(LogDebugLevel.INFO,
+            `Key retry outside the limits: rotated ${Math.round(secondsSinceRotation)} seconds ago (window ${keyRetryWindowSeconds}), `
+            + `attempt ${attempt} (max ${maxAttemptsPerKey}). Nothing revoked`
+        ));
+    }
+
+    const gateRefusal = await verifyIssuanceGate(ctx);
+    if (gateRefusal) {
+        return refuse(ctx.logData, gateRefusal);
+    }
+    const result = await __unsecuredReissueRefreshToken({
+        token,
+        successorId: successor.id,
+        attempt,
+        ipAddress: ctx.ipAddress,
+    });
+    return handleIssueResult(ctx, result, depth);
+}
+
+const handleIssueResult = async (ctx: RefreshContext, result: RotationResult, depth: number): Promise<RefreshResponse> => {
+    switch (result.outcome) {
+        case "issued":
+            return finishRefresh(ctx, result);
+        case "sessionInvalid":
+            return refuse(ctx.logData, unauthorized(LogDebugLevel.INFO, "Session has been revoked (re-read in the rotation transaction)"));
+        case "superseded":
+            return superseded(ctx);
+        case "notActive":
+        case "successorChanged": {
+            // changed between the read and the transaction: re-read the token and handle it again (it is rotated now)
+            const token = depth === 0
+                ? await prisma.refreshToken.findUnique({ where: { id: ctx.token.id }, ...dbRefreshTokenArgs })
+                : null;
+            if (!token) {
+                return refuse(ctx.logData, {
+                    response: { status: 503, message: "Service temporarily unavailable. Try again." },
+                    debugLevel: LogDebugLevel.WARNING,
+                    details: "Refresh token changed concurrently more than once during the refresh",
+                });
+            }
+            return handleTokenStatus({ ...ctx, token, now: await getDbNow() }, depth + 1);
+        }
+    }
+}
+
+/** After the commit: refresh cookie, new access token (iron-session) and Session.lastUsedAt. Not audit-logged. */
+const finishRefresh = async (ctx: RefreshContext, issued: IssuedRefreshToken): Promise<RefreshResponse> => {
+    const { token, cookieList } = ctx;
+    setRefreshTokenCookie(cookieList, issued.refreshToken, issued.endOfLife);
+    await issueNewAccessToken({
+        ironSession: await getIronSession(),
+        user: token.user,
+        organisation: token.user.organisation,
+        sessionId: token.sessionId,
+        deviceId: token.deviceId,
+    });
+    await prisma.session.updateMany({
+        where: { id: token.sessionId },
+        data: { lastUsedAt: issued.now },
+    });
+    return { status: 200, message: "Tokens refreshed successfully" };
+}
+
+const superseded = (ctx: RefreshContext) => refuse(ctx.logData, {
+    response: { status: 409, message: "A later attempt with this key already succeeded.", code: "SUPERSEDED" },
+    debugLevel: LogDebugLevel.INFO,
+    details: `Late request of an earlier attempt (attempt ${ctx.attempt}, rotation attempt ${ctx.token.rotationAttempt}): superseded, nothing issued or revoked`,
+});
+
+/**
+ * The successor that a key retry would replace: the token rotated from `tokenId`, skipping successors that were
+ * already replaced by an earlier key retry.
+ */
+const findCurrentSuccessor = async (tokenId: string): Promise<SuccessorState | null> => {
+    let currentId = tokenId;
+    for (let i = 0; i <= AuthConfig.refresh.maxAttemptsPerKey; i++) {
+        const successor = await prisma.refreshToken.findUnique({
+            where: { rotatedFromTokenId: currentId },
+            select: { id: true, status: true, usedAt: true },
+        });
+        if (!successor || successor.status !== "replaced") {
+            return successor;
+        }
+        currentId = successor.id;
+    }
+    return null;
+}
+
+/** Writes the audit entry; a 401 also ends the access token (iron-session) of this browser */
+const refuse = async (logData: AuthenticationExceptionData, refusal: RefreshRefusal): Promise<RefreshResponse> => {
+    await logSecurityAuditEntry({
+        ...logData,
+        success: false,
+        debugLevel: refusal.debugLevel,
+        action: "REFRESH_ACCESS_TOKEN",
+        details: refusal.details,
+    });
+    if (refusal.response.status === 401) {
+        const session = await getIronSession();
+        session.destroy();
+    }
+    return refusal.response;
+}

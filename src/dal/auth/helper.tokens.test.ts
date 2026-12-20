@@ -1,50 +1,17 @@
 /**
  * Unit Tests for Token Helper Functions
- * 
- * Tests token creation and rotation logic with mocked Prisma.
- * Validates atomic operations, transaction behavior, and error handling.
+ *
+ * Pure helpers and the retry logic of the Serializable transaction (mocked Prisma).
+ * Rotation and re-issue are covered by refresh/refreshAccessToken.integration.test.ts against a real database.
  */
 
-import { issueNewRefreshToken, issueNewAccessToken, sha256Hex } from './helper.tokens';
+import { issueNewAccessToken, isSerializationFailure, revokedTokenData, runSerializableTransaction, sha256Hex } from './helper.tokens';
 import { prisma } from '@/lib/db';
-import { AuthenticationException } from '@/errors/Authentication';
-import { LogDebugLevel } from './LogDebugLeve.enum';
-import { ReadonlyRequestCookies } from 'next/dist/server/web/spec-extension/adapters/request-cookies';
 import { AuthRole } from '@/lib/AuthRoles';
-import crypto from 'crypto';
 import { Mock } from 'vitest';
+import { AuthConfig } from './config';
 
-// Mock AuthConfig
-vi.mock('./config', () => ({
-    AuthConfig: {
-        refreshTokenCookie: 'refresh-token-cookie-name',
-    },
-}));
-
-// Mock crypto - must use factory function that doesn't reference external variables
-vi.mock('crypto', async (importOriginal) => {
-    const actualCrypto = await importOriginal<typeof import('crypto')>();
-    return {
-        ...actualCrypto,
-        randomBytes: vi.fn(),
-        randomUUID: vi.fn(),
-        default: {
-            ...actualCrypto,
-            randomBytes: vi.fn(),
-            randomUUID: vi.fn(),
-        }
-    };
-});
-
-// Get references to mocked functions
-const mockRandomBytes = vi.mocked(crypto.randomBytes);
-const mockRandomUUID = vi.mocked(crypto.randomUUID);
-
-const mockPrisma = vi.mocked(prisma);
-// Typed aliases for the refresh token mock functions (avoid repeated casting)
-const mockCreate = vi.mocked(prisma.refreshToken.create);
-const mockUpdate = vi.mocked(prisma.refreshToken.update);
-const mockUpdateMany = vi.mocked(prisma.refreshToken.updateMany);
+const mockTransaction = vi.mocked(prisma.$transaction);
 
 describe('sha256Hex', () => {
     it('should return consistent hex hash for same input', () => {
@@ -64,455 +31,79 @@ describe('sha256Hex', () => {
     });
 });
 
-describe('issueNewRefreshToken', () => {
-    const mockCookieSet = vi.fn();
-    const mockCookies = {
-        set: mockCookieSet,
-    } as unknown as ReadonlyRequestCookies;
-
-    const mockUserAgent = {
-        browser: { name: 'Chrome', version: '120', major: '120' },
-        device: { type: 'desktop', vendor: undefined, model: undefined },
-        os: { name: 'Windows', version: '10' },
-        engine: { name: 'Blink', version: '120' },
-        cpu: { architecture: 'amd64' },
-        ua: 'Mozilla/5.0...',
-        isBot: false,
-    };
-
-    const baseProps = {
-        cookieList: mockCookies,
-        userId: 'user-123',
-        deviceId: 'device-456',
-        sessionId: 'session-789',
-        ipAddress: '192.168.1.1',
-        logData: {
-            success: false,
-            ipAddress: '192.168.1.1',
-            details: 'test',
-            action: 'REFRESH_ACCESS_TOKEN' as const,
-            userAgent: mockUserAgent,
-        }
-    };
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-        
-        // Wire up $transaction to pass the prisma mock as the client —
-        // setup-dal-unit.ts does the same at module level, but this file
-        // has its own vi.mock('@/lib/db') override.
-         
-        mockPrisma.$transaction.mockImplementation(async (callback: any) => callback(prisma));
-
-        // Default DB mock return values
-        mockCreate.mockResolvedValue({} as any);
-        mockUpdateMany.mockResolvedValue({ count: 0 } as any);
-        mockUpdate.mockResolvedValue({
-            id: 'old-token-id',
-            tokenFamilyId: 'family-123',
-        } as any);
-
-        // Default crypto mocks
-        mockRandomBytes.mockReturnValue(Buffer.alloc(64, 'a') as any); // Exactly 64 bytes
-        mockRandomUUID.mockReturnValue('11111111-1111-1111-1111-111111111111');
+describe('revokedTokenData', () => {
+    it('records status, reason and time of the revocation', () => {
+        const at = new Date('2026-12-20T10:00:00Z');
+        expect(revokedTokenData('LOGOUT', at)).toEqual({ status: 'revoked', revokedReason: 'LOGOUT', revokedAt: at });
     });
 
-    describe('Mode: new', () => {
-        it('should create new token with new family ID', async () => {
+    it('defaults revokedAt to now', () => {
+        const before = Date.now();
+        const { revokedAt } = revokedTokenData('PASSWORD_CHANGE');
+        expect(revokedAt.getTime()).toBeGreaterThanOrEqual(before);
+    });
+});
 
-            const result = await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-            });
+describe('isSerializationFailure', () => {
+    it.each([
+        ['Prisma P2034', { code: 'P2034', message: 'Transaction failed due to a write conflict or a deadlock' }],
+        ['Postgres 40001 from the driver adapter', new Error('Error occurred during query execution: code 40001')],
+        ['Postgres message', new Error('could not serialize access due to read/write dependencies among transactions')],
+    ])('detects %s', (_, error) => {
+        expect(isSerializationFailure(error)).toBe(true);
+    });
 
-            expect(result).toBeTruthy();
-            expect(result).toHaveLength(86); // base64url of 64 bytes
-            expect(mockRandomUUID).toHaveBeenCalled();
-            expect(mockCreate).toHaveBeenCalledWith({
-                data: expect.objectContaining({
-                    userId: 'user-123',
-                    deviceId: 'device-456',
-                    tokenFamilyId: '11111111-1111-1111-1111-111111111111',
-                    rotatedFromTokenId: null,
-                    status: 'active',
-                })
-            });
-        });
+    it.each([
+        ['another Prisma error', { code: 'P2025', message: 'Record not found' }],
+        ['a plain error', new Error('boom')],
+        ['undefined', undefined],
+        ['a string', 'P2034'],
+    ])('ignores %s', (_, error) => {
+        expect(isSerializationFailure(error)).toBe(false);
+    });
+});
 
-        it('should revoke other active tokens for same device in new mode', async () => {
+describe('runSerializableTransaction', () => {
+    const serializationFailure = Object.assign(new Error('write conflict'), { code: 'P2034' });
 
-            await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-            });
+    afterEach(() => {
+        mockTransaction.mockReset();
+        // restore the default behaviour of the setup file: run the callback with the mocked client
+        mockTransaction.mockImplementation(((fn: (client: typeof prisma) => unknown) => fn(prisma)) as never);
+    });
 
-            expect(mockUpdateMany).toHaveBeenCalledWith({
-                where: {
-                    deviceId: 'device-456',
-                    userId: 'user-123',
-                    status: 'active',
-                    endOfLife: { gt: expect.any(Date) },
-                },
-                data: { status: 'revoked' }
-            });
-        });
+    it('runs the callback in a Serializable transaction with the configured timeout', async () => {
+        mockTransaction.mockResolvedValueOnce('result' as never);
 
-        it('should set cookie with correct options', async () => {
-
-            const customExpiry = new Date('2026-03-01');
-            await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-                endOfLife: customExpiry,
-            });
-
-            expect(mockCookieSet).toHaveBeenCalledWith(
-                expect.any(String),
-                expect.any(String),
-                expect.objectContaining({
-                    httpOnly: true,
-                    secure: true,
-                    sameSite: 'strict',
-                    expires: customExpiry,
-                    path: '/api/auth/refresh',
-                })
-            );
+        await expect(runSerializableTransaction(async () => 'result')).resolves.toBe('result');
+        expect(mockTransaction).toHaveBeenCalledWith(expect.any(Function), {
+            isolationLevel: 'Serializable',
+            timeout: AuthConfig.refresh.txTimeoutMs,
         });
     });
 
-    describe('Mode: refresh', () => {
-        const refreshProps = {
-            ...baseProps,
-            mode: 'refresh' as const,
-            usedRefreshTokenId: 'old-token-id',
-            userAgent: mockUserAgent,
-        };
+    it('retries once on a serialization failure (P2034)', async () => {
+        mockTransaction
+            .mockRejectedValueOnce(serializationFailure)
+            .mockResolvedValueOnce('second try' as never);
 
-        it('should mark old token as rotated atomically', async () => {
-
-            await issueNewRefreshToken(refreshProps);
-
-            expect(mockUpdate).toHaveBeenCalledWith({
-                where: {
-                    id: 'old-token-id',
-                    userId: 'user-123',
-                    status: 'active',
-                    usedAt: null, // Atomic check
-                },
-                data: {
-                    usedAt: expect.any(Date),
-                    usedIpAddress: '192.168.1.1',
-                    usedUserAgent: expect.any(String),
-                    status: 'rotated',
-                }
-            });
-        });
-
-        it('should preserve token family ID from old token', async () => {
-
-            mockUpdate.mockResolvedValue({ id: 'old-token-id', tokenFamilyId: 'family-abc-456' } as any);
-            await issueNewRefreshToken(refreshProps);
-
-            expect(mockCreate).toHaveBeenCalledWith({
-                data: expect.objectContaining({
-                    tokenFamilyId: 'family-abc-456',
-                    rotatedFromTokenId: 'old-token-id',
-                })
-            });
-        });
-
-        it('should throw RefreshTokenReuseDetected on P2025 error', async () => {
-            mockPrisma.$transaction.mockRejectedValue({
-                code: 'P2025',
-                message: 'Record not found'
-            });
-
-            await expect(issueNewRefreshToken(refreshProps)).rejects.toThrow(AuthenticationException);
-            await expect(issueNewRefreshToken(refreshProps)).rejects.toMatchObject({
-                exceptionType: 'RefreshTokenReuseDetected',
-                debugLevel: LogDebugLevel.CRITICAL,
-            });
-        });
-
-        it('should exclude current token when revoking others', async () => {
-
-            await issueNewRefreshToken(refreshProps);
-
-            expect(mockUpdateMany).toHaveBeenCalledWith({
-                where: expect.objectContaining({
-                    id: { not: 'old-token-id' }, // Exclude current token
-                }),
-                data: { status: 'revoked' }
-            });
-        });
+        await expect(runSerializableTransaction(async () => 'x')).resolves.toBe('second try');
+        expect(mockTransaction).toHaveBeenCalledTimes(1 + AuthConfig.refresh.txRetries);
     });
 
-    describe('Transaction Behavior', () => {
-        it('should use Serializable isolation level', async () => {
+    it('rethrows the serialization failure when the retry fails as well', async () => {
+        mockTransaction.mockRejectedValue(serializationFailure);
 
-            await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-            });
-
-            expect(mockPrisma.$transaction).toHaveBeenCalledWith(
-                expect.any(Function),
-                {
-                    isolationLevel: 'Serializable',
-                    timeout: 5000,
-                }
-            );
-        });
-
-        it('should set 5 second timeout', async () => {
-
-            await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-            });
-
-            const transactionOptions = mockPrisma.$transaction.mock.calls[0][1];
-            expect(transactionOptions).toEqual({
-                isolationLevel: 'Serializable',
-                timeout: 5000,
-            });
-        });
-
-        it('should rethrow non-P2025 errors', async () => {
-            const customError = new Error('Database connection failed');
-            mockPrisma.$transaction.mockRejectedValue(customError);
-
-            await expect(issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-            })).rejects.toThrow('Database connection failed');
-        });
+        await expect(runSerializableTransaction(async () => 'x')).rejects.toBe(serializationFailure);
+        expect(mockTransaction).toHaveBeenCalledTimes(1 + AuthConfig.refresh.txRetries);
     });
 
-    describe('Return Value', () => {
-        it('should return plaintext token that was created', async () => {
+    it('does not retry other errors', async () => {
+        const error = new Error('boom');
+        mockTransaction.mockRejectedValue(error);
 
-            mockRandomBytes.mockReturnValue(Buffer.from('a'.repeat(64)) as any);
-
-            const result = await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-            });
-
-            expect(typeof result).toBe('string');
-            expect(result.length).toBeGreaterThan(0);
-            
-            // Cookie should be set with same token
-            const cookieToken = mockCookieSet.mock.calls[0][1];
-            expect(cookieToken).toBe(result);
-        });
-    });
-
-    describe('Token Storage and Security', () => {
-        it('should store hashed token in database, not plaintext', async () => {
-
-            const result = await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-            });
-
-            // Verify the token stored in DB is a hash, not the plaintext
-            const createCall = mockCreate.mock.calls[0][0];
-            const storedToken = createCall.data.token;
-            
-            expect(storedToken).not.toBe(result); // Should NOT be plaintext
-            expect(storedToken).toBe(sha256Hex(result)); // Should be hash
-            expect(storedToken).toHaveLength(64); // SHA-256 = 64 hex chars
-        });
-
-        it('should use correct cookie name from AuthConfig', async () => {
-
-            await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-            });
-
-            expect(mockCookieSet).toHaveBeenCalledWith(
-                'refresh-token-cookie-name', // From AuthConfig
-                expect.any(String),
-                expect.any(Object)
-            );
-        });
-    });
-
-    describe('Default endOfLife behavior', () => {
-        beforeEach(() => {
-            vi.useFakeTimers();
-            vi.setSystemTime(new Date('2024-01-01T12:00:00.000Z'));
-        });
-
-        afterEach(() => {
-            vi.useRealTimers();
-        });
-
-        it('should default endOfLife to 3 days from now when not provided', async () => {
-
-            await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-                // endOfLife NOT provided
-            });
-
-            const createCall = mockCreate.mock.calls[0][0];
-            const storedEndOfLife = createCall.data.endOfLife;
-
-            const expectedDate = new Date('2024-01-04T12:00:00.000Z'); // 3 days later
-            expect((storedEndOfLife as Date).getTime()).toBe(expectedDate.getTime());
-        });
-
-        it('should use custom endOfLife when provided', async () => {
-
-            const customDate = new Date('2024-02-15T10:30:00.000Z');
-            await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-                endOfLife: customDate,
-            });
-
-            const createCall = mockCreate.mock.calls[0][0];
-            const storedEndOfLife = createCall.data.endOfLife;
-
-            expect((storedEndOfLife as Date).getTime()).toBe(customDate.getTime());
-        });
-    });
-
-    describe('Old token field verification (refresh mode)', () => {
-        const refreshProps = {
-            ...baseProps,
-            mode: 'refresh' as const,
-            usedRefreshTokenId: 'old-token-id',
-            userAgent: mockUserAgent,
-        };
-
-        beforeEach(() => {
-            vi.useFakeTimers();
-            vi.setSystemTime(new Date('2024-01-15T14:30:00.000Z'));
-        });
-
-        afterEach(() => {
-            vi.useRealTimers();
-        });
-
-        it('should set usedAt timestamp to current time', async () => {
-
-            await issueNewRefreshToken(refreshProps);
-
-            const updateCall = mockUpdate.mock.calls[0][0];
-            const usedAt = updateCall.data.usedAt;
-
-            expect(usedAt).toBeInstanceOf(Date);
-            expect((usedAt as Date).getTime()).toBe(new Date('2024-01-15T14:30:00.000Z').getTime());
-        });
-
-        it('should set usedIpAddress to provided IP address', async () => {
-
-            await issueNewRefreshToken(refreshProps);
-
-            const updateCall = mockUpdate.mock.calls[0][0];
-            expect(updateCall.data.usedIpAddress).toBe('192.168.1.1');
-        });
-
-        it('should serialize usedUserAgent as JSON string', async () => {
-
-            await issueNewRefreshToken(refreshProps);
-
-            const updateCall = mockUpdate.mock.calls[0][0];
-            const usedUserAgent = updateCall.data.usedUserAgent;
-
-            expect(typeof usedUserAgent).toBe('string');
-            expect(() => JSON.parse(usedUserAgent as string)).not.toThrow();
-            expect(JSON.parse(usedUserAgent as string)).toEqual(mockUserAgent);
-        });
-
-        it('should change status from "active" to "rotated"', async () => {
-
-            await issueNewRefreshToken(refreshProps);
-
-            const updateCall = mockUpdate.mock.calls[0][0];
-            
-            // Where clause checks it was "active"
-            expect(updateCall.where.status).toBe('active');
-            // Data sets it to "rotated"
-            expect(updateCall.data.status).toBe('rotated');
-        });
-    });
-
-    describe('Created token record validation', () => {
-        it('should set all required fields correctly in new mode', async () => {
-
-            const customEndOfLife = new Date('2024-02-01T00:00:00.000Z');
-            await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-                endOfLife: customEndOfLife,
-            });
-
-            const createCall = mockCreate.mock.calls[0][0];
-            const data = createCall.data;
-
-            expect(data.userId).toBe('user-123');
-            expect(data.deviceId).toBe('device-456');
-            expect(data.sessionId).toBe('session-789');
-            expect(data.issuerIpAddress).toBe('192.168.1.1');
-            expect(data.status).toBe('active');
-            expect(data.rotatedFromTokenId).toBeNull();
-            expect(data.endOfLife).toBe(customEndOfLife);
-            expect(data.tokenFamilyId).toBe('11111111-1111-1111-1111-111111111111'); // Mocked UUID
-        });
-
-        it('should set rotatedFromTokenId in refresh mode', async () => {
-
-            await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'refresh',
-                usedRefreshTokenId: 'old-token-id',
-                userAgent: mockUserAgent,
-            });
-
-            const createCall = mockCreate.mock.calls[0][0];
-            expect(createCall.data.rotatedFromTokenId).toBe('old-token-id');
-        });
-
-        it('should verify token is valid base64url format', async () => {
-
-            const result = await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-            });
-
-            // base64url should only contain: A-Z, a-z, 0-9, -, _
-            expect(result).toMatch(/^[A-Za-z0-9_-]+$/);
-            expect(result.length).toBeGreaterThan(0);
-        });
-    });
-
-    describe('Token revocation endOfLife filtering', () => {
-        beforeEach(() => {
-            vi.useFakeTimers();
-            vi.setSystemTime(new Date('2024-01-15T12:00:00.000Z'));
-        });
-
-        afterEach(() => {
-            vi.useRealTimers();
-        });
-
-        it('should only revoke tokens with endOfLife > now', async () => {
-
-            await issueNewRefreshToken({
-                ...baseProps,
-                mode: 'new',
-            });
-
-            const updateManyCall = mockUpdateMany.mock.calls[0][0];
-            expect(updateManyCall.where?.endOfLife).toEqual({
-                gt: new Date('2024-01-15T12:00:00.000Z')
-            });
-        });
+        await expect(runSerializableTransaction(async () => 'x')).rejects.toBe(error);
+        expect(mockTransaction).toHaveBeenCalledTimes(1);
     });
 });
 

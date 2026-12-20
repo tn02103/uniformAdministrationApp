@@ -185,8 +185,8 @@ describe("forcedChangePassword integration", () => {
 
             await forcedChangePassword({ newPassword: "NewPass1!" });
 
-            expect(await prisma.refreshToken.findUnique({ where: { id: currentTokenId } })).not.toBeNull();
-            expect(await prisma.refreshToken.findUnique({ where: { id: otherTokenId } })).toBeNull();
+            expect(await prisma.refreshToken.findUnique({ where: { id: currentTokenId } })).toMatchObject({ status: "active" });
+            expect(await prisma.refreshToken.findUnique({ where: { id: otherTokenId } })).toMatchObject({ status: "revoked", revokedReason: "PASSWORD_CHANGE" });
         });
 
         it("returns undefined on success", async () => {

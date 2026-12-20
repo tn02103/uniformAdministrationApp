@@ -136,7 +136,7 @@ describe("executePasswordReset", () => {
         await executePasswordReset(validInput);
         expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
             where: { userId: "user-456", status: "active" },
-            data: { status: "revoked" },
+            data: { status: "revoked", revokedReason: "PASSWORD_RESET", revokedAt: expect.any(Date) },
         });
     });
 
