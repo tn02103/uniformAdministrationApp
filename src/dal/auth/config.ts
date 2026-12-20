@@ -37,5 +37,14 @@ export const AuthConfig = {
         mfa: { idleDays: 30, absoluteDays: 90 },
         /** Users with role >= admin: absolute maximum capped at this many days */
         adminMaxAbsoluteDays: 30,
+        /**
+         * A session counts as inactive when it was not used (no refresh) for `cutoffMinutes`.
+         * An inactive session is only refreshed if at least `minRemainingMinutes` of its absolute lifetime remain,
+         * so a user who opens the app is not logged out a few minutes later in the middle of the work.
+         */
+        inactive: {
+            cutoffMinutes: 30,
+            minRemainingMinutes: 120,
+        },
     },
 };

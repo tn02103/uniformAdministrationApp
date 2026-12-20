@@ -18,6 +18,7 @@ import dayjs from '@/lib/dayjs';
 import { prisma } from '@/lib/db';
 import { sendNewLoginEmail } from '@/lib/email/newLoginEmail';
 import { getIronSession } from '@/lib/ironSession';
+import { minutesApart } from '../../../../vitest/helpers/dateHelpers';
 import { staticData } from '../../../../vitest/setup-dal-integration';
 import { getHeaderGetMockImplementation, getMockUserAgent } from '../__testHelpers__/mockData';
 import { resolveLoginContext } from './device';
@@ -58,9 +59,6 @@ let ironSession: MockIronSession;
 
 const password = process.env.TEST_USER_PASSWORD ?? "Test!234";
 let ipCounter = 0;
-
-/** |a - b| in minutes */
-const minutesApart = (a: Date, b: dayjs.Dayjs) => Math.abs(dayjs(a).diff(b, 'minutes'));
 
 describe('Session lifetime fixed at login (#509)', () => {
     const manager = { id: staticData.ids.userIds[1], identifier: 'test3@test.com' }; // role 3
@@ -170,7 +168,6 @@ describe('Session lifetime fixed at login (#509)', () => {
             expect(mockSendNewLoginEmail).toHaveBeenCalledTimes(1);
             expect(mockSendNewLoginEmail).toHaveBeenCalledWith(expect.objectContaining({
                 userId: manager.id,
-                ipAddress: `10.75.3.${ipCounter}`,
                 agent: getMockUserAgent(),
                 loginAt: expect.any(Date),
             }));

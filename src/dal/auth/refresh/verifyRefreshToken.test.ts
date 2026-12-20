@@ -21,6 +21,7 @@ import { deviceSecretMatches } from '../helper';
 import { isValid } from 'date-fns';
 import dayjs from 'dayjs';
 import { createMockAuthExceptionData } from '../__testHelpers__/mockFactories';
+import { AuthConfig } from '../config';
 import { authMockData, createMockDBToken, getCookieMockFactory, getMockUserAgent, mockUserAgentVariants } from '../__testHelpers__/mockData';
 import { prisma } from '@/lib/db';
 
@@ -385,11 +386,83 @@ describe('verifyRefreshToken - Unit Tests', () => {
             })).resolves.toBeUndefined();
         });
 
-        it('should pass when only a few minutes of lifetime remain', async () => {
+        it('should pass for an active session when only a few minutes of lifetime remain', async () => {
             const dbToken = createMockDBToken({
-                issuedAt: dayjs().subtract(2, 'days').toDate(),
                 endOfLife: dayjs().add(5, 'minutes').toDate(),
-                session: { absoluteEOL: dayjs().add(5, 'minutes').toDate() },
+                session: {
+                    absoluteEOL: dayjs().add(5, 'minutes').toDate(),
+                    lastUsedAt: dayjs().subtract(AuthConfig.session.inactive.cutoffMinutes - 5, 'minutes').toDate(),
+                },
+            });
+
+            await expect(verifyRefreshToken({
+                dbToken,
+                agent: mockAgent,
+                ipAddress: authMockData.ipAddress,
+                sendToken: 'sent-token',
+                cookieList: mockCookies,
+                account: mockAccount,
+                logData: mockLogData,
+            })).resolves.toBeUndefined();
+        });
+
+        it('should throw INFO exception for an inactive session with less than the minimum remaining lifetime', async () => {
+            const { cutoffMinutes, minRemainingMinutes } = AuthConfig.session.inactive;
+            const dbToken = createMockDBToken({
+                endOfLife: dayjs().add(minRemainingMinutes - 10, 'minutes').toDate(),
+                session: {
+                    absoluteEOL: dayjs().add(minRemainingMinutes - 10, 'minutes').toDate(),
+                    lastUsedAt: dayjs().subtract(cutoffMinutes + 5, 'minutes').toDate(),
+                },
+            });
+
+            await expect(
+                verifyRefreshToken({
+                dbToken,
+                agent: mockAgent,
+                ipAddress: authMockData.ipAddress,
+                sendToken: 'sent-token',
+                cookieList: mockCookies,
+                account: mockAccount,
+                logData: mockLogData,
+            })
+            ).rejects.toMatchObject({
+                message: expect.stringContaining('Session expired (inactive)'),
+                exceptionType: 'AuthenticationFailed',
+                debugLevel: LogDebugLevel.INFO,
+            });
+        });
+
+        it('should pass for an inactive session with more than the minimum remaining lifetime', async () => {
+            const { cutoffMinutes, minRemainingMinutes } = AuthConfig.session.inactive;
+            const dbToken = createMockDBToken({
+                endOfLife: dayjs().add(1, 'day').toDate(),
+                session: {
+                    absoluteEOL: dayjs().add(minRemainingMinutes + 10, 'minutes').toDate(),
+                    lastUsedAt: dayjs().subtract(cutoffMinutes + 5, 'minutes').toDate(),
+                },
+            });
+
+            await expect(verifyRefreshToken({
+                dbToken,
+                agent: mockAgent,
+                ipAddress: authMockData.ipAddress,
+                sendToken: 'sent-token',
+                cookieList: mockCookies,
+                account: mockAccount,
+                logData: mockLogData,
+            })).resolves.toBeUndefined();
+        });
+
+        it('should only use the absolute end of life for the inactive check, not the refresh token end of life', async () => {
+            // the new refresh token gets the full idle window, so a short token end of life does not matter
+            const { cutoffMinutes, minRemainingMinutes } = AuthConfig.session.inactive;
+            const dbToken = createMockDBToken({
+                endOfLife: dayjs().add(minRemainingMinutes - 10, 'minutes').toDate(),
+                session: {
+                    absoluteEOL: dayjs().add(20, 'days').toDate(),
+                    lastUsedAt: dayjs().subtract(cutoffMinutes + 5, 'minutes').toDate(),
+                },
             });
 
             await expect(verifyRefreshToken({

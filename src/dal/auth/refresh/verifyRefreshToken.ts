@@ -6,6 +6,7 @@ import dayjs from "dayjs";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { DBRefreshToken } from "./refreshAccessToken";
 import { deviceSecretMatches, DeviceIdsCookieAccount, UserAgent, userAgentFamilyChanged } from "../helper";
+import { AuthConfig } from "../config";
 import { sha256Hex } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 import { handleRefreshTokenReuse } from "./handleReuse";
@@ -24,6 +25,8 @@ type verificationsProp = {
  *
  * The session lifetime is fixed at login (#509): a refresh is refused once the session reached its absoluteEOL
  * or the refresh token expired (the session was idle longer than its idle timeout).
+ * An inactive session (not used for AuthConfig.session.inactive.cutoffMinutes) is only refreshed if at least
+ * AuthConfig.session.inactive.minRemainingMinutes of its absolute lifetime remain.
  * A pending forced password change (`changePasswordOnLogin`) does NOT block the refresh: it is enforced by genericSAValidator.
  * A refresh from a different client family (browser name or OS name differ from the login, see userAgentFamilyChanged)
  * ends the session: all cookies matched, so they were most likely copied to another client.
@@ -69,6 +72,19 @@ export const verifyRefreshToken = async (props: verificationsProp): Promise<void
     if (dayjs(dbToken.endOfLife).isBefore()) {
         throw new AuthenticationException(
             `Session expired (idle): the refresh token expired ${dayjs().diff(dbToken.endOfLife, 'seconds')} seconds ago`,
+            "AuthenticationFailed",
+            LogDebugLevel.INFO,
+            logData
+        );
+    }
+    // An inactive session needs enough remaining lifetime, otherwise it would expire shortly after the user started working.
+    // Only the absolute end of life can be close: the new refresh token gets the full idle window.
+    const { cutoffMinutes, minRemainingMinutes } = AuthConfig.session.inactive;
+    const isInactive = dayjs(dbToken.session.lastUsedAt).add(cutoffMinutes, "minutes").isBefore();
+    if (isInactive && dayjs().add(minRemainingMinutes, "minutes").isAfter(dbToken.session.absoluteEOL)) {
+        throw new AuthenticationException(
+            `Session expired (inactive): only ${dayjs(dbToken.session.absoluteEOL).diff(dayjs(), 'minutes')} minutes of the absolute lifetime remain, `
+            + `an inactive session needs at least ${minRemainingMinutes} minutes. Reauthentication required`,
             "AuthenticationFailed",
             LogDebugLevel.INFO,
             logData

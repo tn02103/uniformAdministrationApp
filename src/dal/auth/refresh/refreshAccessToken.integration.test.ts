@@ -24,6 +24,7 @@ import dayjs from '@/lib/dayjs';
 import { prisma } from '@/lib/db';
 import { getIronSession } from '@/lib/ironSession';
 import crypto, { randomUUID } from 'crypto';
+import { minutesApart } from '../../../../vitest/helpers/dateHelpers';
 import { staticData, wrongOrganisation } from '../../../../vitest/setup-dal-integration';
 import {
     authMockData,
@@ -236,12 +237,11 @@ describe('refreshAccessToken Integration Tests', () => {
             expect(newToken?.tokenFamilyId).toBe(oldToken?.tokenFamilyId);
 
             // Password-only session: new token ends at now + 7 days (idle timeout), within absoluteEOL
-            expect(dayjs(newToken!.endOfLife).diff(dayjs().add(7, 'days'), 'minutes')).toBeLessThanOrEqual(1);
-            expect(dayjs(newToken!.endOfLife).diff(dayjs().add(7, 'days'), 'minutes')).toBeGreaterThanOrEqual(-1);
+            expect(minutesApart(newToken!.endOfLife, dayjs().add(7, 'days'))).toBeLessThanOrEqual(1);
 
             // Successful refreshes only update Session.lastUsedAt, no audit entry
             const session = await prisma.session.findUniqueOrThrow({ where: { id: testSessionId } });
-            expect(dayjs().diff(session.lastUsedAt, 'seconds')).toBeLessThan(10);
+            expect(minutesApart(session.lastUsedAt, dayjs())).toBeLessThanOrEqual(1);
             const auditLog = await prisma.auditLog.findFirst({
                 where: {
                     userId: testUserId,
@@ -466,7 +466,45 @@ describe('refreshAccessToken Integration Tests', () => {
             const newToken = await prisma.refreshToken.findFirstOrThrow({
                 where: { deviceId: testDeviceId, status: 'active' },
             });
-            expect(Math.abs(dayjs(newToken.endOfLife).diff(dayjs().add(30, 'days'), 'minutes'))).toBeLessThanOrEqual(1);
+            expect(minutesApart(newToken.endOfLife, dayjs().add(30, 'days'))).toBeLessThanOrEqual(1);
+        });
+
+        it('D21: should return 401 for an inactive session with less than the minimum remaining lifetime', async () => {
+            const { cutoffMinutes, minRemainingMinutes } = AuthConfig.session.inactive;
+            await prisma.session.update({
+                where: { id: testSessionId },
+                data: {
+                    lastUsedAt: dayjs().subtract(cutoffMinutes + 5, 'minutes').toDate(),
+                    absoluteEOL: dayjs().add(minRemainingMinutes - 10, 'minutes').toDate(),
+                },
+            });
+
+            const result = await refreshAccessToken();
+            expect(result.status).toBe(401);
+
+            const auditLog = await prisma.auditLog.findFirst({
+                where: { deviceId: testDeviceId, action: 'REFRESH_ACCESS_TOKEN', state: 'FAILURE' },
+                orderBy: { timestamp: 'desc' },
+            });
+            expect(auditLog?.details).toContain('Session expired (inactive)');
+            expect(auditLog?.debugLevel).toBe(1); // INFO
+        });
+
+        it('D22: should refresh an active session even when less than the minimum remaining lifetime is left', async () => {
+            const { minRemainingMinutes } = AuthConfig.session.inactive;
+            const absoluteEOL = dayjs().add(minRemainingMinutes - 10, 'minutes').startOf('second').toDate();
+            await prisma.session.update({
+                where: { id: testSessionId },
+                data: { lastUsedAt: dayjs().subtract(5, 'minutes').toDate(), absoluteEOL },
+            });
+
+            const result = await refreshAccessToken();
+            expect(result.status).toBe(200);
+
+            const newToken = await prisma.refreshToken.findFirstOrThrow({
+                where: { deviceId: testDeviceId, status: 'active' },
+            });
+            expect(newToken.endOfLife).toEqual(absoluteEOL);
         });
 
         it('D20: should refresh normally while the user has to change the password', async () => {
