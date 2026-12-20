@@ -5,25 +5,25 @@
  * - Token hash validation
  * - Token status checks (revoked, used, rotated)
  * - Session validity
- * - Token expiration (with inactive session handling)
+ * - Session lifetime: absolute end of life and idle expiry (#509)
  * - User status validation
  * - Device binding (deviceId, userId, device secret)
  * - Organization ID matching
- * - Device fingerprint validation
+ * - Client family (browser / OS name) compared with the login of the session
  */
 
 import { verifyRefreshToken } from './verifyRefreshToken';
 import { AuthenticationException } from '@/errors/Authentication';
 import { LogDebugLevel } from '../LogDebugLeve.enum';
-import { RiskLevel } from '../helper';
 import { sha256Hex } from '../helper.tokens';
 import { handleRefreshTokenReuse } from './handleReuse';
-import { deviceSecretMatches, validateDeviceFingerprint } from '../helper';
+import { deviceSecretMatches } from '../helper';
 import { isValid } from 'date-fns';
 import dayjs from 'dayjs';
 import { createMockAuthExceptionData } from '../__testHelpers__/mockFactories';
 import { AuthConfig } from '../config';
-import { authMockData, createMockDBToken, getCookieMockFactory, getMockUserAgent } from '../__testHelpers__/mockData';
+import { authMockData, createMockDBToken, getCookieMockFactory, getMockUserAgent, mockUserAgentVariants } from '../__testHelpers__/mockData';
+import { prisma } from '@/lib/db';
 
 // Mock dependencies
 vi.mock('../helper.tokens', () => ({
@@ -34,16 +34,10 @@ vi.mock('./handleReuse', () => ({
     handleRefreshTokenReuse: vi.fn(),
 }));
 
-vi.mock('../helper', () => ({
-    validateDeviceFingerprint: vi.fn(),
+vi.mock('../helper', async (importOriginal) => ({
     deviceSecretMatches: vi.fn(),
-    // Export RiskLevel enum so tests can use it
-    RiskLevel: {
-        LOW: 0,
-        MEDIUM: 1,
-        HIGH: 2,
-        SEVERE: 3,
-    },
+    // real implementation: the family rule itself is part of the verification
+    userAgentFamilyChanged: (await importOriginal<typeof import('../helper')>()).userAgentFamilyChanged,
 }));
 
 vi.mock('date-fns', () => ({
@@ -52,9 +46,9 @@ vi.mock('date-fns', () => ({
 
 const mockSha256Hex = vi.mocked(sha256Hex);
 const mockHandleRefreshTokenReuse = vi.mocked(handleRefreshTokenReuse);
-const mockValidateDeviceFingerprint = vi.mocked(validateDeviceFingerprint);
 const mockDeviceSecretMatches = vi.mocked(deviceSecretMatches);
 const mockIsValid = vi.mocked(isValid);
+const mockPrisma = vi.mocked(prisma);
 
 describe('verifyRefreshToken - Unit Tests', () => {
     const mockAgent = getMockUserAgent();
@@ -80,10 +74,6 @@ describe('verifyRefreshToken - Unit Tests', () => {
         mockSha256Hex.mockReturnValue(authMockData.refreshToken);
         mockIsValid.mockReturnValue(true);
         mockDeviceSecretMatches.mockReturnValue(true);
-        mockValidateDeviceFingerprint.mockResolvedValue({
-            riskLevel: RiskLevel.LOW,
-            reasons: [],
-        });
     });
 
     describe('Token Hash Validation', () => {
@@ -124,7 +114,7 @@ describe('verifyRefreshToken - Unit Tests', () => {
             const dbToken = createMockDBToken({ token: 'correct-hash-abc' });
             mockSha256Hex.mockReturnValue('correct-hash-abc');
 
-            const result = await verifyRefreshToken({
+            await expect(verifyRefreshToken({
                 dbToken,
                 agent: mockAgent,
                 ipAddress: authMockData.ipAddress,
@@ -132,12 +122,7 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 cookieList: mockCookies,
                 account: mockAccount,
                 logData: mockLogData,
-            });
-
-            expect(result).toEqual({
-                riskLevel: RiskLevel.LOW,
-                reasons: [],
-            });
+            })).resolves.toBeUndefined();
         });
 
         it('should throw AuthenticationException without crashing when hashes have different lengths', async () => {
@@ -253,25 +238,47 @@ describe('verifyRefreshToken - Unit Tests', () => {
     });
 
     describe('Session Validity', () => {
-        it('should throw WARNING exception when session is not valid', async () => {
+        it('should throw INFO exception when the session was revoked', async () => {
             const dbToken = createMockDBToken({
                 session: { valid: false },
             });
 
             await expect(
                 verifyRefreshToken({
-                    dbToken,
-                    agent: mockAgent,
-                    ipAddress: authMockData.ipAddress,
-                    sendToken: 'sent-token',
-                    cookieList: mockCookies,
-                    account: mockAccount,
-                    logData: mockLogData,
-                })
+                dbToken,
+                agent: mockAgent,
+                ipAddress: authMockData.ipAddress,
+                sendToken: 'sent-token',
+                cookieList: mockCookies,
+                account: mockAccount,
+                logData: mockLogData,
+            })
             ).rejects.toMatchObject({
-                message: 'Session is no longer valid',
+                message: 'Session has been revoked',
                 exceptionType: 'AuthenticationFailed',
-                debugLevel: LogDebugLevel.WARNING,
+                debugLevel: LogDebugLevel.INFO,
+            });
+        });
+
+        it('should log a token revoked together with its session as INFO, not CRITICAL', async () => {
+            const dbToken = createMockDBToken({
+                status: 'revoked',
+                session: { valid: false },
+            });
+
+            await expect(
+                verifyRefreshToken({
+                dbToken,
+                agent: mockAgent,
+                ipAddress: authMockData.ipAddress,
+                sendToken: 'sent-token',
+                cookieList: mockCookies,
+                account: mockAccount,
+                logData: mockLogData,
+            })
+            ).rejects.toMatchObject({
+                message: 'Session has been revoked',
+                debugLevel: LogDebugLevel.INFO,
             });
         });
 
@@ -280,7 +287,7 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 session: { valid: true },
             });
 
-            const result = await verifyRefreshToken({
+            await expect(verifyRefreshToken({
                 dbToken,
                 agent: mockAgent,
                 ipAddress: authMockData.ipAddress,
@@ -288,13 +295,11 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 cookieList: mockCookies,
                 account: mockAccount,
                 logData: mockLogData,
-            });
-
-            expect(result).toBeDefined();
+            })).resolves.toBeUndefined();
         });
     });
 
-    describe('Token Expiration Validation', () => {
+    describe('Session Lifetime Validation', () => {
         it('should throw exception when endOfLife is not a valid date', async () => {
             const dbToken = createMockDBToken({
                 endOfLife: new Date('invalid'),
@@ -303,14 +308,14 @@ describe('verifyRefreshToken - Unit Tests', () => {
 
             await expect(
                 verifyRefreshToken({
-                    dbToken,
-                    agent: mockAgent,
-                    ipAddress: authMockData.ipAddress,
-                    sendToken: 'sent-token',
-                    cookieList: mockCookies,
-                    account: mockAccount,
-                    logData: mockLogData,
-                })
+                dbToken,
+                agent: mockAgent,
+                ipAddress: authMockData.ipAddress,
+                sendToken: 'sent-token',
+                cookieList: mockCookies,
+                account: mockAccount,
+                logData: mockLogData,
+            })
             ).rejects.toMatchObject({
                 message: expect.stringContaining('end of life is invalid'),
                 exceptionType: 'AuthenticationFailed',
@@ -318,62 +323,14 @@ describe('verifyRefreshToken - Unit Tests', () => {
             });
         });
 
-        it('should throw exception when token is expired (endOfLife in the past)', async () => {
-            const expiredDate = dayjs().subtract(1, 'hour').toDate();
+        it('should throw INFO exception when the session reached its absolute end of life', async () => {
             const dbToken = createMockDBToken({
-                endOfLife: expiredDate,
+                endOfLife: dayjs().add(1, 'day').toDate(),
+                session: { absoluteEOL: dayjs().subtract(1, 'minute').toDate() },
             });
-            mockIsValid.mockReturnValue(true);
 
             await expect(
                 verifyRefreshToken({
-                    dbToken,
-                    agent: mockAgent,
-                    ipAddress: authMockData.ipAddress,
-                    sendToken: 'sent-token',
-                    cookieList: mockCookies,
-                    account: mockAccount,
-                    logData: mockLogData,
-                })
-            ).rejects.toMatchObject({
-                message: expect.stringContaining('Refresh token has expired'),
-                exceptionType: 'AuthenticationFailed',
-                debugLevel: LogDebugLevel.INFO,
-            });
-        });
-
-        it('should throw exception for inactive session with insufficient remaining lifetime', async () => {
-            const dbToken = createMockDBToken({
-                issuedAt: dayjs().subtract(AuthConfig.inactiveCutoff + 10, 'minutes').toDate(),
-                endOfLife: dayjs().add(60, 'minutes').toDate(), // Not enough remaining life
-            });
-            mockIsValid.mockReturnValue(true);
-
-            await expect(
-                verifyRefreshToken({
-                    dbToken,
-                    agent: mockAgent,
-                    ipAddress: authMockData.ipAddress,
-                    sendToken: 'sent-token',
-                    cookieList: mockCookies,
-                    account: mockAccount,
-                    logData: mockLogData,
-                })
-            ).rejects.toMatchObject({
-                message: expect.stringContaining('inactive session'),
-                exceptionType: 'AuthenticationFailed',
-                debugLevel: LogDebugLevel.INFO,
-            });
-        });
-
-        it('should pass for inactive session with sufficient remaining lifetime', async () => {
-            const dbToken = createMockDBToken({
-                issuedAt: dayjs().subtract(AuthConfig.inactiveCutoff + 10, 'minutes').toDate(),
-                endOfLife: dayjs().add(AuthConfig.inactiveRefreshMinAge + 10, 'minutes').toDate(),
-            });
-            mockIsValid.mockReturnValue(true);
-
-            const result = await verifyRefreshToken({
                 dbToken,
                 agent: mockAgent,
                 ipAddress: authMockData.ipAddress,
@@ -381,19 +338,22 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 cookieList: mockCookies,
                 account: mockAccount,
                 logData: mockLogData,
+            })
+            ).rejects.toMatchObject({
+                message: expect.stringContaining('Session expired (absolute)'),
+                exceptionType: 'AuthenticationFailed',
+                debugLevel: LogDebugLevel.INFO,
             });
-
-            expect(result).toBeDefined();
         });
 
-        it('should pass for active session (recent issuedAt)', async () => {
+        it('should throw INFO exception when the session was idle longer than its idle timeout', async () => {
             const dbToken = createMockDBToken({
-                issuedAt: dayjs().subtract(10, 'minutes').toDate(),
-                endOfLife: dayjs().add(7, 'days').toDate(),
+                endOfLife: dayjs().subtract(1, 'hour').toDate(),
+                session: { absoluteEOL: dayjs().add(20, 'days').toDate() },
             });
-            mockIsValid.mockReturnValue(true);
 
-            const result = await verifyRefreshToken({
+            await expect(
+                verifyRefreshToken({
                 dbToken,
                 agent: mockAgent,
                 ipAddress: authMockData.ipAddress,
@@ -401,9 +361,119 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 cookieList: mockCookies,
                 account: mockAccount,
                 logData: mockLogData,
+            })
+            ).rejects.toMatchObject({
+                message: expect.stringContaining('Session expired (idle)'),
+                exceptionType: 'AuthenticationFailed',
+                debugLevel: LogDebugLevel.INFO,
+            });
+        });
+
+        it('should pass for a session last used long ago but within its idle timeout', async () => {
+            const dbToken = createMockDBToken({
+                issuedAt: dayjs().subtract(6, 'days').toDate(),
+                endOfLife: dayjs().add(1, 'day').toDate(),
             });
 
-            expect(result).toBeDefined();
+            await expect(verifyRefreshToken({
+                dbToken,
+                agent: mockAgent,
+                ipAddress: authMockData.ipAddress,
+                sendToken: 'sent-token',
+                cookieList: mockCookies,
+                account: mockAccount,
+                logData: mockLogData,
+            })).resolves.toBeUndefined();
+        });
+
+        it('should pass for an active session when only a few minutes of lifetime remain', async () => {
+            const dbToken = createMockDBToken({
+                endOfLife: dayjs().add(5, 'minutes').toDate(),
+                session: {
+                    absoluteEOL: dayjs().add(5, 'minutes').toDate(),
+                    lastUsedAt: dayjs().subtract(AuthConfig.session.inactive.cutoffMinutes - 5, 'minutes').toDate(),
+                },
+            });
+
+            await expect(verifyRefreshToken({
+                dbToken,
+                agent: mockAgent,
+                ipAddress: authMockData.ipAddress,
+                sendToken: 'sent-token',
+                cookieList: mockCookies,
+                account: mockAccount,
+                logData: mockLogData,
+            })).resolves.toBeUndefined();
+        });
+
+        it('should throw INFO exception for an inactive session with less than the minimum remaining lifetime', async () => {
+            const { cutoffMinutes, minRemainingMinutes } = AuthConfig.session.inactive;
+            const dbToken = createMockDBToken({
+                endOfLife: dayjs().add(minRemainingMinutes - 10, 'minutes').toDate(),
+                session: {
+                    absoluteEOL: dayjs().add(minRemainingMinutes - 10, 'minutes').toDate(),
+                    lastUsedAt: dayjs().subtract(cutoffMinutes + 5, 'minutes').toDate(),
+                },
+            });
+
+            await expect(
+                verifyRefreshToken({
+                dbToken,
+                agent: mockAgent,
+                ipAddress: authMockData.ipAddress,
+                sendToken: 'sent-token',
+                cookieList: mockCookies,
+                account: mockAccount,
+                logData: mockLogData,
+            })
+            ).rejects.toMatchObject({
+                message: expect.stringContaining('Session expired (inactive)'),
+                exceptionType: 'AuthenticationFailed',
+                debugLevel: LogDebugLevel.INFO,
+            });
+        });
+
+        it('should pass for an inactive session with more than the minimum remaining lifetime', async () => {
+            const { cutoffMinutes, minRemainingMinutes } = AuthConfig.session.inactive;
+            const dbToken = createMockDBToken({
+                endOfLife: dayjs().add(1, 'day').toDate(),
+                session: {
+                    absoluteEOL: dayjs().add(minRemainingMinutes + 10, 'minutes').toDate(),
+                    lastUsedAt: dayjs().subtract(cutoffMinutes + 5, 'minutes').toDate(),
+                },
+            });
+
+            await expect(verifyRefreshToken({
+                dbToken,
+                agent: mockAgent,
+                ipAddress: authMockData.ipAddress,
+                sendToken: 'sent-token',
+                cookieList: mockCookies,
+                account: mockAccount,
+                logData: mockLogData,
+            })).resolves.toBeUndefined();
+        });
+
+        it('should only use the absolute end of life for the inactive check, not the refresh token end of life', async () => {
+            // the new refresh token gets the full idle window, so a short token end of life does not matter
+            const { cutoffMinutes, minRemainingMinutes } = AuthConfig.session.inactive;
+            const dbToken = createMockDBToken({
+                endOfLife: dayjs().add(minRemainingMinutes - 10, 'minutes').toDate(),
+                session: {
+                    absoluteEOL: dayjs().add(20, 'days').toDate(),
+                    lastUsedAt: dayjs().subtract(cutoffMinutes + 5, 'minutes').toDate(),
+                },
+            });
+
+            await expect(verifyRefreshToken({
+                dbToken,
+                agent: mockAgent,
+                ipAddress: authMockData.ipAddress,
+                sendToken: 'sent-token',
+                cookieList: mockCookies,
+                account: mockAccount,
+                logData: mockLogData,
+            })).resolves.toBeUndefined();
         });
     });
 
@@ -457,7 +527,7 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 user: { failedLoginCount: 5 },
             });
 
-            const result = await verifyRefreshToken({
+            await expect(verifyRefreshToken({
                 dbToken,
                 agent: mockAgent,
                 ipAddress: authMockData.ipAddress,
@@ -465,9 +535,7 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 cookieList: mockCookies,
                 account: mockAccount,
                 logData: mockLogData,
-            });
-
-            expect(result).toBeDefined();
+            })).resolves.toBeUndefined();
         });
 
         it('should throw WARNING exception when user is soft-deleted', async () => {
@@ -492,26 +560,20 @@ describe('verifyRefreshToken - Unit Tests', () => {
             });
         });
 
-        it('should throw INFO exception when user must change password', async () => {
+        it('should not refuse the refresh when the user must change the password', async () => {
             const dbToken = createMockDBToken({
                 user: { changePasswordOnLogin: true },
             });
 
-            await expect(
-                verifyRefreshToken({
-                    dbToken,
-                    agent: mockAgent,
-                    ipAddress: authMockData.ipAddress,
-                    sendToken: 'sent-token',
-                    cookieList: mockCookies,
-                    account: mockAccount,
-                    logData: mockLogData,
-                })
-            ).rejects.toMatchObject({
-                message: 'User has to change. No refresh possible',
-                exceptionType: 'AuthenticationFailed',
-                debugLevel: LogDebugLevel.INFO,
-            });
+            await expect(verifyRefreshToken({
+                dbToken,
+                agent: mockAgent,
+                ipAddress: authMockData.ipAddress,
+                sendToken: 'sent-token',
+                cookieList: mockCookies,
+                account: mockAccount,
+                logData: mockLogData,
+            })).resolves.toBeUndefined();
         });
     });
 
@@ -539,7 +601,6 @@ describe('verifyRefreshToken - Unit Tests', () => {
         it('should fail when the device secret does not match', async () => {
             mockDeviceSecretMatches.mockReturnValue(false);
             await expectDeviceFailure(callVerify(createMockDBToken()));
-            expect(mockValidateDeviceFingerprint).not.toHaveBeenCalled();
         });
 
         it('should fail when the cookie account belongs to another user', async () => {
@@ -583,7 +644,7 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 user: { organisationId: 'org-id-123' },
             });
 
-            const result = await verifyRefreshToken({
+            await expect(verifyRefreshToken({
                 dbToken,
                 agent: mockAgent,
                 ipAddress: authMockData.ipAddress,
@@ -591,189 +652,7 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 cookieList: mockCookies,
                 account: mockAccount,
                 logData: mockLogData,
-            });
-
-            expect(result).toBeDefined();
-        });
-    });
-
-    describe('Device Fingerprint Validation', () => {
-        it('should call validateDeviceFingerprint with correct parameters', async () => {
-            const dbToken = createMockDBToken();
-
-            await verifyRefreshToken({
-                dbToken,
-                agent: mockAgent,
-                ipAddress: '10.0.0.5',
-                sendToken: 'sent-token',
-                cookieList: mockCookies,
-                account: mockAccount,
-                logData: mockLogData,
-            });
-
-            expect(mockValidateDeviceFingerprint).toHaveBeenCalledWith({
-                expected: {
-                    ipAddress: authMockData.ipAddress,
-                    deviceId: 'device-id-123',
-                    userAgent: JSON.stringify(mockAgent),
-                },
-                current: {
-                    ipAddress: '10.0.0.5',
-                    userAgent: mockAgent,
-                    deviceId: 'device-id-123',
-                },
-            });
-        });
-
-        it('should throw INFO exception when risk level is HIGH', async () => {
-            const dbToken = createMockDBToken();
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.HIGH,
-                reasons: ['IP address changed', 'User agent mismatch'],
-            });
-
-            await expect(
-                verifyRefreshToken({
-                    dbToken,
-                    agent: mockAgent,
-                    ipAddress: authMockData.ipAddress,
-                    sendToken: 'sent-token',
-                    cookieList: mockCookies,
-                    account: mockAccount,
-                    logData: mockLogData,
-                })
-            ).rejects.toMatchObject({
-                message: expect.stringContaining('Device fingerprint validation failed'),
-                exceptionType: 'AuthenticationFailed',
-                debugLevel: LogDebugLevel.INFO,
-            });
-        });
-
-        it('should throw CRITICAL exception when risk level is SEVERE', async () => {
-            const dbToken = createMockDBToken();
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.SEVERE,
-                reasons: ['Device ID mismatch'],
-            });
-
-            await expect(
-                verifyRefreshToken({
-                    dbToken,
-                    agent: mockAgent,
-                    ipAddress: authMockData.ipAddress,
-                    sendToken: 'sent-token',
-                    cookieList: mockCookies,
-                    account: mockAccount,
-                    logData: mockLogData,
-                })
-            ).rejects.toMatchObject({
-                message: expect.stringContaining('Device fingerprint validation failed'),
-                exceptionType: 'AuthenticationFailed',
-                debugLevel: LogDebugLevel.CRITICAL,
-            });
-        });
-
-        it('should include risk level and reasons in error message', async () => {
-            const dbToken = createMockDBToken();
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.HIGH,
-                reasons: ['IP changed dramatically', 'Browser version mismatch'],
-            });
-
-            await expect(
-                verifyRefreshToken({
-                    dbToken,
-                    agent: mockAgent,
-                    ipAddress: authMockData.ipAddress,
-                    sendToken: 'sent-token',
-                    cookieList: mockCookies,
-                    account: mockAccount,
-                    logData: mockLogData,
-                })
-            ).rejects.toMatchObject({
-                message: expect.stringContaining('Risk level: 2'),
-            });
-
-            await expect(
-                verifyRefreshToken({
-                    dbToken,
-                    agent: mockAgent,
-                    ipAddress: authMockData.ipAddress,
-                    sendToken: 'sent-token',
-                    cookieList: mockCookies,
-                    account: mockAccount,
-                    logData: mockLogData,
-                })
-            ).rejects.toMatchObject({
-                message: expect.stringContaining('IP changed dramatically, Browser version mismatch'),
-            });
-        });
-
-        it('should pass when risk level is LOW', async () => {
-            const dbToken = createMockDBToken();
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.LOW,
-                reasons: [],
-            });
-
-            const result = await verifyRefreshToken({
-                dbToken,
-                agent: mockAgent,
-                ipAddress: authMockData.ipAddress,
-                sendToken: 'sent-token',
-                cookieList: mockCookies,
-                account: mockAccount,
-                logData: mockLogData,
-            });
-
-            expect(result).toEqual({
-                riskLevel: RiskLevel.LOW,
-                reasons: [],
-            });
-        });
-
-        it('should pass when risk level is MEDIUM', async () => {
-            const dbToken = createMockDBToken();
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.MEDIUM,
-                reasons: ['Minor IP change'],
-            });
-
-            const result = await verifyRefreshToken({
-                dbToken,
-                agent: mockAgent,
-                ipAddress: authMockData.ipAddress,
-                sendToken: 'sent-token',
-                cookieList: mockCookies,
-                account: mockAccount,
-                logData: mockLogData,
-            });
-
-            expect(result).toEqual({
-                riskLevel: RiskLevel.MEDIUM,
-                reasons: ['Minor IP change'],
-            });
-        });
-
-        it('should return fingerprint validation result on success', async () => {
-            const dbToken = createMockDBToken();
-            const expectedResult = {
-                riskLevel: RiskLevel.LOW,
-                reasons: [],
-            };
-            mockValidateDeviceFingerprint.mockResolvedValue(expectedResult);
-
-            const result = await verifyRefreshToken({
-                dbToken,
-                agent: mockAgent,
-                ipAddress: authMockData.ipAddress,
-                sendToken: 'sent-token',
-                cookieList: mockCookies,
-                account: mockAccount,
-                logData: mockLogData,
-            });
-
-            expect(result).toEqual(expectedResult);
+            })).resolves.toBeUndefined();
         });
     });
 
@@ -781,7 +660,7 @@ describe('verifyRefreshToken - Unit Tests', () => {
         it('should pass all validations for a valid token', async () => {
             const dbToken = createMockDBToken();
 
-            const result = await verifyRefreshToken({
+            await expect(verifyRefreshToken({
                 dbToken,
                 agent: mockAgent,
                 ipAddress: authMockData.ipAddress,
@@ -789,14 +668,12 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 cookieList: mockCookies,
                 account: mockAccount,
                 logData: mockLogData,
-            });
-
-            expect(result).toBeDefined();
+            })).resolves.toBeUndefined();
             expect(mockSha256Hex).toHaveBeenCalledWith('sent-token');
-            expect(mockValidateDeviceFingerprint).toHaveBeenCalled();
+            expect(mockDeviceSecretMatches).toHaveBeenCalled();
         });
 
-        it('should fail early and not call validateDeviceFingerprint if token hash fails', async () => {
+        it('should fail early and not check the device if token hash fails', async () => {
             const dbToken = createMockDBToken({ token: 'wrong-hash' });
 
             await expect(
@@ -811,10 +688,10 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 })
             ).rejects.toThrow();
 
-            expect(mockValidateDeviceFingerprint).not.toHaveBeenCalled();
+            expect(mockDeviceSecretMatches).not.toHaveBeenCalled();
         });
 
-        it('should fail early and not call validateDeviceFingerprint if user is inactive', async () => {
+        it('should fail early and not check the device if user is inactive', async () => {
             const dbToken = createMockDBToken({ user: { active: false } });
 
             await expect(
@@ -829,7 +706,92 @@ describe('verifyRefreshToken - Unit Tests', () => {
                 })
             ).rejects.toThrow();
 
-            expect(mockValidateDeviceFingerprint).not.toHaveBeenCalled();
+            expect(mockDeviceSecretMatches).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('Client Family Validation', () => {
+        const callVerify = (agent: ReturnType<typeof getMockUserAgent>, dbToken = createMockDBToken()) => verifyRefreshToken({
+            dbToken,
+            agent,
+            ipAddress: authMockData.ipAddress,
+            sendToken: 'sent-token',
+            cookieList: mockCookies,
+            account: mockAccount,
+            logData: mockLogData,
+        });
+        const expectFamilyFailure = (promise: Promise<unknown>) => expect(promise).rejects.toMatchObject({
+            message: expect.stringContaining('Client family changed'),
+            exceptionType: 'AuthenticationFailed',
+            debugLevel: LogDebugLevel.WARNING,
+        });
+        const expectSessionEnded = () => {
+            expect(mockPrisma.refreshToken.updateMany).toHaveBeenCalledWith({
+                where: { sessionId: authMockData.sessionId, status: 'active' },
+                data: { status: 'revoked' },
+            });
+            expect(mockPrisma.session.update).toHaveBeenCalledWith({
+                where: { id: authMockData.sessionId },
+                data: { valid: false },
+            });
+        };
+
+        it('should pass when browser and OS are the same as at login', async () => {
+            await expect(callVerify(mockAgent)).resolves.toBeUndefined();
+            expect(mockPrisma.session.update).not.toHaveBeenCalled();
+            expect(mockPrisma.refreshToken.updateMany).not.toHaveBeenCalled();
+        });
+
+        it('should pass after browser and OS version updates', async () => {
+            const updated = getMockUserAgent({
+                browser: { name: 'Chrome', version: '131', major: '131' },
+                os: { name: 'Windows', version: '11' },
+            });
+            await expect(callVerify(updated)).resolves.toBeUndefined();
+        });
+
+        it('should pass when only the device type changes', async () => {
+            const otherType = getMockUserAgent({ device: { type: 'tablet', vendor: undefined, model: undefined } });
+            await expect(callVerify(otherType)).resolves.toBeUndefined();
+        });
+
+        it('should end the session when the browser name differs from the login', async () => {
+            const firefox = getMockUserAgent({ browser: { name: 'Firefox', version: '120', major: '120' } });
+            await expectFamilyFailure(callVerify(firefox));
+            expectSessionEnded();
+        });
+
+        it('should end the session when the OS name differs from the login', async () => {
+            const linux = getMockUserAgent({ os: { name: 'Linux', version: '6' } });
+            await expectFamilyFailure(callVerify(linux));
+            expectSessionEnded();
+        });
+
+        it('should end the session when the client sends no browser or OS name', async () => {
+            const unknown = getMockUserAgent({ browser: { name: undefined }, os: { name: undefined } });
+            await expectFamilyFailure(callVerify(unknown));
+            expectSessionEnded();
+        });
+
+        it('should compare with the user agent of the login (Session.userAgent), not the last used one', async () => {
+            // the token was last used by Firefox, the session was created by Firefox / Android: a Firefox / Android refresh matches
+            const dbToken = createMockDBToken({
+                usedUserAgent: JSON.stringify(mockAgent),
+                session: { userAgent: JSON.stringify(mockUserAgentVariants.firefoxMobile) },
+            });
+            await expect(callVerify(mockUserAgentVariants.firefoxMobile, dbToken)).resolves.toBeUndefined();
+
+            // ... and the Chrome / Windows user agent stored as last used does not
+            await expectFamilyFailure(callVerify(mockAgent, dbToken));
+        });
+
+        it('should not check the client family when the device validation already failed', async () => {
+            mockDeviceSecretMatches.mockReturnValue(false);
+            const firefox = getMockUserAgent({ browser: { name: 'Firefox', version: '120', major: '120' } });
+            await expect(callVerify(firefox)).rejects.toMatchObject({
+                message: expect.stringContaining('Device validation failed'),
+            });
+            expect(mockPrisma.session.update).not.toHaveBeenCalled();
         });
     });
 
@@ -854,26 +816,6 @@ describe('verifyRefreshToken - Unit Tests', () => {
             ).rejects.toMatchObject({
                 message: expect.stringContaining('expired'),
             });
-        });
-
-        it('should handle edge case where issuedAt is exactly at inactiveCutoff boundary', async () => {
-            const dbToken = createMockDBToken({
-                issuedAt: dayjs().subtract(AuthConfig.inactiveCutoff, 'minutes').toDate(),
-                endOfLife: dayjs().add(5, 'hours').toDate(),
-            });
-            mockIsValid.mockReturnValue(true);
-
-            const result = await verifyRefreshToken({
-                dbToken,
-                agent: mockAgent,
-                ipAddress: authMockData.ipAddress,
-                sendToken: 'sent-token',
-                cookieList: mockCookies,
-                account: mockAccount,
-                logData: mockLogData,
-            });
-
-            expect(result).toBeDefined();
         });
     });
 });

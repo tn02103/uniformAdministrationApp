@@ -2,7 +2,7 @@ import { AuthenticationException, AuthenticationExceptionData } from "@/errors/A
 import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
 import { sendTokenReuseDetectedEmail } from "@/lib/email/tokenReuseDetected";
-import { RiskLevel, UserAgent, validateDeviceFingerprint } from "../helper";
+import { UserAgent, userAgentFamilyChanged } from "../helper";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 import { isRedisAvailable } from "../redis";
 import { DBRefreshToken } from "./refreshAccessToken";
@@ -23,26 +23,14 @@ export const handleRefreshTokenReuse = async ({ token, ipAddress, agent, logData
         );
     }
 
-    const fingerprint = await validateDeviceFingerprint({
-        current: {
-            ipAddress: ipAddress,
-            userAgent: agent,
-            deviceId: token.deviceId
-        },
-        expected: {
-            ipAddress: token.usedIpAddress,
-            userAgent: token.usedUserAgent,
-            deviceId: token.deviceId
-        }
-    });
-
+    const clientChanged = userAgentFamilyChanged(token.usedUserAgent, agent);
     const ipChanged = token.usedIpAddress !== ipAddress;
     const timeSinceUse = Math.abs(dayjs().diff(dayjs(token.usedAt), 'milliseconds'));
 
     // SCENARIO 1: Network retry without Redis (defense in depth)
     // Only fires if both frontend lock AND Redis idempotency failed
     if (!isRedisAvailable() &&
-        fingerprint.riskLevel === RiskLevel.LOW &&
+        !clientChanged &&
         !ipChanged &&
         timeSinceUse < 100) {
         // Inform developers but don't spook users
@@ -79,8 +67,8 @@ export const handleRefreshTokenReuse = async ({ token, ipAddress, agent, logData
         );
     }
 
-    // SCENARIO 3: Different device (fingerprint mismatch = likely attack)
-    if (fingerprint.riskLevel >= RiskLevel.MEDIUM) {
+    // SCENARIO 3: Different client (browser / OS / device type changed = likely attack)
+    if (clientChanged) {
         // Revoke device + all sessions
         await prisma.refreshToken.updateMany({
             where: { deviceId: token.deviceId, status: "active" },
@@ -95,7 +83,7 @@ export const handleRefreshTokenReuse = async ({ token, ipAddress, agent, logData
         await sendTokenReuseDetectedEmail(token.userId, true); // sendUserEmail=true
 
         throw new AuthenticationException(
-            "Refresh token reuse detected - Device fingerprint mismatch",
+            "Refresh token reuse detected - Different browser, OS or device type",
             "RefreshTokenReuseDetected",
             LogDebugLevel.CRITICAL,
             logData

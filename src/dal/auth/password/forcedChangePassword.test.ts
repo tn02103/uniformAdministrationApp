@@ -81,13 +81,15 @@ describe("forcedChangePassword", () => {
     afterEach(() => vi.clearAllMocks());
 
     describe("authentication guard", () => {
-        it("delegates auth to genericSAValidator", async () => {
+        it("delegates auth to genericSAValidator and opts in to run while a password change is required", async () => {
             await forcedChangePassword(baseProps);
 
             expect(mockGenericSAValidator).toHaveBeenCalledWith(
                 expect.anything(),
                 baseProps,
                 expect.anything(),
+                undefined,
+                { allowWhenPasswordChangeRequired: true },
             );
         });
 

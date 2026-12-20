@@ -1162,6 +1162,18 @@ export default {
             },
             securityNotice: "Falls Sie diese Änderung nicht vorgenommen haben, wenden Sie sich umgehend an Ihren Administrator oder sichern Sie Ihr E-Mail-Konto.",
         },
+        newLogin: {
+            subject: "Neue Anmeldung bei Ihrem Konto",
+            heading: "Neue Anmeldung",
+            greeting: "Guten Tag {name},",
+            body: "Bei Ihrem UniformAdmin-Konto hat soeben eine Anmeldung auf einem Gerät oder Browser stattgefunden, der bisher nicht mit Ihrem Konto verwendet wurde.",
+            time: "Zeitpunkt",
+            browser: "Browser",
+            os: "Betriebssystem",
+            unknown: "Unbekannt",
+            ifNotYou: "Falls Sie das waren, können Sie diese E-Mail ignorieren.",
+            securityNotice: "Falls Sie das nicht waren, ändern Sie umgehend Ihr Passwort und melden Sie sich in Ihrem Profil auf allen anderen Geräten ab.",
+        },
         passwordCompromised: {
             subject: "Sicherheitshinweis: fehlgeschlagene Anmeldung bei Ihrem Konto",
             heading: "Waren Sie das?",

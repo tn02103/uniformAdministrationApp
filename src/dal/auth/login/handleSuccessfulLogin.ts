@@ -1,11 +1,9 @@
-import { AuthenticationException } from "@/errors/Authentication";
-import dayjs from "@/lib/dayjs";
 import { prisma, DbTransactionClient } from "@/lib/db";
 import { getIronSession } from "@/lib/ironSession";
 import { Prisma, Session } from "@/prisma/client";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
-import { AuthConfig } from "../config";
-import { calculateSessionLifetime, DeviceIdsCookieAccount, logSecurityAuditEntry, setDeviceAccountCookie } from "../helper";
+import { sendNewLoginEmail } from "@/lib/email/newLoginEmail";
+import { calculateRefreshTokenEOL, calculateSessionAbsoluteEOL, DeviceIdsCookieAccount, logSecurityAuditEntry, setDeviceAccountCookie } from "../helper";
 import { __unsecuredCreateLoginRefreshToken, issueNewAccessToken, setRefreshTokenCookie } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 import { __unsecuredCreateDevice, UserLoginData } from "./device";
@@ -23,63 +21,51 @@ type HandleSuccessfulLoginProps = {
 }
 /**
  * Completes a login after all factors were verified.
- * One DB transaction: reset failure counter, create or update the device, create or reuse the session,
- * create the refresh token. Cookies and the access token are only set after the commit.
+ * One DB transaction: reset failure counter, create or update the device, end earlier sessions of the device,
+ * create a new session with its fixed lifetime (#509), create the refresh token.
+ * Cookies and the access token are only set after the commit.
+ * A login that creates a new device sends the "new login" email.
  */
 export const handleSuccessfulLogin = async (props: HandleSuccessfulLoginProps): Promise<void> => {
     const { userLoginData, cookieList, mfaMethod, inTransaction } = props;
-    const { user, organisationId, ipAddress, agent, fingerprint, device } = userLoginData;
-    const isNewDevice = !device || device.sessions.length === 0;
+    const { user, organisationId, ipAddress, agent } = userLoginData;
+    const now = new Date();
+    const mfaUsed = mfaMethod !== null;
+    const absoluteEOL = calculateSessionAbsoluteEOL({ mfaUsed, role: user.role, now });
+    const refreshTokenEOL = calculateRefreshTokenEOL({ mfaUsed, absoluteEOL }, now);
 
-    const sessionEOL = calculateSessionLifetime({
-        isNewDevice,
-        lastPWValidation: new Date(),
-        mfa: mfaMethod ? {
-            lastValidation: new Date(),
-            type: mfaMethod,
-        } : undefined,
-        fingerprintRisk: fingerprint.riskLevel,
-        userRole: user.role,
-    });
-    if (!sessionEOL) {
-        throw new AuthenticationException(
-            "Session lifetime could not be determined, password re-authentication required",
-            "AuthenticationFailed",
-            LogDebugLevel.CRITICAL,
-            userLoginData
-        );
-    }
-
-    const { account, session, refreshToken } = await prisma.$transaction(async (client) => {
+    const { account, isNewDevice, session, refreshToken } = await prisma.$transaction(async (client) => {
         await inTransaction?.(client);
 
         await client.user.update({
             where: { id: user.id },
             data: {
-                lastLoginAt: new Date(),
+                lastLoginAt: now,
                 failedLoginCount: 0,
             }
         });
 
-        const account = await upsertDevice(client, userLoginData, mfaMethod);
-        const session = await createOrReuseSession(client, {
+        const { account, isNewDevice } = await upsertDevice(client, userLoginData, mfaMethod);
+        const session = await createSession(client, {
             deviceId: account.deviceId,
             userLoginData,
-            isNewDevice,
+            mfaUsed,
+            absoluteEOL,
+            now,
         });
         const refreshToken = await __unsecuredCreateLoginRefreshToken(client, {
             userId: user.id,
             deviceId: account.deviceId,
             sessionId: session.id,
             ipAddress,
-            endOfLife: sessionEOL,
+            endOfLife: refreshTokenEOL,
         });
-        return { account, session, refreshToken };
+        return { account, isNewDevice, session, refreshToken };
     }, { timeout: 10000 });
 
     // ##### AFTER COMMIT: COOKIES #####
     setDeviceAccountCookie({ cookieList, accountCookie: userLoginData.accountCookie, account });
-    setRefreshTokenCookie(cookieList, refreshToken, sessionEOL);
+    setRefreshTokenCookie(cookieList, refreshToken, refreshTokenEOL);
     await issueNewAccessToken({
         ironSession: await getIronSession(),
         user,
@@ -94,18 +80,23 @@ export const handleSuccessfulLogin = async (props: HandleSuccessfulLoginProps): 
         success: true,
         ipAddress,
         userAgent: agent,
-        details: `Successful login (mfa: ${mfaMethod ?? "none"}, new device: ${isNewDevice ? "yes" : "no"})`,
+        details: `Successful login (mfa: ${mfaMethod ?? "none"}, new device: ${isNewDevice ? "yes" : "no"})`
+            + (userLoginData.clientFamilyChanged ? ". Device cookie of a known device used from a different browser or OS: new device created" : ""),
         action: "LOGIN_ATTEMPT",
         deviceId: account.deviceId,
-        debugLevel: LogDebugLevel.SUCCESS,
+        debugLevel: userLoginData.clientFamilyChanged ? LogDebugLevel.WARNING : LogDebugLevel.SUCCESS,
     });
+
+    if (isNewDevice) {
+        await sendNewLoginEmail({ userId: user.id, loginAt: now, agent });
+    }
 };
 
 /**
  * Updates the validated device, or creates a new one if the device is unknown.
- * @returns the device cookie account to store after the commit
+ * @returns the device cookie account to store after the commit, and whether the device was created
  */
-const upsertDevice = async (client: DbTransactionClient, userLoginData: UserLoginData, mfaMethod: null | "email" | "totp"): Promise<DeviceIdsCookieAccount> => {
+const upsertDevice = async (client: DbTransactionClient, userLoginData: UserLoginData, mfaMethod: null | "email" | "totp"): Promise<{ account: DeviceIdsCookieAccount, isNewDevice: boolean }> => {
     const { device, account, user, organisationId, agent, ipAddress } = userLoginData;
     if (!device || !account) {
         const created = await __unsecuredCreateDevice(client, {
@@ -115,7 +106,7 @@ const upsertDevice = async (client: DbTransactionClient, userLoginData: UserLogi
             ipAddress,
             mfaMethod,
         });
-        return created.account;
+        return { account: created.account, isNewDevice: true };
     }
 
     await client.device.update({
@@ -129,55 +120,45 @@ const upsertDevice = async (client: DbTransactionClient, userLoginData: UserLogi
         } satisfies Prisma.DeviceUpdateInput,
     });
     return {
-        ...account,
-        lastUsedAt: new Date().toISOString(),
+        account: {
+            ...account,
+            lastUsedAt: new Date().toISOString(),
+        },
+        isNewDevice: false,
     };
 }
 
-type CreateOrReuseSessionProps = {
+type CreateSessionProps = {
     deviceId: string;
     userLoginData: UserLoginData;
-    isNewDevice: boolean;
+    mfaUsed: boolean;
+    absoluteEOL: Date;
+    now: Date;
 }
-/** Reuses the active session of a known device or creates a new one. */
-const createOrReuseSession = async (client: DbTransactionClient, props: CreateOrReuseSessionProps): Promise<Session> => {
-    const { deviceId, userLoginData, isNewDevice } = props;
-    const { user, agent, ipAddress, fingerprint } = userLoginData;
+/**
+ * Every login creates a new session, its lifetime is fixed at this point (#509).
+ * Earlier valid sessions of the same device (browser + user) are ended.
+ */
+const createSession = async (client: DbTransactionClient, props: CreateSessionProps): Promise<Session> => {
+    const { deviceId, userLoginData, mfaUsed, absoluteEOL, now } = props;
+    const { user, agent, ipAddress } = userLoginData;
 
-    const activeSession = isNewDevice ? null : await client.session.findFirst({
-        where: {
-            deviceId,
-            userId: user.id,
-            valid: true,
-            refreshTokens: {
-                some: {
-                    status: "active",
-                    issuedAt: {
-                        gte: dayjs().subtract(AuthConfig.inactiveCutoff, "minutes").toDate()
-                    }
-                }
-            }
-        }
+    // their active refresh tokens are revoked by __unsecuredCreateLoginRefreshToken
+    await client.session.updateMany({
+        where: { deviceId, userId: user.id, valid: true },
+        data: { valid: false },
     });
-    if (activeSession) {
-        return client.session.update({
-            where: { id: activeSession.id },
-            data: {
-                userAgent: JSON.stringify(agent),
-                lastLoginAt: new Date(),
-                sessionRL: String(fingerprint.riskLevel),
-                lastIpAddress: ipAddress,
-            }
-        });
-    }
+
     return client.session.create({
         data: {
             deviceId,
             userId: user.id,
             valid: true,
+            mfaUsed,
+            absoluteEOL,
+            lastUsedAt: now,
             userAgent: JSON.stringify(agent),
-            lastLoginAt: new Date(),
-            sessionRL: isNewDevice ? "newDevice" : String(fingerprint.riskLevel),
+            lastLoginAt: now,
             lastIpAddress: ipAddress,
         }
     });

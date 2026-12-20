@@ -17,7 +17,7 @@ export type VerifyUserProps = {
  * @throws AuthenticationException if the user is deleted / blocked or the password is wrong
  */
 export const verifyUser = async ({ userData, password }: VerifyUserProps): Promise<{ mfaRequired: boolean }> => {
-    const { user, fingerprint } = userData;
+    const { user } = userData;
     if (user.recDelete) {
         throw new AuthenticationException("User has been deleted", "AuthenticationFailed", LogDebugLevel.WARNING, userData);
     }
@@ -40,9 +40,6 @@ export const verifyUser = async ({ userData, password }: VerifyUserProps): Promi
         throw new AuthenticationException("Failed login attempt: Invalid password", "AuthenticationFailed", LogDebugLevel.INFO, userData);
     }
 
-    const { mfaMethod } = await checkMFARequired({
-        userId: user.id,
-        riskLevel: fingerprint.riskLevel,
-    });
+    const { mfaMethod } = await checkMFARequired({ userId: user.id });
     return { mfaRequired: mfaMethod !== null };
 };

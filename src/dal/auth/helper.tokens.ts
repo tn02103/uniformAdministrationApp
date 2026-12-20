@@ -149,6 +149,13 @@ export const issueNewRefreshToken = async (props: IssueNewRefreshTokenProps): Pr
                 });
 
                 tokenFamilyId = oldToken.tokenFamilyId;
+
+                // Successful refreshes are not audit-logged: Session.lastUsedAt records the last use (#509)
+                // updateMany: a P2025 of update() would be read as token reuse below
+                await client.session.updateMany({
+                    where: { id: props.sessionId, userId },
+                    data: { lastUsedAt: new Date() },
+                });
             } else {
                 // "new" mode - generate new family
                 tokenFamilyId = crypto.randomUUID();

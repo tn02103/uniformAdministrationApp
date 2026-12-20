@@ -2,7 +2,7 @@ import dayjs from "@/lib/dayjs";
  
 import { AuthRole } from "@/lib/AuthRoles";
 import { MFAType } from "@/prisma/client";
-import { calculateSessionLifetime, DeviceIdsCookie, DeviceIdsCookieAccount, deviceSecretMatches, generateDeviceSecret, getIPAddress, hashDeviceSecret, RiskLevel, setDeviceAccountCookie, getDeviceAccountFromCookies, validateDeviceFingerprint, getUserMFAConfig, sha256Hash, sha256HashMatches } from "./helper";
+import { calculateRefreshTokenEOL, calculateSessionAbsoluteEOL, DeviceIdsCookie, DeviceIdsCookieAccount, deviceSecretMatches, generateDeviceSecret, getIPAddress, getSessionIdleDays, hashDeviceSecret, setDeviceAccountCookie, getDeviceAccountFromCookies, getUserMFAConfig, sha256Hash, sha256HashMatches, userAgentFamilyChanged } from "./helper";
 import { getMockUserAgent } from './__testHelpers__/mockData';
 import { prisma } from "@/lib/db";
 
@@ -17,12 +17,10 @@ vi.mock('@/lib/db', () => ({
 
 vi.mock('./config', () => ({
     AuthConfig: {
-        sessionAgesInDays: {
-            no2FA: 7,
-            email2FA: 14,
-            totp2FA: 30,
-            newDevice: 3,
-            requirePasswordReauth: 90,
+        session: {
+            password: { idleDays: 7, absoluteDays: 30 },
+            mfa: { idleDays: 30, absoluteDays: 90 },
+            adminMaxAbsoluteDays: 30,
         },
         deviceCookie: 'device-ids',
         maxDeviceCookieAccounts: 10,
@@ -234,251 +232,51 @@ describe('device secret', () => {
     });
 });
 
-describe('validateDeviceFingerprint', () => {
-    const mockCurrent = {
-        deviceId: 'device-123',
-        ipAddress: '192.168.1.100',
-        userAgent: getMockUserAgent()
-    }
-    const mockExpected = {
-        deviceId: 'device-123',
-        ipAddress: '192.168.1.100',
-        userAgent: JSON.stringify(getMockUserAgent()),
-    }
+describe('userAgentFamilyChanged', () => {
+    const stored = JSON.stringify(getMockUserAgent());
 
-    describe('SEVERE risk scenarios', () => {
-        it('should return SEVERE risk when device ID mismatch occurs', async () => {
-            const result = await validateDeviceFingerprint({
-                current: mockCurrent,
-                expected: {
-                    ...mockExpected,
-                    deviceId: 'different-device-id',
-                },
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.SEVERE);
-            expect(result.reasons).toEqual(['Device ID mismatch']);
-        });
-        it('should return SEVERE risk when stored user agent is invalid JSON', async () => {
-            const result = await validateDeviceFingerprint({
-                current: mockCurrent,
-                expected: {
-                    ...mockExpected,
-                    userAgent: 'invalid-json-{malformed'
-                },
-
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.SEVERE);
-            expect(result.reasons).toContain('Invalid stored user agent');
-        });
-
-        it('should return SEVERE risk when OS name changes', async () => {
-            const currentUAWithDifferentOS = getMockUserAgent({
-                os: { name: 'macOS', version: '13' } // Changed from Windows to macOS
-            });
-
-            const result = await validateDeviceFingerprint({
-                current: {
-                    ...mockCurrent,
-                    userAgent: currentUAWithDifferentOS
-                },
-                expected: mockExpected,
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.SEVERE);
-            expect(result.reasons).toEqual(['OS name changed']);
-        });
-
-        it('should return SEVERE risk when device type changes', async () => {
-            const currentUAWithDifferentDeviceType = getMockUserAgent({
-                device: { vendor: undefined, model: undefined, type: 'mobile' } // Changed from desktop to mobile
-            });
-
-            const result = await validateDeviceFingerprint({
-                current: {
-                    ...mockCurrent,
-                    userAgent: currentUAWithDifferentDeviceType
-                },
-                expected: mockExpected,
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.SEVERE);
-            expect(result.reasons).toEqual(['Device type changed']);
-        });
-
-        it('should return SEVERE risk when browser name changes', async () => {
-            const currentUAWithDifferentBrowser = getMockUserAgent({
-                browser: { name: 'Firefox', version: '120.0.0.0', major: '120' } // Changed from Chrome to Firefox
-            });
-
-            const result = await validateDeviceFingerprint({
-                current: {
-                    ...mockCurrent,
-                    userAgent: currentUAWithDifferentBrowser
-                },
-                expected: mockExpected,
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.SEVERE);
-            expect(result.reasons).toEqual(['Browser name changed']);
-        });
-
-        it('should return SEVERE risk when multiple critical properties change', async () => {
-            const currentUAWithMultipleChanges = getMockUserAgent({
-                os: { name: 'Linux', version: '22.04' }, // Changed OS
-                device: { vendor: undefined, model: undefined, type: 'mobile' }, // Changed device type
-                browser: { name: 'Safari', version: '16.0', major: '16' } // Changed browser
-            });
-
-            const result = await validateDeviceFingerprint({
-                current: {
-                    ...mockCurrent,
-                    userAgent: currentUAWithMultipleChanges
-                },
-                expected: mockExpected,
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.SEVERE);
-            expect(result.reasons).toEqual(['OS name changed', 'Device type changed', 'Browser name changed']);
-        });
+    it('returns false for the same browser and OS', () => {
+        expect(userAgentFamilyChanged(stored, getMockUserAgent())).toBe(false);
     });
-
-    describe('HIGH risk scenarios', () => {
-        it('should return HIGH risk when OS version changes', async () => {
-            const currentUAWithDifferentOSVersion = getMockUserAgent({
-                os: { name: 'Windows', version: '11' } // Changed from version 10 to 11
-            });
-
-            const result = await validateDeviceFingerprint({
-                current: {
-                    ...mockCurrent,
-                    userAgent: currentUAWithDifferentOSVersion
-                },
-                expected: mockExpected,
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.HIGH);
-            expect(result.reasons).toEqual(['OS version updated']);
-        });
-
-        it('should return HIGH risk when OS version changes with IP address change', async () => {
-            const currentUAWithDifferentOSVersion = getMockUserAgent({
-                os: { name: 'Windows', version: '11' }
-            });
-
-            const result = await validateDeviceFingerprint({
-                current: {
-                    ...mockCurrent,
-                    ipAddress: '192.168.1.200', // Different IP
-                    userAgent: currentUAWithDifferentOSVersion
-                },
-                expected: mockExpected,
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.HIGH);
-            expect(result.reasons).toEqual(['IP address changed', 'OS version updated']);
-        });
+    it('ignores browser and OS version updates', () => {
+        expect(userAgentFamilyChanged(stored, getMockUserAgent({
+            browser: { name: 'Chrome', version: '121', major: '121' },
+            os: { name: 'Windows', version: '11' },
+        }))).toBe(false);
     });
-
-    describe('MEDIUM risk scenarios', () => {
-        it('should return MEDIUM risk when browser version changes', async () => {
-            const currentUAWithDifferentBrowserVersion = getMockUserAgent({
-                browser: { name: 'Chrome', version: '121.0.0.0', major: '121' } // Updated browser version
-            });
-
-            const result = await validateDeviceFingerprint({
-                current: {
-                    ...mockCurrent,
-                    userAgent: currentUAWithDifferentBrowserVersion
-                },
-                expected: mockExpected,
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.MEDIUM);
-            expect(result.reasons).toEqual(['Browser version updated']);
-        });
-
-        it('should return MEDIUM risk when browser version changes with IP address change', async () => {
-            const currentUAWithDifferentBrowserVersion = getMockUserAgent({
-                browser: { name: 'Chrome', version: '121.0.0.0', major: '121' }
-            });
-
-            const result = await validateDeviceFingerprint({
-                current: {
-                    ...mockCurrent,
-                    ipAddress: '10.0.0.50', // Different IP
-                    userAgent: currentUAWithDifferentBrowserVersion
-                },
-                expected: mockExpected,
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.MEDIUM);
-            expect(result.reasons).toEqual(['IP address changed', 'Browser version updated']);
-        });
+    it('ignores device type, model, vendor, engine and CPU', () => {
+        expect(userAgentFamilyChanged(stored, getMockUserAgent({
+            device: { type: 'mobile', vendor: 'Samsung', model: 'K' },
+            engine: { name: 'Other', version: '1' },
+            cpu: { architecture: 'arm64' },
+            ua: 'something else',
+        }))).toBe(false);
     });
-
-    describe('LOW risk scenarios', () => {
-        it('should return LOW risk when everything matches perfectly', async () => {
-            const result = await validateDeviceFingerprint({
-                current: mockCurrent,
-                expected: mockExpected,
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.LOW);
-            expect(result.reasons).toEqual([]);
-        });
-
-        it('should return LOW risk when only IP address changes', async () => {
-            const result = await validateDeviceFingerprint({
-                current: {
-                    ...mockCurrent,
-                    ipAddress: '203.0.113.50', // Different IP (mobile user scenario)
-                },
-                expected: mockExpected,
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.LOW);
-            expect(result.reasons).toEqual(['IP address changed']);
-        });
+    it('returns true when the browser name changes', () => {
+        expect(userAgentFamilyChanged(stored, getMockUserAgent({ browser: { name: 'Firefox', version: '120', major: '120' } }))).toBe(true);
     });
-
-    describe('edge cases and malformed data', () => {
-        it('should handle stored user agent with missing properties gracefully', async () => {
-            const result = await validateDeviceFingerprint({
-                current: mockCurrent,
-                expected: {
-                    ...mockExpected,
-                    userAgent: JSON.stringify({
-                        os: { name: 'Windows' }, // Missing version
-                        // Missing device property entirely
-                        browser: { name: 'Chrome' } // Missing version
-                    })
-                },
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.SEVERE);
-            expect(result.reasons).toEqual(["OS version updated", "Device type changed", "Browser version updated"]);
-        });
-
-        it('should handle current user agent with missing properties gracefully', async () => {
-            const incompleteCurrentUA = getMockUserAgent({
-                os: { name: 'Windows', version: null as unknown as string }, // Missing version
-                device: { vendor: undefined, model: undefined, type: undefined }, // Missing type
-                browser: { name: 'Chrome', version: undefined, major: undefined } // Missing version
-            });
-
-            const result = await validateDeviceFingerprint({
-                current: {
-                    ...mockCurrent,
-                    userAgent: incompleteCurrentUA
-                },
-                expected: mockExpected,
-            });
-
-            expect(result.riskLevel).toBe(RiskLevel.SEVERE);
-            expect(result.reasons).toEqual(['OS version updated', 'Device type changed', 'Browser version updated']);
-        });
+    it('returns true when the OS name changes', () => {
+        expect(userAgentFamilyChanged(stored, getMockUserAgent({ os: { name: 'Linux', version: '6' } }))).toBe(true);
+    });
+    it('returns true when the stored user agent cannot be parsed', () => {
+        expect(userAgentFamilyChanged('not json', getMockUserAgent())).toBe(true);
+    });
+    it('returns true when no user agent is stored', () => {
+        expect(userAgentFamilyChanged(null, getMockUserAgent())).toBe(true);
+        expect(userAgentFamilyChanged(undefined, getMockUserAgent())).toBe(true);
+        expect(userAgentFamilyChanged('null', getMockUserAgent())).toBe(true);
+    });
+    it('returns true when the browser or OS name is missing on either side', () => {
+        const noBrowser = getMockUserAgent({ browser: { name: undefined } });
+        const noOS = getMockUserAgent({ os: { name: undefined } });
+        expect(userAgentFamilyChanged(stored, noBrowser)).toBe(true);
+        expect(userAgentFamilyChanged(stored, noOS)).toBe(true);
+        expect(userAgentFamilyChanged(JSON.stringify(noBrowser), getMockUserAgent())).toBe(true);
+        expect(userAgentFamilyChanged(JSON.stringify(noOS), getMockUserAgent())).toBe(true);
+    });
+    it('returns true when both sides have no browser and OS name (unknown clients never match)', () => {
+        const unknown = getMockUserAgent({ browser: { name: undefined }, os: { name: undefined } });
+        expect(userAgentFamilyChanged(JSON.stringify(unknown), unknown)).toBe(true);
     });
 });
 
@@ -523,240 +321,57 @@ describe('getIPAddress', () => {
     });
 });
 
-describe('calculateSessionLifetime', () => {
-    const baseDate = new Date('2024-01-01T12:00:00.000Z');
+describe('session lifetime', () => {
+    const now = new Date('2024-01-01T12:00:00.000Z');
 
-    beforeEach(() => {
-        vi.useFakeTimers();
-        vi.setSystemTime(baseDate);
-    });
-
-    afterEach(() => {
-        vi.useRealTimers();
-    });
-
-    describe('MFA-based base lifetime', () => {
-        it('should use no2FA config (7 days) when no MFA is configured', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: false,
-                fingerprintRisk: RiskLevel.LOW,
-                lastPWValidation: baseDate,
-                userRole: AuthRole.user,
-            });
-
-            expect(result).not.toBeNull();
-            const expectedDate = new Date('2024-01-08T12:00:00.000Z'); // 7 days
-            expect(result?.getTime()).toBe(expectedDate.getTime());
+    describe('getSessionIdleDays', () => {
+        it('is 7 days for a password-only login', () => {
+            expect(getSessionIdleDays(false)).toBe(7);
         });
-
-        it('should use email2FA config (14 days) when email MFA is configured', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: false,
-                fingerprintRisk: RiskLevel.LOW,
-                mfa: {
-                    lastValidation: baseDate,
-                    type: MFAType.email,
-                },
-                lastPWValidation: baseDate,
-                userRole: AuthRole.user,
-            });
-
-            expect(result).not.toBeNull();
-            const expectedDate = new Date('2024-01-15T12:00:00.000Z'); // 14 days
-            expect(result?.getTime()).toBe(expectedDate.getTime());
-        });
-
-        it('should use totp2FA config (30 days) when TOTP MFA is configured', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: false,
-                fingerprintRisk: RiskLevel.LOW,
-                mfa: {
-                    lastValidation: baseDate,
-                    type: MFAType.totp,
-                },
-                lastPWValidation: baseDate,
-                userRole: AuthRole.user,
-            });
-
-            expect(result).not.toBeNull();
-            const expectedDate = new Date('2024-01-31T12:00:00.000Z'); // 30 days
-            expect(result?.getTime()).toBe(expectedDate.getTime());
+        it('is 30 days for a login with MFA', () => {
+            expect(getSessionIdleDays(true)).toBe(30);
         });
     });
 
-    describe('New device penalty', () => {
-        it('should limit to newDevice config (3 days) for new devices', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: true,
-                fingerprintRisk: RiskLevel.LOW,
-                mfa: {
-                    lastValidation: baseDate,
-                    type: MFAType.totp, // Would be 30 days normally
-                },
-                lastPWValidation: baseDate,
-                userRole: AuthRole.user,
-            });
-
-            expect(result).not.toBeNull();
-            const expectedDate = new Date('2024-01-04T12:00:00.000Z'); // Limited to 3 days
-            expect(result?.getTime()).toBe(expectedDate.getTime());
+    describe('calculateSessionAbsoluteEOL', () => {
+        it('is 30 days after login for password only', () => {
+            expect(calculateSessionAbsoluteEOL({ mfaUsed: false, role: AuthRole.user, now }))
+                .toEqual(dayjs(now).add(30, 'days').toDate());
         });
-
-        it('should not affect sessions shorter than newDevice limit', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: true,
-                fingerprintRisk: RiskLevel.LOW,
-                // no MFA = 7 days, but new device limit is 3 days
-                lastPWValidation: baseDate,
-                userRole: AuthRole.user,
-            });
-
-            expect(result).not.toBeNull();
-            const expectedDate = new Date('2024-01-04T12:00:00.000Z'); // 3 days
-            expect(result?.getTime()).toBe(expectedDate.getTime());
+        it('is 90 days after login for password + MFA', () => {
+            expect(calculateSessionAbsoluteEOL({ mfaUsed: true, role: AuthRole.materialManager, now }))
+                .toEqual(dayjs(now).add(90, 'days').toDate());
+        });
+        it('is capped at 30 days for admins, even with MFA', () => {
+            expect(calculateSessionAbsoluteEOL({ mfaUsed: true, role: AuthRole.admin, now }))
+                .toEqual(dayjs(now).add(30, 'days').toDate());
+        });
+        it('is 30 days for admins without MFA', () => {
+            expect(calculateSessionAbsoluteEOL({ mfaUsed: false, role: AuthRole.admin, now }))
+                .toEqual(dayjs(now).add(30, 'days').toDate());
         });
     });
 
-    describe('Risk-based reduction', () => {
-        it('should not reduce session lifetime for LOW risk (1.0x)', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: false,
-                fingerprintRisk: RiskLevel.LOW,
-                lastPWValidation: baseDate,
-                userRole: AuthRole.user,
-            });
-
-            expect(result).not.toBeNull();
-            const expectedDate = new Date('2024-01-08T12:00:00.000Z'); // 7 days
-            expect(result?.getTime()).toBe(expectedDate.getTime());
+    describe('calculateRefreshTokenEOL', () => {
+        it('is now + idle timeout while the absolute end of life is further away (password)', () => {
+            const absoluteEOL = dayjs(now).add(20, 'days').toDate();
+            expect(calculateRefreshTokenEOL({ mfaUsed: false, absoluteEOL }, now))
+                .toEqual(dayjs(now).add(7, 'days').toDate());
         });
-
-        it('should reduce session lifetime for MEDIUM risk (0.7x)', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: false,
-                fingerprintRisk: RiskLevel.MEDIUM,
-                lastPWValidation: baseDate,
-                userRole: AuthRole.user,
-            });
-
-            expect(result).not.toBeNull();
-            const expectedDate = new Date('2024-01-06T09:36:00.000Z'); // 7 * 0.7 = 4.9 days
-            expect(result?.getTime()).toBe(expectedDate.getTime());
+        it('is now + idle timeout while the absolute end of life is further away (MFA)', () => {
+            const absoluteEOL = dayjs(now).add(60, 'days').toDate();
+            expect(calculateRefreshTokenEOL({ mfaUsed: true, absoluteEOL }, now))
+                .toEqual(dayjs(now).add(30, 'days').toDate());
         });
-
-        it('should reduce session lifetime for HIGH risk (0.3x)', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: false,
-                fingerprintRisk: RiskLevel.HIGH,
-                lastPWValidation: baseDate,
-                userRole: AuthRole.user,
-            });
-
-            expect(result).not.toBeNull();
-            const expectedDate = new Date('2024-01-03T14:24:00.000Z'); // 7 * 0.3 = 2.1 days
-            expect(result?.getTime()).toBe(expectedDate.getTime());
+        it('never outlives the absolute end of life', () => {
+            const absoluteEOL = dayjs(now).add(2, 'days').toDate();
+            expect(calculateRefreshTokenEOL({ mfaUsed: true, absoluteEOL }, now)).toEqual(absoluteEOL);
         });
-
-        it('should force re-auth for SEVERE risk (0x)', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: false,
-                fingerprintRisk: RiskLevel.SEVERE,
-                lastPWValidation: baseDate,
-                userRole: AuthRole.user,
-            });
-
-            expect(result).toBeNull();
-        });
-    });
-
-    describe('Admin role reduction', () => {
-        it('should reduce session lifetime for admin users (0.7x)', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: false,
-                fingerprintRisk: RiskLevel.LOW,
-                lastPWValidation: baseDate,
-                userRole: AuthRole.admin,
-            });
-
-            expect(result).not.toBeNull();
-            const expectedDate = new Date('2024-01-06T09:36:00.000Z'); // 7 * 0.7 = 4.9 days
-            expect(result?.getTime()).toBe(expectedDate.getTime());
-        });
-
-        it('should not reduce session lifetime for non-admin users', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: false,
-                fingerprintRisk: RiskLevel.LOW,
-                lastPWValidation: baseDate,
-                userRole: AuthRole.inspector,
-            });
-
-            expect(result).not.toBeNull();
-            const expectedDate = new Date('2024-01-08T12:00:00.000Z'); // 7 days
-            expect(result?.getTime()).toBe(expectedDate.getTime());
-        });
-    });
-
-    describe('Password age check', () => {
-        it('should force re-auth when password is older than requirePasswordReauth (90 days)', () => {
-            const oldPasswordDate = new Date('2023-09-01T12:00:00.000Z'); // More than 90 days ago
-
-            const result = calculateSessionLifetime({
-                isNewDevice: false,
-                fingerprintRisk: RiskLevel.LOW,
-                lastPWValidation: oldPasswordDate,
-                userRole: AuthRole.user,
-            });
-
-            expect(result).toBeNull();
-        });
-
-        it('should allow session when password is within 90 days', () => {
-            const recentPasswordDate = new Date('2023-12-15T12:00:00.000Z'); // Less than 90 days ago
-
-            const result = calculateSessionLifetime({
-                isNewDevice: false,
-                fingerprintRisk: RiskLevel.LOW,
-                lastPWValidation: recentPasswordDate,
-                userRole: AuthRole.user,
-            });
-
-            expect(result).not.toBeNull();
-        });
-    });
-
-    describe('Combined scenarios', () => {
-        it('should apply multiple reductions correctly (new device + MEDIUM risk + admin)', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: true, // Limited to 3 days
-                fingerprintRisk: RiskLevel.MEDIUM, // 0.7x
-                mfa: {
-                    lastValidation: baseDate,
-                    type: MFAType.totp, // Would be 30 days
-                },
-                lastPWValidation: baseDate,
-                userRole: AuthRole.admin, // 0.7x
-            });
-
-            expect(result).not.toBeNull();
-            // 30 days -> limited to 3 days by newDevice -> 3 * 0.7 * 0.7 = 1.47 days
-            const expectedDate = new Date('2024-01-02T23:16:48.000Z');
-            expect(result?.getTime()).toBe(expectedDate.getTime());
-        });
-
-        it('should return null when combined reductions result in zero', () => {
-            const result = calculateSessionLifetime({
-                isNewDevice: false,
-                fingerprintRisk: RiskLevel.SEVERE, // 0x multiplier
-                mfa: {
-                    lastValidation: baseDate,
-                    type: MFAType.totp,
-                },
-                lastPWValidation: baseDate,
-                userRole: AuthRole.admin,
-            });
-
-            expect(result).toBeNull();
+        it('does not extend a session past its absolute end of life on later refreshes', () => {
+            const login = now;
+            const absoluteEOL = calculateSessionAbsoluteEOL({ mfaUsed: false, role: AuthRole.user, now: login });
+            const day29 = dayjs(login).add(29, 'days').toDate();
+            expect(calculateRefreshTokenEOL({ mfaUsed: false, absoluteEOL }, day29)).toEqual(absoluteEOL);
         });
     });
 });

@@ -4,9 +4,9 @@
  * 
  * Tests the graduated response strategy for refresh token reuse detection:
  * - Precondition validation (usedAt, usedIpAddress, usedUserAgent required)
- * - Scenario 1: Network retry (Redis unavailable, LOW risk, same IP, <100ms)
+ * - Scenario 1: Network retry (Redis unavailable, same client, same IP, <100ms)
  * - Scenario 2: Different IP attack (definite attack - revoke all device sessions)
- * - Scenario 3: Device fingerprint mismatch (likely attack - revoke all device sessions)
+ * - Scenario 3: Different browser / OS / device type (likely attack - revoke all device sessions)
  * - Scenario 4: Suspicious timing (revoke token family only)
  */
 
@@ -16,20 +16,14 @@ import { prisma } from '@/lib/db';
 import { LogDebugLevel } from '../LogDebugLeve.enum';
 import { createMockAuthExceptionData } from '../__testHelpers__/mockFactories';
 import { getMockUserAgent } from '../__testHelpers__/mockData';
-import { RiskLevel, validateDeviceFingerprint } from '../helper';
+import { userAgentFamilyChanged } from '../helper';
 import { isRedisAvailable } from '../redis';
 import { handleRefreshTokenReuse } from './handleReuse';
 import { DBRefreshToken } from './refreshAccessToken';
 
 // Mock dependencies
 vi.mock('../helper', () => ({
-    validateDeviceFingerprint: vi.fn(),
-    RiskLevel: {
-        LOW: 0,
-        MEDIUM: 1,
-        HIGH: 2,
-        SEVERE: 3,
-    },
+    userAgentFamilyChanged: vi.fn(),
 }));
 
 vi.mock('../redis', () => ({
@@ -40,7 +34,7 @@ vi.mock('@/lib/email/tokenReuseDetected', () => ({
     sendTokenReuseDetectedEmail: vi.fn(),
 }));
 
-const mockValidateDeviceFingerprint = vi.mocked(validateDeviceFingerprint);
+const mockUserAgentFamilyChanged = vi.mocked(userAgentFamilyChanged);
 const mockIsRedisAvailable = vi.mocked(isRedisAvailable);
 const mockSendTokenReuseDetectedEmail = vi.mocked(sendTokenReuseDetectedEmail);
  
@@ -77,10 +71,7 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
         vi.setSystemTime(currentTime);
 
         // Default mock implementations
-        mockValidateDeviceFingerprint.mockResolvedValue({
-            riskLevel: RiskLevel.LOW,
-            reasons: [],
-        });
+        mockUserAgentFamilyChanged.mockReturnValue(false);
         mockIsRedisAvailable.mockReturnValue(true);
         mockSendTokenReuseDetectedEmail.mockResolvedValue(undefined);
         mockPrisma.refreshToken.updateMany.mockResolvedValue({ count: 1 } as any);
@@ -171,13 +162,10 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
     describe('Scenario 1: Network Retry (Redis Unavailable)', () => {
         beforeEach(() => {
             mockIsRedisAvailable.mockReturnValue(false);
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.LOW,
-                reasons: [],
-            });
+            mockUserAgentFamilyChanged.mockReturnValue(false);
         });
 
-        it('should handle valid network retry (<100ms, same IP, LOW risk, no Redis)', async () => {
+        it('should handle valid network retry (<100ms, same IP, same client, no Redis)', async () => {
             const token = createMockToken({
                 usedAt: new Date('2024-01-15T11:59:59.950Z'), // 50ms ago
                 usedIpAddress: '192.168.1.1',
@@ -274,11 +262,8 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
             });
         });
 
-        it('should NOT trigger Scenario 1 with MEDIUM risk fingerprint', async () => {
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.MEDIUM,
-                reasons: ['User agent mismatch'],
-            });
+        it('should NOT trigger Scenario 1 when the client changed', async () => {
+            mockUserAgentFamilyChanged.mockReturnValue(true);
 
             const token = createMockToken({
                 usedAt: new Date('2024-01-15T11:59:59.950Z'),
@@ -303,7 +288,7 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
                     logData: mockLogData,
                 })
             ).rejects.toMatchObject({
-                message: expect.stringContaining('Device fingerprint mismatch'),
+                message: expect.stringContaining('Different browser, OS or device type'),
                 debugLevel: LogDebugLevel.CRITICAL,
             });
         });
@@ -469,11 +454,8 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
             });
         });
 
-        it('should prioritize IP check over fingerprint risk level', async () => {
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.LOW, // LOW risk but different IP
-                reasons: [],
-            });
+        it('should prioritize IP check over the client check', async () => {
+            mockUserAgentFamilyChanged.mockReturnValue(false);
 
             const token = createMockToken({
                 usedIpAddress: '192.168.1.1',
@@ -512,7 +494,7 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
             });
         });
 
-        it('should call validateDeviceFingerprint before IP check', async () => {
+        it('should compare the stored and the current user agent', async () => {
             const token = createMockToken({
                 usedIpAddress: '192.168.1.1',
             });
@@ -526,27 +508,13 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
                 })
             ).rejects.toThrow();
 
-            expect(mockValidateDeviceFingerprint).toHaveBeenCalledWith({
-                current: {
-                    ipAddress: '10.0.0.1',
-                    userAgent: mockAgent,
-                    deviceId: token.deviceId,
-                },
-                expected: {
-                    ipAddress: '192.168.1.1',
-                    userAgent: token.usedUserAgent,
-                    deviceId: token.deviceId,
-                },
-            });
+            expect(mockUserAgentFamilyChanged).toHaveBeenCalledWith(token.usedUserAgent, mockAgent);
         });
     });
 
-    describe('Scenario 3: Device Fingerprint Mismatch', () => {
-        it('should revoke all device sessions with MEDIUM risk', async () => {
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.MEDIUM,
-                reasons: ['User agent mismatch'],
-            });
+    describe('Scenario 3: Different Client (browser / OS / device type)', () => {
+        it('should revoke all device sessions when the client changed', async () => {
+            mockUserAgentFamilyChanged.mockReturnValue(true);
 
             const token = createMockToken({
                 usedIpAddress: '192.168.1.1',
@@ -573,53 +541,8 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
             });
         });
 
-        it('should revoke all device sessions with HIGH risk', async () => {
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.HIGH,
-                reasons: ['Device ID mismatch', 'User agent mismatch'],
-            });
-
-            const token = createMockToken();
-
-            await expect(
-                handleRefreshTokenReuse({
-                    token,
-                    ipAddress: '192.168.1.1',
-                    agent: mockAgent,
-                    logData: mockLogData,
-                })
-            ).rejects.toThrow();
-
-            expect(mockPrisma.refreshToken.updateMany).toHaveBeenCalled();
-            expect(mockPrisma.session.updateMany).toHaveBeenCalled();
-        });
-
-        it('should revoke all device sessions with SEVERE risk', async () => {
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.SEVERE,
-                reasons: ['Multiple mismatches'],
-            });
-
-            const token = createMockToken();
-
-            await expect(
-                handleRefreshTokenReuse({
-                    token,
-                    ipAddress: '192.168.1.1',
-                    agent: mockAgent,
-                    logData: mockLogData,
-                })
-            ).rejects.toThrow();
-
-            expect(mockPrisma.refreshToken.updateMany).toHaveBeenCalled();
-            expect(mockPrisma.session.updateMany).toHaveBeenCalled();
-        });
-
-        it('should NOT trigger Scenario 3 with LOW risk', async () => {
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.LOW,
-                reasons: [],
-            });
+        it('should NOT trigger Scenario 3 when the client is the same', async () => {
+            mockUserAgentFamilyChanged.mockReturnValue(false);
 
             const token = createMockToken({
                 usedAt: new Date('2024-01-15T11:59:59.000Z'), // 1000ms ago
@@ -639,10 +562,7 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
         });
 
         it('should send email to both user and developers', async () => {
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.MEDIUM,
-                reasons: [],
-            });
+            mockUserAgentFamilyChanged.mockReturnValue(true);
 
             const token = createMockToken({ userId: 'user-999' });
 
@@ -659,10 +579,7 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
         });
 
         it('should throw RefreshTokenReuseDetected with CRITICAL level', async () => {
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.MEDIUM,
-                reasons: [],
-            });
+            mockUserAgentFamilyChanged.mockReturnValue(true);
 
             const token = createMockToken();
 
@@ -676,15 +593,12 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
             ).rejects.toMatchObject({
                 exceptionType: 'RefreshTokenReuseDetected',
                 debugLevel: LogDebugLevel.CRITICAL,
-                message: expect.stringContaining('Device fingerprint mismatch'),
+                message: expect.stringContaining('Different browser, OS or device type'),
             });
         });
 
-        it('should prioritize fingerprint over timing', async () => {
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.MEDIUM,
-                reasons: [],
-            });
+        it('should prioritize the client check over timing', async () => {
+            mockUserAgentFamilyChanged.mockReturnValue(true);
 
             const token = createMockToken({
                 usedAt: new Date('2024-01-15T11:59:59.000Z'), // 1000ms ago (slow)
@@ -699,7 +613,7 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
                     logData: mockLogData,
                 })
             ).rejects.toMatchObject({
-                message: expect.stringContaining('Device fingerprint mismatch'),
+                message: expect.stringContaining('Different browser, OS or device type'),
             });
 
             // Should revoke device, not just token family
@@ -709,33 +623,11 @@ describe('handleRefreshTokenReuse - Unit Tests', () => {
             });
         });
 
-        it('should handle boundary: exactly MEDIUM risk level (1)', async () => {
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: 1, // Exactly MEDIUM
-                reasons: [],
-            });
-
-            const token = createMockToken();
-
-            await expect(
-                handleRefreshTokenReuse({
-                    token,
-                    ipAddress: '192.168.1.1',
-                    agent: mockAgent,
-                    logData: mockLogData,
-                })
-            ).rejects.toMatchObject({
-                message: expect.stringContaining('Device fingerprint mismatch'),
-            });
-        });
     });
 
     describe('Scenario 4: Suspicious Timing', () => {
         it('should revoke token family only (not entire device)', async () => {
-            mockValidateDeviceFingerprint.mockResolvedValue({
-                riskLevel: RiskLevel.LOW,
-                reasons: [],
-            });
+            mockUserAgentFamilyChanged.mockReturnValue(false);
 
             const token = createMockToken({
                 usedAt: new Date('2024-01-15T11:59:59.000Z'), // 1000ms ago
