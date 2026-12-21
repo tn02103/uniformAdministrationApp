@@ -98,7 +98,7 @@
         "playwright": "1.66.0",
         "prisma": "7.10.1",
         "ts-node": "10.9.2",
-        "tsx": "4.23.15",
+        "tsx": "4.23.16",
         "type-fest": "^6.0.3",
         "typescript": "6.0.3",
         "vitest": "^5.0.0"
