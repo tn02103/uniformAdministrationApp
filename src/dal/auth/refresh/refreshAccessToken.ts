@@ -154,24 +154,26 @@ export const refreshToken = async (): Promise<RefreshResponse> => {
 /** `depth` counts re-reads after a concurrent change; a second concurrent change answers 503 (the client retries) */
 const handleTokenStatus = async (ctx: RefreshContext, depth: number): Promise<RefreshResponse> => {
     const { token, now } = ctx;
-    if (token.status === "revoked") {
-        if (token.revokedReason === "REUSE_SUSPECTED") {
-            return refuse(ctx.logData, await escalateSuspectedReuse(ctx));
-        }
-        return refuse(ctx.logData, unauthorized(LogDebugLevel.INFO, `Refresh token has been revoked (${token.revokedReason ?? "no reason recorded"})`));
+
+    const status = (token.status == "active" && dayjs(now).isAfter(token.endOfLife)) ? "expired" : token.status;
+
+    switch (status) {
+        case "revoked":
+            if (token.revokedReason === "REUSE_SUSPECTED") {
+                return refuse(ctx.logData, await escalateSuspectedReuse(ctx));
+            }
+            return refuse(ctx.logData, unauthorized(LogDebugLevel.INFO, `Refresh token has been revoked (${token.revokedReason ?? "no reason recorded"})`));
+        case "replaced":
+            return refuse(ctx.logData, unauthorized(LogDebugLevel.INFO, "Refresh token was replaced by a key retry (late cookie of a lost response)"));
+        case "expired":
+            return refuse(ctx.logData, unauthorized(LogDebugLevel.INFO,
+                `Refresh token expired (session idle): the token expired ${dayjs(now).diff(token.endOfLife, 'seconds')} seconds ago`
+            ));
+        case "rotated":
+            return handleRotatedToken(ctx, depth);
+        case "active":
+            return rotate(ctx, depth);
     }
-    if (token.status === "replaced") {
-        return refuse(ctx.logData, unauthorized(LogDebugLevel.INFO, "Refresh token was replaced by a key retry (late cookie of a lost response)"));
-    }
-    if (!dayjs(now).isBefore(token.endOfLife)) {
-        return refuse(ctx.logData, unauthorized(LogDebugLevel.INFO,
-            `Refresh token expired (session idle): the token expired ${dayjs(now).diff(token.endOfLife, 'seconds')} seconds ago`
-        ));
-    }
-    if (token.status === "active") {
-        return rotate(ctx, depth);
-    }
-    return handleRotatedToken(ctx, depth);
 }
 
 const rotate = async (ctx: RefreshContext, depth: number): Promise<RefreshResponse> => {
