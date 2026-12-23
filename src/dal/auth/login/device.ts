@@ -44,6 +44,26 @@ export const getValidatedDevice = async (account: DeviceIdsCookieAccount | null,
     return { device, clientFamilyChanged: false };
 }
 
+type RefreshTokenDevice = {
+    deviceId: string;
+    userId: string;
+    user: { organisationId: string };
+    device: { userId: string; valid: boolean; secretHash: string };
+};
+/**
+ * Device check of the refresh (#752): the device cookie entry belongs to the token's device, user and organisation,
+ * the device belongs to the token's user and is valid, and the device secret matches (timing-safe).
+ * Without the matching device cookie the request does not come from the token's browser.
+ */
+export const deviceMatchesToken = (account: DeviceIdsCookieAccount | null | undefined, token: RefreshTokenDevice): boolean =>
+    !!account
+    && account.deviceId === token.deviceId
+    && account.userId === token.userId
+    && account.organisationId === token.user.organisationId
+    && token.device.userId === token.userId
+    && token.device.valid
+    && sha256HashMatches(account.deviceSecret, token.device.secretHash);
+
 type CreateDeviceProps = {
     userId: string;
     organisationId: string;
@@ -83,9 +103,9 @@ export const __unsecuredCreateDevice = async (client: DbTransactionClient, props
     return { device, account };
 }
 
-export type UserLoginData = AuthenticationExceptionData & {
+/** Everything the login knows about the user and this browser once the user is found */
+export type UserLoginData = {
     user: DbUser;
-    organisationId: string;
     organisation: Organisation;
     ipAddress: string;
     agent: UserAgent;
@@ -98,6 +118,15 @@ export type UserLoginData = AuthenticationExceptionData & {
     /** true if the cookie matched a device of the user, but from a different client family: the device counts as unknown */
     clientFamilyChanged: boolean;
 }
+
+/** Audit / exception data of a login: never the user or device rows themselves */
+export const toLogData = ({ ipAddress, agent, organisation, user, device }: UserLoginData): AuthenticationExceptionData => ({
+    ipAddress,
+    userAgent: agent,
+    organisationId: organisation.id,
+    userId: user.id,
+    deviceId: device?.id,
+});
 
 type ResolveLoginContextProps = {
     cookieList: ReadonlyRequestCookies;
@@ -117,13 +146,9 @@ export const resolveLoginContext = async ({ cookieList, user, organisation, ipAd
     const account = device ? cookieAccount : null;
 
     return {
-        ipAddress,
-        userAgent: agent,
-        organisationId: organisation.id,
-        userId: user.id,
-        deviceId: device?.id,
         user,
         organisation,
+        ipAddress,
         agent,
         account,
         device,

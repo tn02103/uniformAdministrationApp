@@ -6,7 +6,7 @@ import { sendNewLoginEmail } from "@/lib/email/newLoginEmail";
 import { calculateRefreshTokenEOL, calculateSessionAbsoluteEOL, DeviceIdsCookieAccount, logSecurityAuditEntry, setDeviceAccountCookie } from "../helper";
 import { __unsecuredCreateLoginRefreshToken, issueNewAccessToken, setRefreshTokenCookie } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
-import { __unsecuredCreateDevice, UserLoginData } from "./device";
+import { __unsecuredCreateDevice, toLogData, UserLoginData } from "./device";
 
 // ############## POST AUTHENTICATION ##################
 type HandleSuccessfulLoginProps = {
@@ -28,7 +28,7 @@ type HandleSuccessfulLoginProps = {
  */
 export const handleSuccessfulLogin = async (props: HandleSuccessfulLoginProps): Promise<void> => {
     const { userLoginData, cookieList, mfaMethod, inTransaction } = props;
-    const { user, organisationId, ipAddress, agent } = userLoginData;
+    const { user, ipAddress, agent } = userLoginData;
     const now = new Date();
     const mfaUsed = mfaMethod !== null;
     const absoluteEOL = calculateSessionAbsoluteEOL({ mfaUsed, role: user.role, now });
@@ -75,15 +75,12 @@ export const handleSuccessfulLogin = async (props: HandleSuccessfulLoginProps): 
     });
 
     await logSecurityAuditEntry({
-        userId: user.id,
-        organisationId,
+        ...toLogData(userLoginData),
+        deviceId: account.deviceId,
         success: true,
-        ipAddress,
-        userAgent: agent,
         details: `Successful login (mfa: ${mfaMethod ?? "none"}, new device: ${isNewDevice ? "yes" : "no"})`
             + (userLoginData.clientFamilyChanged ? ". Device cookie of a known device used from a different browser or OS: new device created" : ""),
         action: "LOGIN_ATTEMPT",
-        deviceId: account.deviceId,
         debugLevel: userLoginData.clientFamilyChanged ? LogDebugLevel.WARNING : LogDebugLevel.SUCCESS,
     });
 
@@ -97,11 +94,11 @@ export const handleSuccessfulLogin = async (props: HandleSuccessfulLoginProps): 
  * @returns the device cookie account to store after the commit, and whether the device was created
  */
 const upsertDevice = async (client: DbTransactionClient, userLoginData: UserLoginData, mfaMethod: null | "email" | "totp"): Promise<{ account: DeviceIdsCookieAccount, isNewDevice: boolean }> => {
-    const { device, account, user, organisationId, agent, ipAddress } = userLoginData;
+    const { device, account, user, organisation, agent, ipAddress } = userLoginData;
     if (!device || !account) {
         const created = await __unsecuredCreateDevice(client, {
             userId: user.id,
-            organisationId,
+            organisationId: organisation.id,
             userAgent: agent,
             ipAddress,
             mfaMethod,

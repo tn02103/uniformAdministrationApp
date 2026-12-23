@@ -2,7 +2,7 @@ import { AuthenticationException } from "@/errors/Authentication";
 import { prisma } from "@/lib/db";
 import { compare } from 'bcrypt';
 import { LogDebugLevel } from "../LogDebugLevel.enum";
-import { UserLoginData } from "./device";
+import { toLogData, UserLoginData } from "./device";
 import { registerFailedAttempt } from "./registerFailedAttempt";
 
 export type VerifyUserProps = {
@@ -16,12 +16,13 @@ export type VerifyUserProps = {
  */
 export const verifyUser = async ({ userData, password }: VerifyUserProps): Promise<void> => {
     const { user } = userData;
+    const logData = toLogData(userData);
     if (user.recDelete) {
-        throw new AuthenticationException("User has been deleted", "AuthenticationFailed", LogDebugLevel.WARNING, userData);
+        throw new AuthenticationException("User has been deleted", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
     }
 
     if (!user.active) {
-        throw new AuthenticationException("User is blocked", "User Blocked", LogDebugLevel.WARNING, userData);
+        throw new AuthenticationException("User is blocked", "User Blocked", LogDebugLevel.WARNING, logData);
     }
 
     // The hash is loaded only here, so it never travels along in userData (e.g. in exception data)
@@ -31,10 +32,10 @@ export const verifyUser = async ({ userData, password }: VerifyUserProps): Promi
     });
     const isValidPassword = await compare(password, dbUser.password);
     if (!isValidPassword) {
-        const { locked } = await registerFailedAttempt(user.id, "password", userData);
+        const { locked } = await registerFailedAttempt(user.id, "password", logData);
         if (locked) {
-            throw new AuthenticationException("User is now blocked due to too many failed login attempts", "User Blocked", LogDebugLevel.WARNING, userData);
+            throw new AuthenticationException("User is now blocked due to too many failed login attempts", "User Blocked", LogDebugLevel.WARNING, logData);
         }
-        throw new AuthenticationException("Failed login attempt: Invalid password", "AuthenticationFailed", LogDebugLevel.INFO, userData);
+        throw new AuthenticationException("Failed login attempt: Invalid password", "AuthenticationFailed", LogDebugLevel.INFO, logData);
     }
 };

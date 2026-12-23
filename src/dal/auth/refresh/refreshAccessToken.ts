@@ -3,11 +3,9 @@ import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
 import { getIronSession } from "@/lib/ironSession";
 import { RefreshRequestHeadersSchema } from "@/zod/auth";
-import { cookies, headers } from "next/headers";
-import { userAgent } from "next/server";
 import { AuthConfig } from "../config";
 import { sha256Hash, sha256HashMatches } from "../crypto";
-import { getDeviceAccountFromCookies, getIPAddress, logSecurityAuditEntry, type UserAgent } from "../helper";
+import { getDeviceAccountFromCookies, logSecurityAuditEntry } from "../helper";
 import {
     __unsecuredReissueRefreshToken,
     __unsecuredRotateRefreshToken,
@@ -20,6 +18,8 @@ import {
     setRefreshTokenCookie,
 } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
+import { deviceMatchesToken } from "../login/device";
+import { getRequestContext } from "../request";
 import { createIpLimit } from "../ipLimit";
 import { escalateSuspectedReuse, handleRefreshTokenReuse, isReuseRevokedReason, SuccessorState } from "./handleReuse";
 import { dbRefreshTokenArgs, RefreshContext, RefreshRefusal, RefreshResponse, retryRefusal, serviceUnavailable, supersededRefusal, unauthorized } from "./types";
@@ -56,11 +56,7 @@ const RefreshIpPenalty = {
  * @returns the HTTP status and message for the client; 409 carries the code RETRY or SUPERSEDED
  */
 export const refreshToken = async (): Promise<RefreshResponse> => {
-    const headerList = await headers();
-    const cookieList = await cookies();
-    const agent: UserAgent = userAgent({ headers: headerList });
-    const ipAddress = getIPAddress(headerList);
-    const requestLog: AuthenticationExceptionData = { ipAddress, userAgent: agent };
+    const { headerList, cookieList, agent, ipAddress, logData: requestLog } = await getRequestContext();
 
     const parsedHeaders = RefreshRequestHeadersSchema.safeParse({
         idempotencyKey: headerList.get("x-idempotency-key"),
@@ -102,14 +98,7 @@ export const refreshToken = async (): Promise<RefreshResponse> => {
     // A device is bound to (browser, user): deviceId, userId and device secret must all match. Nothing is revoked:
     // without the matching device cookie the request does not come from the token's browser.
     const { accountCookie } = getDeviceAccountFromCookies({ cookieList });
-    const account = accountCookie?.lastUsed;
-    if (!account
-        || account.deviceId !== token.deviceId
-        || account.userId !== token.userId
-        || account.organisationId !== token.user.organisationId
-        || token.device.userId !== token.userId
-        || !token.device.valid
-        || !sha256HashMatches(account.deviceSecret, token.device.secretHash)) {
+    if (!deviceMatchesToken(accountCookie?.lastUsed, token)) {
         await refreshIpLimit.consume(ipAddress, RefreshIpPenalty.failedCheck, agent, token.deviceId);
         return refuse(logData, unauthorized(LogDebugLevel.WARNING,
             "Device validation failed: the device cookie does not match the device, user or device secret of the refresh token (stolen cookie?)"
