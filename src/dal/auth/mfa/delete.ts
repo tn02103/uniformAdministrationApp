@@ -3,7 +3,7 @@ import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { removeMfaAppSchema, RemoveMfaAppInput } from "@/zod/auth";
 import { getIPAddress, logSecurityAuditEntry } from "../helper";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { headers } from "next/headers";
 import { userAgent } from "next/server";
 

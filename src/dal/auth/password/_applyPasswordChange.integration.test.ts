@@ -20,7 +20,7 @@ import { staticData } from "../../../../vitest/setup-dal-integration";
 import { getMockUserAgent } from "../__testHelpers__/mockData";
 import { applyPasswordChange } from "./_applyPasswordChange";
 import { logSecurityAuditEntry } from "../helper";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 
 vi.mock("next/server", () => ({
     userAgent: vi.fn(() => getMockUserAgent()),
@@ -118,7 +118,7 @@ describe("applyPasswordChange", () => {
     });
 
     describe("refresh token cleanup", () => {
-        it("deletes other refresh tokens (keeps tokens for current session)", async () => {
+        it("revokes other refresh tokens instead of deleting them (keeps tokens for current session)", async () => {
             const currentTokenId = randomUUID();
             const otherTokenId = randomUUID();
 
@@ -149,11 +149,13 @@ describe("applyPasswordChange", () => {
 
             await applyPasswordChange(testUserId, "NewPass1!", testSessionId, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
 
-            expect(await prisma.refreshToken.findUnique({ where: { id: currentTokenId } })).not.toBeNull();
-            expect(await prisma.refreshToken.findUnique({ where: { id: otherTokenId } })).toBeNull();
+            expect(await prisma.refreshToken.findUnique({ where: { id: currentTokenId } })).toMatchObject({ status: "active", revokedReason: null });
+            const other = await prisma.refreshToken.findUniqueOrThrow({ where: { id: otherTokenId } });
+            expect(other).toMatchObject({ status: "revoked", revokedReason: "PASSWORD_CHANGE" });
+            expect(other.revokedAt).not.toBeNull();
         });
 
-        it("deletes all refresh tokens when currentSessionId is undefined", async () => {
+        it("revokes all refresh tokens when currentSessionId is undefined, no row is deleted", async () => {
             await prisma.refreshToken.createMany({
                 data: [
                     {
@@ -180,7 +182,8 @@ describe("applyPasswordChange", () => {
             await applyPasswordChange(testUserId, "NewPass1!", undefined, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
 
             const remaining = await prisma.refreshToken.findMany({ where: { userId: testUserId } });
-            expect(remaining).toHaveLength(0);
+            expect(remaining).toHaveLength(2);
+            expect(remaining.every(t => t.status === "revoked" && t.revokedReason === "PASSWORD_CHANGE")).toBe(true);
         });
     });
 

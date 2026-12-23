@@ -1,6 +1,6 @@
 
 import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
+import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { PasswordChangeRequiredException, UnauthorizedException } from "@/errors/CustomException";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";

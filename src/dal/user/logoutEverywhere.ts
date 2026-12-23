@@ -1,6 +1,6 @@
 import { genericSAValidator } from "@/actions/validations";
 import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
+import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { __unsecuredRevokeAllSessions } from "@/dal/auth/revokeAllSessions";
 import { AuthRole } from "@/lib/AuthRoles";
 import { AdminLogoutUserEverywhereInput, AdminLogoutUserEverywhereSchema } from "@/zod/user";
@@ -29,7 +29,7 @@ export const adminLogoutUserEverywhere = (data: AdminLogoutUserEverywhereInput) 
             const ipAddress = getIPAddress(headerList);
             const agent = userAgent({ headers: headerList });
 
-            const { sessionCount, refreshTokenCount } = await __unsecuredRevokeAllSessions(userId, admin.organisationId);
+            const { sessionCount, refreshTokenCount } = await __unsecuredRevokeAllSessions(userId, admin.organisationId, "ADMIN_LOGOUT_ALL");
 
             await logSecurityAuditEntry({
                 action: "ADMIN_LOGOUT_ALL_DEVICES",

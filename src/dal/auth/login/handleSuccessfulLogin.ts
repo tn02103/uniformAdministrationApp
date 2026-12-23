@@ -5,7 +5,7 @@ import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adap
 import { sendNewLoginEmail } from "@/lib/email/newLoginEmail";
 import { calculateRefreshTokenEOL, calculateSessionAbsoluteEOL, DeviceIdsCookieAccount, logSecurityAuditEntry, setDeviceAccountCookie } from "../helper";
 import { __unsecuredCreateLoginRefreshToken, issueNewAccessToken, setRefreshTokenCookie } from "../helper.tokens";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { __unsecuredCreateDevice, UserLoginData } from "./device";
 
 // ############## POST AUTHENTICATION ##################

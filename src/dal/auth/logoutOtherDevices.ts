@@ -4,7 +4,7 @@ import { getIronSession } from "@/lib/ironSession";
 import { headers } from "next/headers";
 import { userAgent } from "next/server";
 import { getIPAddress, logSecurityAuditEntry } from "./helper";
-import { LogDebugLevel } from "./LogDebugLeve.enum";
+import { LogDebugLevel } from "./LogDebugLevel.enum";
 import { __unsecuredRevokeAllSessions } from "./revokeAllSessions";
 
 /**
@@ -34,6 +34,7 @@ export const logoutOtherDevices = async (): Promise<void> => {
     const { sessionCount, refreshTokenCount } = await __unsecuredRevokeAllSessions(
         user.id,
         user.organisationId,
+        "LOGOUT_OTHER_DEVICES",
         undefined,
         sessionId,
     );

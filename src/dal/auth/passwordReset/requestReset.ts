@@ -10,7 +10,7 @@ import { ForgotPasswordSchema, ForgotPasswordType } from "@/zod/auth";
 import { headers } from "next/headers";
 import { userAgent } from "next/server";
 import { getIPAddress, logSecurityAuditEntry, type UserAgent } from "@/dal/auth/helper";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
+import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { getCurrentLocale } from "@/lib/locales/config";
 import { getSiteUrl } from "@/lib/siteUrl";
 import dayjs from "dayjs";

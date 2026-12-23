@@ -109,3 +109,20 @@ export const toggleUserMfaSchema = z.object({
     enabled: z.boolean(),
 });
 export type ToggleUserMfaInput = z.infer<typeof toggleUserMfaSchema>;
+
+// Refresh request (#494)
+/**
+ * Headers of POST /api/auth/refresh. The idempotency key (a UUID kept in the memory of the owner tab) and the attempt
+ * counter are sent together or not at all.
+ */
+export const RefreshRequestHeadersSchema = z.union([
+    z.object({
+        idempotencyKey: z.uuid(),
+        attempt: z.coerce.number().int().min(1).max(10_000),
+    }),
+    z.object({
+        idempotencyKey: z.null(),
+        attempt: z.null(),
+    }),
+]);
+export type RefreshRequestHeaders = z.infer<typeof RefreshRequestHeadersSchema>;

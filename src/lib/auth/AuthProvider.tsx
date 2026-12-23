@@ -2,11 +2,10 @@
 
 import { createContext, useContext, useEffect, useRef, useState, ReactNode, useCallback } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import dayjs from "@/lib/dayjs";
 import { mutate } from "swr";
 import { userLogout } from "@/dal/auth";
 import { AuthConfig } from "@/dal/auth/config";
-import { RefreshLockManager } from "./RefreshLockManager";
+import { announceLoginSuccess, announceLogout, getLastSuccess, refreshTokens, runWithRefreshStopped, subscribeAuthChannel } from "./refreshTokens";
 
 interface AuthState {
     lastAccessTokenRefresh: {
@@ -26,18 +25,21 @@ interface AuthContextValue extends AuthState {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * Keeps the access token of the protected routes alive and syncs login / logout between tabs.
+ * The refresh itself (Web Locks, idempotency key, retries) is `refreshTokens()` (#494); it runs on an interval
+ * and when the tab becomes active again (visibilitychange, pageshow from the back/forward cache, online).
+ */
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const pathname = usePathname();
     const router = useRouter();
-    const params: { locale: string, acronym?: string} = useParams(); 
+    const params: { locale: string, acronym?: string } = useParams();
 
-    // Determine if we need auth functionality
-    // Check if route matches pattern: /[locale]/[acronym]/... or /[locale]/login
+    // Auth functionality is only needed on /[locale]/[acronym]/... and /[locale]/login
     const pathParts = pathname.split('/').filter(Boolean);
-     const isLoginRoute = pathParts.length >= 2 && pathParts[1] === 'login';
-    const isAcronymRoute = params.acronym !== undefined;
-    const isAuthRoute = isLoginRoute || isAcronymRoute;
-    const isProtectedRoute = isAcronymRoute;
+    const isLoginRoute = pathParts.length >= 2 && pathParts[1] === 'login';
+    const isProtectedRoute = params.acronym !== undefined;
+    const isAuthRoute = isLoginRoute || isProtectedRoute;
 
     const [authState, setAuthState] = useState<AuthState>(() => ({
         lastAccessTokenRefresh: {
@@ -49,260 +51,123 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         isRefreshing: false
     }));
 
-    const broadcastChannelRef = useRef<BroadcastChannel | null>(null);
-    const intervalRef = useRef<NodeJS.Timeout | null>(null);
-    const storageKey = 'uniform-auth-state';
-    const channelName = 'uniform-auth-sync';
+    // the latest router and locale: callbacks and effects stay stable when their identity changes
+    const navigationRef = useRef({ router, locale: params.locale });
+    useEffect(() => {
+        navigationRef.current = { router, locale: params.locale };
+    }, [router, params.locale]);
+    const goToLogin = useCallback(() => {
+        navigationRef.current.router.push(`/${navigationRef.current.locale}/login`);
+    }, []);
 
-    // Initialize cross-tab communication only on auth routes
+    // ##### CROSS-TAB SYNC #####
     useEffect(() => {
         if (!isAuthRoute) return;
 
-        // BroadcastChannel setup
-        if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-            broadcastChannelRef.current = new BroadcastChannel(channelName);
-
-            broadcastChannelRef.current.onmessage = (event) => {
-                console.debug("AuthProvider ~ BroadcastChannel message received:", event.data);
-                const { type, data } = event.data;
-
-                switch (type) {
-                    case 'TOKEN_REFRESHED':
-                        setAuthState(prev => ({
-                            ...prev,
-                            lastAccessTokenRefresh: data,
-                            isRefreshing: false
-                        }));
-                        break;
-                    case 'LOGIN_SUCCESS':
-                        setAuthState(prev => ({
-                            ...prev,
-                            isAuthenticated: true,
-                            lastAccessTokenRefresh: data.tokenState
-                        }));
-                        // Redirect if on login page
-                        if (pathname.includes('/login')) {
-                            router.push(data.redirectUrl);
-                        }
-                        break;
-                    case 'LOGOUT':
-                        setAuthState(prev => ({
-                            ...prev,
-                            isAuthenticated: false
-                        }));
-                        mutate(() => true, null);
-                        // Redirect to login if on protected route
-                        if (pathname.includes('/app')) {
-                            router.push(`/${params.locale}/login`);
-                        }
-                        break;
-                }
-            };
-        }
-
-        // Storage fallback
-        const handleStorageChange = (event: StorageEvent) => {
-            if (event.key === storageKey && event.newValue) {
-                const data = JSON.parse(event.newValue);
-                setAuthState(prev => ({ ...prev, ...data }));
-            }
-        };
-
-        window.addEventListener('storage', handleStorageChange);
-
-        return () => {
-            broadcastChannelRef.current?.close();
-            window.removeEventListener('storage', handleStorageChange);
-        };
-    }, [isAuthRoute, pathname, router, params.locale]);
-
-    // Auto-refresh only on protected routes
-    useEffect(() => {
-        if (!isProtectedRoute || !authState.isAuthenticated) {
-            if (intervalRef.current) {
-                clearInterval(intervalRef.current);
-            }
-            return;
-        };
-
-        const startAutoRefresh = () => {
-            intervalRef.current = setInterval(async () => {
-                const now = dayjs();
-                console.debug("AuthProvider ~ Checking if access token needs refresh", now.format("DD.MM.YYYY HH:mm:ss"));
-                const lastSuccess = authState.lastAccessTokenRefresh.lastSuccess
-                    ? dayjs(authState.lastAccessTokenRefresh.lastSuccess)
-                    : null;
-
-                if (!lastSuccess || now.diff(lastSuccess, 'second') >= AuthConfig.accessToken.refreshInterval) {
-                    await refreshToken();
-                }
-            }, AuthConfig.accessToken.keepAliveCheckInterval * 1000);
-        };
-
-        startAutoRefresh();
-
-        return () => {
-            if (intervalRef.current) {
-                clearInterval(intervalRef.current);
-            }
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isProtectedRoute, authState.isAuthenticated, authState.lastAccessTokenRefresh]);
-
-    const refreshToken = useCallback(async () => {
-        console.debug("AuthProvider ~ refreshToken called");
-        if (authState.isRefreshing) return;
-
-        const lockManager = RefreshLockManager.getInstance();
-        const processId = await lockManager.acquireLock();
-        
-        if (!processId) {
-            console.debug("Another refresh process is active, waiting for broadcast");
-            // Wait for the other process to finish and broadcast result
-            return new Promise<void>((resolve) => {
-                const timeout = setTimeout(() => {
-                    console.warn("Refresh broadcast timeout, retrying");
-                    resolve(refreshToken()); // Retry
-                }, 5000);
-                
-                const handler = (event: MessageEvent) => {
-                    if (event.data.type === 'TOKEN_REFRESHED') {
-                        clearTimeout(timeout);
-                        broadcastChannelRef.current?.removeEventListener('message', handler);
-                        resolve();
+        return subscribeAuthChannel((message) => {
+            switch (message.type) {
+                case 'TOKEN_REFRESHED':
+                    setAuthState(prev => ({
+                        ...prev,
+                        lastAccessTokenRefresh: { lastSuccess: message.data.lastSuccess, lastTry: message.data.lastSuccess, state: "success" },
+                        isRefreshing: false,
+                    }));
+                    break;
+                case 'LOGIN_SUCCESS':
+                    setAuthState(prev => ({
+                        ...prev,
+                        isAuthenticated: true,
+                        lastAccessTokenRefresh: { lastSuccess: message.data.lastSuccess, lastTry: message.data.lastSuccess, state: "success" },
+                    }));
+                    if (isLoginRoute) {
+                        navigationRef.current.router.push(message.data.redirectUrl);
                     }
-                };
-                
-                broadcastChannelRef.current?.addEventListener('message', handler);
-            });
-        }
+                    break;
+                case 'LOGOUT':
+                    setAuthState(prev => ({ ...prev, isAuthenticated: false }));
+                    mutate(() => true, null);
+                    if (isProtectedRoute) {
+                        goToLogin();
+                    }
+                    break;
+            }
+        });
+    }, [isAuthRoute, isLoginRoute, isProtectedRoute, goToLogin]);
 
+    // ##### REFRESH #####
+    const refreshToken = useCallback(async () => {
         setAuthState(prev => ({ ...prev, isRefreshing: true }));
-        const now = dayjs().toISOString();
-
-        try {
-            // Generate idempotency key
-            const idempotencyKey = crypto.randomUUID();
-            
-            const response = await fetch('/api/auth/refresh', { 
-                method: 'POST',
-                headers: {
-                    'X-Idempotency-Key': idempotencyKey
-                }
-            });
-            console.debug("AuthProvider ~ refreshToken response:", response);
-
-            if (response.ok) {
-                const newTokenState = {
-                    lastSuccess: now,
-                    lastTry: now,
-                    state: "success" as const
-                };
-
-                setAuthState(prev => ({
-                    ...prev,
-                    lastAccessTokenRefresh: newTokenState,
-                    isRefreshing: false
-                }));
-
-                // Broadcast to other tabs
-                broadcastChannelRef.current?.postMessage({
-                    type: 'TOKEN_REFRESHED',
-                    data: newTokenState
-                });
-
-                localStorage.setItem(storageKey, JSON.stringify({
-                    lastAccessTokenRefresh: newTokenState
-                }));
-                console.debug("AuthProvider ~ Token refreshed and stored in localStorage");
-            } else {
-                console.debug("AuthProvider ~ Token refresh failed with status:", response.status);
-                const errorState = {
-                    lastSuccess: authState.lastAccessTokenRefresh.lastSuccess,
-                    lastTry: now,
-                    state: "failed" as const
-                };
-
-                // Only a 401 ends the session (the server destroyed it). On 429/500 the session
-                // cookie is still there and the login page would send the user straight back,
-                // so keep the state and retry at the next interval.
-                const authenticationFailed = response.status === 401;
-                setAuthState(prev => ({
-                    ...prev,
-                    lastAccessTokenRefresh: errorState,
-                    isRefreshing: false,
-                    isAuthenticated: authenticationFailed ? false : prev.isAuthenticated,
-                }));
-
-                if (authenticationFailed) {
-                    router.push(`/${params.locale}/login`);
-                }
+        const outcome = await refreshTokens();
+        const now = new Date().toISOString();
+        setAuthState(prev => {
+            switch (outcome) {
+                case "refreshed":
+                    return { ...prev, isRefreshing: false, lastAccessTokenRefresh: { lastSuccess: now, lastTry: now, state: "success" } };
+                case "stopped":
+                    // a logout is running: it updates the state itself
+                    return { ...prev, isRefreshing: false };
+                case "skipped":
+                    return { ...prev, isRefreshing: false, lastAccessTokenRefresh: { ...prev.lastAccessTokenRefresh, lastSuccess: getLastSuccess() } };
+                case "loggedOut":
+                    return {
+                        ...prev,
+                        isRefreshing: false,
+                        isAuthenticated: false,
+                        lastAccessTokenRefresh: { ...prev.lastAccessTokenRefresh, lastTry: now, state: "failed" },
+                    };
             }
-        } catch {
-            setAuthState(prev => ({
-                ...prev,
-                isRefreshing: false,
-                lastAccessTokenRefresh: {
-                    ...prev.lastAccessTokenRefresh,
-                    lastTry: now,
-                    state: "failed"
-                }
-            }));
-        } finally {
-            const released = lockManager.releaseLock(processId);
-            if (!released) {
-                console.warn('Failed to release lock properly - may have been stolen by another process');
-            }
+        });
+        if (outcome === "loggedOut") {
+            goToLogin();
         }
-    }, [authState.isRefreshing, authState.lastAccessTokenRefresh.lastSuccess, router, params.locale]);
+    }, [goToLogin]);
 
+    // Triggers only on protected routes: interval tick and tab active again
+    useEffect(() => {
+        if (!isProtectedRoute || !authState.isAuthenticated) return;
+
+        const trigger = () => { void refreshToken(); };
+        const onVisibilityChange = () => {
+            if (document.visibilityState === "visible") trigger();
+        };
+        const interval = setInterval(trigger, AuthConfig.accessToken.keepAliveCheckInterval * 1000);
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        window.addEventListener("pageshow", trigger);
+        window.addEventListener("online", trigger);
+
+        return () => {
+            clearInterval(interval);
+            document.removeEventListener("visibilitychange", onVisibilityChange);
+            window.removeEventListener("pageshow", trigger);
+            window.removeEventListener("online", trigger);
+        };
+    }, [isProtectedRoute, authState.isAuthenticated, refreshToken]);
+
+    // stops the refresh in every tab and runs inside the refresh lock: a refresh that is still running cannot
+    // set the cookies again or broadcast TOKEN_REFRESHED after LOGOUT (#494)
     const logout = useCallback(async () => {
-        await userLogout().then(() => {
-            setAuthState(prev => ({
-                ...prev,
-                isAuthenticated: false
-            }));
-
-            // Broadcast to other tabs
-            broadcastChannelRef.current?.postMessage({ type: 'LOGOUT' });
-            localStorage.removeItem(storageKey);
-
+        await runWithRefreshStopped(async () => {
+            await userLogout();
+            setAuthState(prev => ({ ...prev, isAuthenticated: false }));
+            announceLogout();
             mutate(() => true, null);
-            router.push(`/${params.locale}/login`);
+            goToLogin();
         }).catch((error) => {
             console.error('Logout failed:', error);
         });
-    }, [router, params.locale]);
+    }, [goToLogin]);
 
     const onLoginSuccess = useCallback(() => {
-        const redirectUrl = `/${params.locale}/app/cadet`;
-        const now = dayjs().toISOString();
-
-        const tokenState = {
-            lastSuccess: now,
-            lastTry: now,
-            state: "success" as const
-        };
-
+        const redirectUrl = `/${navigationRef.current.locale}/app/cadet`;
+        announceLoginSuccess(redirectUrl);
+        const now = getLastSuccess() ?? new Date().toISOString();
         setAuthState(prev => ({
             ...prev,
             isAuthenticated: true,
-            lastAccessTokenRefresh: tokenState
+            lastAccessTokenRefresh: { lastSuccess: now, lastTry: now, state: "success" },
         }));
-
-        // Broadcast to other tabs
-        broadcastChannelRef.current?.postMessage({
-            type: 'LOGIN_SUCCESS',
-            data: { tokenState, redirectUrl }
-        });
-
-        localStorage.setItem(storageKey, JSON.stringify({
-            lastAccessTokenRefresh: tokenState,
-            isAuthenticated: true
-        }));
-
-        router.push(redirectUrl);
-    }, [router, params.locale]);
+        navigationRef.current.router.push(redirectUrl);
+    }, []);
 
     // Don't render context on non-auth routes
     if (!isAuthRoute) {

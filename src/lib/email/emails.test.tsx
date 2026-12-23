@@ -10,7 +10,7 @@ import { sendInspectionReviewMail } from "./inspectionReview";
 import { sendPasswordChangedEmail } from "./passwordChangedEmail";
 import { sendPasswordCompromisedEmail } from "./passwordCompromisedEmail";
 import { sendPasswordResetEmail } from "./passwordResetEmail";
-import { sendTokenReuseDetectedEmail } from "./tokenReuseDetected";
+import { sendRefreshTokenReuseConfirmedEmail } from "./refreshTokenReuseConfirmed";
 import { sendUserBlockedEmail } from "./userBlockedEmail";
 
 vi.mock("@/lib/locales/config", async () => (await import("../../../vitest/helpers/emailTestI18n")).emailTestI18n);
@@ -113,42 +113,53 @@ describe.each(["de", "en"] as const)("emails in locale %s", (locale) => {
         expect(noticeText(mail.html)).toContain(tr("emails.passwordCompromised.securityNotice"));
     });
 
-    describe("token reuse detected", () => {
+    describe("refresh token reuse confirmed (developers only)", () => {
+        const props = {
+            userId: user.id,
+            tokenFamilyId: "family-1",
+            trigger: "successorUsed" as const,
+            detectedAt: new Date("2026-12-20T10:00:00Z"),
+        };
+
+        beforeEach(() => {
+            vi.mocked(prisma.user.findUnique).mockResolvedValue(
+                { ...user, organisation: { acronym: "ORG" } } as unknown as Awaited<ReturnType<typeof prisma.user.findUnique>>
+            );
+        });
         afterEach(() => {
             vi.unstubAllEnvs();
         });
 
-        it("sends the user and the developer email", async () => {
-            vi.stubEnv("DEVELOPER_NOTIFICATION_EMAILS", "dev1@example.com,dev2@example.com");
-            await sendTokenReuseDetectedEmail(user.id, true);
-
-            const [userMail, developerMail] = sentMails();
-            expect(userMail.to).toBe(user.email);
-            expect(userMail.subject).toBe(tr("emails.tokenReuseDetected.subject"));
-            expectSharedLayout(userMail, locale, tr("emails.tokenReuseDetected.heading"));
-            const userContent = contentText(userMail.html);
-            expect(userContent).toContain(tr("emails.tokenReuseDetected.greeting", { name: user.name }));
-            expect(userContent).toContain(tr("emails.tokenReuseDetected.line1"));
-            expect(userContent).toContain(tr("emails.tokenReuseDetected.line3"));
-            expect(userContent).toContain(tr("emails.tokenReuseDetected.closing"));
-            expect(noticeText(userMail.html)).toContain(tr("emails.tokenReuseDetected.line4"));
-
-            expect(developerMail.to).toEqual(["dev1@example.com", "dev2@example.com"]);
-            expect(developerMail.subject).toBe(tr("emails.tokenReuseDetected.developerSubject"));
-            expectSharedLayout(developerMail, locale, tr("emails.tokenReuseDetected.developer.heading"));
-            const developerContent = contentText(developerMail.html);
-            expect(developerContent).toContain(tr("emails.tokenReuseDetected.developer.line1", { userEmail: user.email }));
-            expect(developerContent).toContain(tr("emails.tokenReuseDetected.developer.yes"));
-        });
-
-        it("sends only the developer email in low-certainty scenarios", async () => {
-            vi.stubEnv("DEVELOPER_NOTIFICATION_EMAILS", "dev1@example.com");
-            await sendTokenReuseDetectedEmail(user.id, false);
+        it.each(["successorUsed", "escalation"] as const)("sends the developer email (trigger %s)", async (trigger) => {
+            vi.stubEnv("DEVELOPER_NOTIFICATION_EMAILS", "dev1@example.com, dev2@example.com");
+            await sendRefreshTokenReuseConfirmedEmail({ ...props, trigger });
 
             expect(sendMail).toHaveBeenCalledTimes(1);
-            const [developerMail] = sentMails();
-            expect(developerMail.to).toEqual(["dev1@example.com"]);
-            expect(contentText(developerMail.html)).toContain(tr("emails.tokenReuseDetected.developer.no"));
+            const [mail] = sentMails();
+            expect(mail.to).toEqual(["dev1@example.com", "dev2@example.com"]);
+            expect(mail.subject).toBe(tr("emails.refreshTokenReuseConfirmed.subject"));
+            expectSharedLayout(mail, locale, tr("emails.refreshTokenReuseConfirmed.heading"));
+            const content = contentText(mail.html);
+            expect(content).toContain(tr("emails.refreshTokenReuseConfirmed.line1"));
+            expect(content).toContain(user.email);
+            expect(content).toContain("ORG");
+            expect(content).toContain("family-1");
+            expect(content).toContain(tr(`emails.refreshTokenReuseConfirmed.triggers.${trigger}`));
+            expect(content).toContain(tr("emails.refreshTokenReuseConfirmed.line2"));
+        });
+
+        it("sends nothing to the user", async () => {
+            vi.stubEnv("DEVELOPER_NOTIFICATION_EMAILS", "dev1@example.com");
+            await sendRefreshTokenReuseConfirmedEmail(props);
+
+            expect(sentMails().map(m => m.to)).toEqual([["dev1@example.com"]]);
+        });
+
+        it("sends nothing if no developer address is configured", async () => {
+            vi.stubEnv("DEVELOPER_NOTIFICATION_EMAILS", "");
+            await sendRefreshTokenReuseConfirmedEmail(props);
+
+            expect(sendMail).not.toHaveBeenCalled();
         });
     });
 
@@ -233,7 +244,11 @@ describe("error handling", () => {
         sendMail.mockRejectedValue(new Error("SMTP down"));
         await expect(sendPasswordCompromisedEmail(user.id)).resolves.toBeUndefined();
         await expect(sendUserBlockedEmail(user.id)).resolves.toBeUndefined();
-        await expect(sendTokenReuseDetectedEmail(user.id, true)).resolves.toBeUndefined();
+        vi.stubEnv("DEVELOPER_NOTIFICATION_EMAILS", "dev1@example.com");
+        await expect(sendRefreshTokenReuseConfirmedEmail({
+            userId: user.id, tokenFamilyId: "family-1", trigger: "escalation", detectedAt: new Date(),
+        })).resolves.toBeUndefined();
+        vi.unstubAllEnvs();
     });
 
     it("inspection review never throws and skips an empty recipient list", async () => {
@@ -256,7 +271,6 @@ describe("error handling", () => {
         await sendPasswordChangedEmail("unknown", "change");
         await sendPasswordCompromisedEmail("unknown");
         await sendUserBlockedEmail("unknown");
-        await sendTokenReuseDetectedEmail("unknown");
         expect(sendMail).not.toHaveBeenCalled();
     });
 });

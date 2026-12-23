@@ -8,7 +8,7 @@ import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adap
 import z from "zod";
 import { AuthConfig } from "../config";
 import { logSecurityAuditEntry, sha256Hash, sha256HashMatches } from "../helper";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { consumeEmailSendLimit } from "./limits";
 
 /** A second factor the user can use for a login challenge */

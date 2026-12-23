@@ -142,6 +142,20 @@ describe('Device binding to (browser, user)', () => {
         expect(await countDevices(userA.id)).toBe(devicesAfterFirst);
     });
 
+    it('a new login on the device revokes the previous token family (NEW_LOGIN) and ends its session', async () => {
+        await login(userA.identifier);
+        const firstSessionId = ironSession.sessionId!;
+
+        await login(userA.identifier);
+
+        const previous = await prisma.refreshToken.findMany({ where: { sessionId: firstSessionId } });
+        expect(previous).toHaveLength(1);
+        expect(previous[0]).toMatchObject({ status: "revoked", revokedReason: "NEW_LOGIN" });
+        expect(previous[0].revokedAt).not.toBeNull();
+        expect((await prisma.session.findUniqueOrThrow({ where: { id: firstSessionId } })).valid).toBe(false);
+        expect(await prisma.refreshToken.count({ where: { sessionId: ironSession.sessionId, status: "active" } })).toBe(1);
+    });
+
     it('shared browser: user B gets an own device and user A keeps theirs', async () => {
         await login(userA.identifier);
         const accountA = getAccount(userA.id)!;
@@ -349,6 +363,7 @@ describe('Device binding to (browser, user)', () => {
         expect(ironSession.destroy).toHaveBeenCalled();
         expect((await prisma.session.findUniqueOrThrow({ where: { id: sessionB } })).valid).toBe(false);
         expect(await prisma.refreshToken.count({ where: { userId: userB.id, deviceId: deviceB, status: "active" } })).toBe(0);
+        expect(await prisma.refreshToken.count({ where: { userId: userB.id, deviceId: deviceB, status: "revoked", revokedReason: "LOGOUT", revokedAt: { not: null } } })).toBe(1);
 
         expect((await prisma.session.findUniqueOrThrow({ where: { id: sessionA } })).valid).toBe(true);
         expect(await prisma.refreshToken.count({ where: { userId: userA.id, sessionId: sessionA, status: "active" } })).toBe(1);

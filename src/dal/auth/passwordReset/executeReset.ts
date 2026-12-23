@@ -1,8 +1,8 @@
 "use server";
 
 import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
-import { sha256Hex } from "@/dal/auth/helper.tokens";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
+import { revokedTokenData, sha256Hex } from "@/dal/auth/helper.tokens";
+import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { prisma } from "@/lib/db";
 import { sendPasswordChangedEmail } from "@/lib/email/passwordChangedEmail";
 import { ResetPasswordDALSchema, ResetPasswordDALType } from "@/zod/auth";
@@ -106,7 +106,7 @@ export const executePasswordReset = async (data: ResetPasswordDALType) => {
             // Revoke all active refresh tokens for this user
             await client.refreshToken.updateMany({
                 where: { userId: resetRecord.userId, status: "active" },
-                data: { status: "revoked" },
+                data: revokedTokenData("PASSWORD_RESET"),
             });
 
             // Invalidate all valid sessions for this user

@@ -7,7 +7,7 @@ import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adap
 import { userAgent } from "next/server";
 import z from "zod";
 import { AuthConfig } from "./config";
-import { LogDebugLevel } from "./LogDebugLeve.enum";
+import { LogDebugLevel } from "./LogDebugLevel.enum";
 
 
 // ########## SCHEMAS AND TYPES ##########

@@ -36,7 +36,7 @@ export default defineProject({
             { find: /^@\/lib\/email\/emailToken$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/passwordResetEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/passwordChangedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
-            { find: /^@\/lib\/email\/tokenReuseDetected$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
+            { find: /^@\/lib\/email\/refreshTokenReuseConfirmed$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/userBlockedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/passwordCompromisedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/newLoginEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },

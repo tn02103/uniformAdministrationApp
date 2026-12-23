@@ -1,7 +1,7 @@
 import { AuthenticationException } from "@/errors/Authentication";
 import { prisma } from "@/lib/db";
 import { compare } from 'bcrypt';
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { checkMFARequired } from "./checkMFARequired";
 import { UserLoginData } from "./device";
 import { registerFailedAttempt } from "./registerFailedAttempt";

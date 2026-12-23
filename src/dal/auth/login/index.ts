@@ -11,7 +11,7 @@ import { userAgent } from "next/server";
 import { setTimeout } from "timers/promises";
 import z from "zod";
 import { getIPAddress, logSecurityAuditEntry, UserAgent } from "../helper";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { createLoginChallenge, getLoginMfaMethods, LoginMfaMethod, setChallengeCookie } from "./challenge";
 import { resolveLoginContext, UserLoginData } from "./device";
 import { handleSuccessfulLogin } from "./handleSuccessfulLogin";

@@ -3,7 +3,7 @@ import { prismaMock } from "@test-utils/prisma-mock";
 import { hash } from "bcrypt";
 import { sha256Hex } from "@/dal/auth/helper.tokens";
 import { logSecurityAuditEntry } from "@/dal/auth/helper";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
+import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { sendPasswordChangedEmail } from "@/lib/email/passwordChangedEmail";
 
 vi.mock("bcrypt", () => ({
@@ -136,7 +136,7 @@ describe("executePasswordReset", () => {
         await executePasswordReset(validInput);
         expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
             where: { userId: "user-456", status: "active" },
-            data: { status: "revoked" },
+            data: { status: "revoked", revokedReason: "PASSWORD_RESET", revokedAt: expect.any(Date) },
         });
     });
 

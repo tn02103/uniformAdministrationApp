@@ -69,7 +69,7 @@ describe("<User> adminLogoutUserEverywhere", () => {
         expect(validSessions).toBe(0);
         const tokens = await prisma.refreshToken.findMany({ where: { userId: targetId } });
         expect(tokens).toHaveLength(2);
-        expect(tokens.every((t) => t.status === "revoked")).toBe(true);
+        expect(tokens.every((t) => t.status === "revoked" && t.revokedReason === "ADMIN_LOGOUT_ALL" && t.revokedAt)).toBe(true);
     });
 
     it("leaves already revoked and rotated refresh tokens unchanged", async () => {

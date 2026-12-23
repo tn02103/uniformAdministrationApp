@@ -34,7 +34,7 @@ export default defineProject({
             // @/lib/email/emailToken gets resolved to src/lib/email/emailToken first
             // and the more specific stubs never match.
             { find: /^@\/lib\/email\/emailToken$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
-            { find: /^@\/lib\/email\/tokenReuseDetected$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
+            { find: /^@\/lib\/email\/refreshTokenReuseConfirmed$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/userBlockedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/passwordCompromisedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/newLoginEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },

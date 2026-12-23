@@ -129,7 +129,10 @@ ALTER TABLE "authentication"."organisation" RENAME CONSTRAINT "assosiation_pkey"
 ALTER TABLE "base"."assosiation_configuration" RENAME CONSTRAINT "assosiation_configuration_pkey" TO "organisation_configuration_pkey";
 
 -- CreateEnum
-CREATE TYPE "authentication"."RefreshTokenStatus" AS ENUM ('active', 'rotated', 'revoked');
+CREATE TYPE "authentication"."RefreshTokenStatus" AS ENUM ('active', 'rotated', 'replaced', 'revoked');
+
+-- CreateEnum
+CREATE TYPE "authentication"."RefreshTokenRevokedReason" AS ENUM ('LOGOUT', 'LOGOUT_OTHER_DEVICES', 'ADMIN_LOGOUT_ALL', 'PASSWORD_CHANGE', 'PASSWORD_RESET', 'NEW_LOGIN', 'REUSE_SUSPECTED', 'REUSE_DETECTED', 'FAMILY_REVOKED', 'CLIENT_FAMILY_CHANGED', 'USER_LOCKED', 'USER_DEACTIVATED', 'SESSION_EXPIRED');
 
 -- CreateEnum
 CREATE TYPE "authentication"."MFAType" AS ENUM ('totp', 'email');
@@ -164,6 +167,10 @@ ADD COLUMN     "status" "authentication"."RefreshTokenStatus" NOT NULL DEFAULT '
 ADD COLUMN     "tokenFamilyId" CHAR(36) NOT NULL,
 ADD COLUMN     "issuedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 ADD COLUMN     "rotatedFromTokenId" CHAR(36),
+ADD COLUMN     "rotation_key_hash" CHAR(64),
+ADD COLUMN     "rotation_attempt" INTEGER,
+ADD COLUMN     "revoked_at" TIMESTAMP(3),
+ADD COLUMN     "revoked_reason" "authentication"."RefreshTokenRevokedReason",
 ALTER COLUMN "end_of_live" SET DATA TYPE TIMESTAMP(3),
 ALTER COLUMN "token" SET DATA TYPE CHAR(64),
 ADD CONSTRAINT "refresh_token_pkey" PRIMARY KEY ("id");
@@ -352,6 +359,9 @@ CREATE UNIQUE INDEX "refresh_token_token_key" ON "authentication"."refresh_token
 
 -- CreateIndex
 CREATE UNIQUE INDEX "refresh_token_rotatedFromTokenId_key" ON "authentication"."refresh_token"("rotatedFromTokenId");
+
+-- CreateIndex
+CREATE INDEX "refresh_token_tokenFamilyId_idx" ON "authentication"."refresh_token"("tokenFamilyId");
 
 -- AddForeignKey
 ALTER TABLE "authentication"."refresh_token" ADD CONSTRAINT "refresh_token_device_id_fkey" FOREIGN KEY ("device_id") REFERENCES "authentication"."device"("id") ON DELETE CASCADE ON UPDATE CASCADE;

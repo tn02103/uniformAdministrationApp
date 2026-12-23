@@ -1,5 +1,5 @@
 import { UserAgent } from "@/dal/auth/helper";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
+import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 
 export type ExceptionType = "AuthenticationFailed" | "User Blocked" | "UnknownError" | "TwoFactorRequired" | "TooManyRequests" | "RefreshTokenReuseDetected" | "NetworkRetry";
 export type AuthenticationExceptionData = {
