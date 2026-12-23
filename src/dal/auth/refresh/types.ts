@@ -2,7 +2,7 @@ import { AuthenticationExceptionData } from "@/errors/Authentication";
 import { Prisma } from "@/prisma/client";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { UserAgent } from "../helper";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 
 export const dbRefreshTokenArgs = {
     include: {

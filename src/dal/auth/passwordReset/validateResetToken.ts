@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/db";
 import { sha256Hex } from "@/dal/auth/helper.tokens";
 import { logSecurityAuditEntry, type UserAgent } from "@/dal/auth/helper";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
+import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import dayjs from "@/lib/dayjs";
 
 export type ValidateResetTokenResult = { valid: true } | { valid: false };

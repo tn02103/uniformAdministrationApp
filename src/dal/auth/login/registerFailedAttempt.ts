@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { sendUserBlockedEmail } from "@/lib/email/userBlockedEmail";
 import { logSecurityAuditEntry } from "../helper";
 import { revokedTokenData } from "../helper.tokens";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { consumeUserFailureLimit } from "./limits";
 
 /** Failed attempts at which the account is locked (a locked user: active = false and failedLoginCount ≥ this) */

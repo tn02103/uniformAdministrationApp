@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { userAgent } from "next/server";
 import { AuthConfig } from "../config";
 import { getIPAddress, logSecurityAuditEntry, UserAgent } from "../helper";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { ChallengeClosedException, createAndSendEmailCode, deleteChallengeCookie, loadOpenChallenge, openChallengeWhere } from "./challenge";
 import { consumeIpLimit, isIpLimitReached } from "./limits";
 

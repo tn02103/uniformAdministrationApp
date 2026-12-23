@@ -20,7 +20,7 @@ import { staticData } from "../../../../vitest/setup-dal-integration";
 import { getMockUserAgent } from "../__testHelpers__/mockData";
 import { applyPasswordChange } from "./_applyPasswordChange";
 import { logSecurityAuditEntry } from "../helper";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 
 vi.mock("next/server", () => ({
     userAgent: vi.fn(() => getMockUserAgent()),

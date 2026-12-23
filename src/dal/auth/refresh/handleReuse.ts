@@ -3,7 +3,7 @@ import { sendRefreshTokenReuseConfirmedEmail } from "@/lib/email/refreshTokenReu
 import { RefreshTokenRevokedReason } from "@/prisma/client";
 import { AuthConfig } from "../config";
 import { revokedTokenData } from "../helper.tokens";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { createRateLimiter } from "../rateLimiter";
 import { RefreshContext, RefreshRefusal, unauthorized } from "./types";
 

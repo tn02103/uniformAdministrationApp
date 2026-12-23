@@ -7,7 +7,7 @@ import { headers } from "next/headers";
 import { userAgent } from "next/server";
 import { getMockUserAgent } from "../__testHelpers__/mockData";
 import { getIPAddress, logSecurityAuditEntry } from "../helper";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { changePassword } from "./changePassword";
 
 const mockRateLimiterInstance = vi.hoisted(() => ({

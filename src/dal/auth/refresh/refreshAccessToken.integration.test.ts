@@ -22,7 +22,7 @@ import { staticData } from '../../../../vitest/setup-dal-integration';
 import { authMockData, getMockUserAgent, mockUserAgentVariants } from '../__testHelpers__/mockData';
 import { AuthConfig } from '../config';
 import { sha256Hex } from '../helper.tokens';
-import { LogDebugLevel } from '../LogDebugLeve.enum';
+import { LogDebugLevel } from '../LogDebugLevel.enum';
 import { __resetReuseAlertThrottleForTests } from './handleReuse';
 import { refreshToken as refreshAccessToken } from './refreshAccessToken';
 import { verifyIssuanceGate } from './verifyRefreshToken';

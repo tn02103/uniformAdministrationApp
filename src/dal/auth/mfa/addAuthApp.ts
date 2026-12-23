@@ -9,7 +9,7 @@ import { headers } from "next/headers";
 import { userAgent } from "next/server";
 import { SAReturnType } from "@/dal/_helper/testHelper";
 import dayjs from "@/lib/dayjs";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 
 const AppConfig = {
     digits: 6,

@@ -2,7 +2,7 @@
 
 import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
 import { revokedTokenData, sha256Hex } from "@/dal/auth/helper.tokens";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
+import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { prisma } from "@/lib/db";
 import { sendPasswordChangedEmail } from "@/lib/email/passwordChangedEmail";
 import { ResetPasswordDALSchema, ResetPasswordDALType } from "@/zod/auth";

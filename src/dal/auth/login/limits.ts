@@ -1,6 +1,6 @@
 import { createRateLimiter, RateLimiter, RateLimiterRes } from "../rateLimiter";
 import { logSecurityAuditEntry, UserAgent } from "../helper";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 
 /*
  * Rate limits of the login flow.

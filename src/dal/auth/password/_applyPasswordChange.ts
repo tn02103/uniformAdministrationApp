@@ -4,7 +4,7 @@ import { hash } from "bcrypt";
 import { userAgent } from "next/server";
 import { logSecurityAuditEntry } from "../helper";
 import { revokedTokenData } from "../helper.tokens";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 
 const SALT_ROUNDS = 12;
 

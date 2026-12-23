@@ -2,7 +2,7 @@ import { requestPasswordReset } from "./requestReset";
 import { prismaMock } from "@test-utils/prisma-mock";
 import { sendPasswordResetEmail } from "@/lib/email/passwordResetEmail";
 import { logSecurityAuditEntry } from "@/dal/auth/helper";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
+import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import crypto from "crypto";
 import { RateLimiterRes } from "rate-limiter-flexible";
 import { scopedKey } from "@/dal/auth/rateLimiter";

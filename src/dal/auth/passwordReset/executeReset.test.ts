@@ -3,7 +3,7 @@ import { prismaMock } from "@test-utils/prisma-mock";
 import { hash } from "bcrypt";
 import { sha256Hex } from "@/dal/auth/helper.tokens";
 import { logSecurityAuditEntry } from "@/dal/auth/helper";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
+import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { sendPasswordChangedEmail } from "@/lib/email/passwordChangedEmail";
 
 vi.mock("bcrypt", () => ({

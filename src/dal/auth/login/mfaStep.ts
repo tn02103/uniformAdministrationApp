@@ -7,7 +7,7 @@ import { userAgent } from "next/server";
 import { setTimeout } from "timers/promises";
 import { AuthConfig } from "../config";
 import { getIPAddress, logSecurityAuditEntry, sha256HashMatches, UserAgent } from "../helper";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { __unsecuredVerifyLoginTotp } from "../mfa/verify";
 import { ChallengeClosedException, deleteChallengeCookie, LoadedLoginChallenge, loadOpenChallenge, openChallengeWhere } from "./challenge";
 import { resolveLoginContext } from "./device";

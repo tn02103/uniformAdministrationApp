@@ -6,7 +6,7 @@ import { ForcedChangePasswordDALSchema, ForcedChangePasswordDALType } from "@/zo
 import { headers } from "next/headers";
 import { userAgent } from "next/server";
 import { getIPAddress, logSecurityAuditEntry } from "../helper";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { createRateLimiter } from "../rateLimiter";
 import { applyPasswordChange } from "./_applyPasswordChange";
 

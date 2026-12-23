@@ -4,7 +4,7 @@ import { isValid } from "date-fns";
 import { AuthConfig } from "../config";
 import { UserAgent, userAgentFamilyChanged } from "../helper";
 import { __unsecuredEndSession } from "../helper.tokens";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { LOCKOUT_THRESHOLD } from "../login/registerFailedAttempt";
 import { DBRefreshToken, RefreshRefusal, unauthorized } from "./types";
 

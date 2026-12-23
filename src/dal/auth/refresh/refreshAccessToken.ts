@@ -19,7 +19,7 @@ import {
     setRefreshTokenCookie,
     sha256Hex,
 } from "../helper.tokens";
-import { LogDebugLevel } from "../LogDebugLeve.enum";
+import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { createRateLimiter } from "../rateLimiter";
 import { escalateSuspectedReuse, handleRefreshTokenReuse, isReuseRevokedReason, SuccessorState } from "./handleReuse";
 import { dbRefreshTokenArgs, RefreshContext, RefreshRefusal, RefreshResponse, unauthorized } from "./types";

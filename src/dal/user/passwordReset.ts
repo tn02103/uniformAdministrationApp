@@ -1,7 +1,7 @@
 import { genericSAValidator } from "@/actions/validations";
 import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
 import { revokedTokenData } from "@/dal/auth/helper.tokens";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLeve.enum";
+import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { AdminTriggerPasswordResetInput, AdminTriggerPasswordResetSchema } from "@/zod/user";
