@@ -1,12 +1,12 @@
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { CadetStatus } from "@/prisma/client";
-import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { ANONYMIZED_CADET_NAME, __unsecuredAnonymizeCadet } from "./anonymize";
 import { anonymizeCadet } from "./index";
 
 const { ids } = staticData;
-const wrongOrg = wrongAssosiation;
+const wrongOrg = wrongOrganisation;
 
 /** Prisma results do not deep-equal each other across queries, so compare their serialized form. */
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
@@ -68,7 +68,7 @@ describe('<anonymizeCadet> Integration Tests', () => {
 
     it('should not change other cadets', async () => {
         // Only the orgs of this worker: other workers change their own cadets at the same time
-        const where = { id: { not: resignedCadetId }, fk_assosiation: { in: [staticData.fk_assosiation, wrongOrg.fk_assosiation] } };
+        const where = { id: { not: resignedCadetId }, organisationId: { in: [staticData.organisationId, wrongOrg.organisationId] } };
         const before = await prisma.cadet.findMany({ where, orderBy: { id: "asc" } });
 
         await anonymizeCadet({ cadetId: resignedCadetId });
@@ -101,9 +101,9 @@ describe('<anonymizeCadet> Integration Tests', () => {
     });
 
     it('should throw when called internally for an already anonymized cadet', async () => {
-        await __unsecuredAnonymizeCadet(resignedCadetId, staticData.fk_assosiation);
+        await __unsecuredAnonymizeCadet(resignedCadetId, staticData.organisationId);
         await expect(
-            __unsecuredAnonymizeCadet(resignedCadetId, staticData.fk_assosiation)
+            __unsecuredAnonymizeCadet(resignedCadetId, staticData.organisationId)
         ).rejects.toThrow("Cadet is not RESIGNED");
     });
 
@@ -147,7 +147,7 @@ describe('<__unsecuredAnonymizeCadet> Integration Tests', () => {
     });
 
     it('should anonymize without a transaction client', async () => {
-        await __unsecuredAnonymizeCadet(resignedCadetId, staticData.fk_assosiation);
+        await __unsecuredAnonymizeCadet(resignedCadetId, staticData.organisationId);
 
         const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: resignedCadetId } });
         expect(cadet.status).toBe(CadetStatus.DELETED);
@@ -155,7 +155,7 @@ describe('<__unsecuredAnonymizeCadet> Integration Tests', () => {
 
     it('should not anonymize a cadet of another org', async () => {
         await expect(
-            __unsecuredAnonymizeCadet(wrongOrg.ids.cadetIds[11], staticData.fk_assosiation)
+            __unsecuredAnonymizeCadet(wrongOrg.ids.cadetIds[11], staticData.organisationId)
         ).rejects.toThrow("Cadet is not RESIGNED");
 
         const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: wrongOrg.ids.cadetIds[11] } });
@@ -164,7 +164,7 @@ describe('<__unsecuredAnonymizeCadet> Integration Tests', () => {
 
     it('should roll back with the surrounding transaction', async () => {
         await expect(prisma.$transaction(async (client) => {
-            await __unsecuredAnonymizeCadet(resignedCadetId, staticData.fk_assosiation, client);
+            await __unsecuredAnonymizeCadet(resignedCadetId, staticData.organisationId, client);
             throw new Error("rollback");
         })).rejects.toThrow("rollback");
 

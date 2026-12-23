@@ -13,7 +13,7 @@ describe('UniformCounts DAL - Unit Tests', () => {
         // Set default test globals
         global.__ROLE__ = AuthRole.admin;
         global.__USERNAME__ = 'testuser';
-        global.__ASSOSIATION__ = 'test-assosiation-id';
+        global.__ORGANISATION__ = 'test-organisation-id';
 
         prismaMock.uniformType.findUniqueOrThrow.mockResolvedValue({
             id: mockUniformTypeId,
@@ -705,7 +705,7 @@ describe('UniformCounts DAL - Unit Tests', () => {
                 expect(prismaMock.uniformType.findMany).toHaveBeenCalledWith({
                     where: {
                         recdelete: null,
-                        fk_assosiation: 'test-assosiation-id'
+                        organisationId: 'test-organisation-id'
                     },
                     select: {
                         id: true,
@@ -750,7 +750,7 @@ describe('UniformCounts DAL - Unit Tests', () => {
                 expect(prismaMock.cadet.findMany).toHaveBeenCalledWith({
                     where: {
                         status: 'ACTIVE',
-                        fk_assosiation: 'test-assosiation-id'
+                        organisationId: 'test-organisation-id'
                     },
                     select: {
                         id: true,

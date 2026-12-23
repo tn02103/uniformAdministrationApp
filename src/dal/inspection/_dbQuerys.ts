@@ -1,12 +1,12 @@
+import type { DbTransactionClient } from "@/lib/db";
 import dayjs from "@/lib/dayjs";
 import { InspectionReview, InspectionReviewCadet, InspectionReviewDeficiency } from "@/types/deficiencyTypes";
-import { Prisma } from "@/prisma/client";
 
 export class DBQuery {
-  getInspectionReviewData = async (fk_assosiation: string, id: string, client: Prisma.TransactionClient) => {
+  getInspectionReviewData = async (organisationId: string, id: string, client: DbTransactionClient) => {
     const insp = await this.getInspectionInformation(id, client).then(d => d[0]);
     const activeDeficiencieList = await this.getActiveDeficiencyList(id, client);
-    const cadetList = await this.getInspectionReviewCadetList(fk_assosiation, id, insp.date, insp.time_start ?? '00:00', client);
+    const cadetList = await this.getInspectionReviewCadetList(organisationId, id, insp.date, insp.time_start ?? '00:00', client);
     return {
       id: id,
       date: insp.date,
@@ -24,7 +24,7 @@ export class DBQuery {
     } satisfies InspectionReview
   }
 
-  getInspectionInformation = (id: string, client: Prisma.TransactionClient) =>
+  getInspectionInformation = (id: string, client: DbTransactionClient) =>
     client.$queryRaw<{
       id: string,
       date: string,
@@ -51,7 +51,7 @@ export class DBQuery {
                       WHERE dr.fk_inspection = i.id) as "deregisteredCadets",
                     (SELECT COUNT(c.id)
                        FROM base.cadet c
-                      WHERE c.fk_assosiation = i.fk_assosiation
+                      WHERE c.organisation_id = i.organisation_id
                         AND c.date_created <= i.date::date
                       AND (c.resigned_at IS NULL
                         OR c.resigned_at > (i.date || ' ' || COALESCE(i.time_end, '23:59'))::timestamp)
@@ -68,7 +68,7 @@ export class DBQuery {
                        JOIN inspection.deficiency_type dt
                          ON cd3.fk_deficiency_type = dt.id
                       WHERE to_char(cd3.date_created, 'YYYY-MM-DD') <= i.date
-                        AND dt.fk_assosiation = i.fk_assosiation
+                        AND dt.organisation_id = i.organisation_id
           	  	        AND	(cd3.date_resolved IS NULL 
                          OR to_char(cd3.date_resolved, 'YYYY-MM-DD') > i.date)) as "activeDeficiencies"
                FROM inspection.inspection i
@@ -76,7 +76,7 @@ export class DBQuery {
              HAVING i.id = ${id}`
     ;
 
-  getActiveDeficiencyList = (id: string, client: Prisma.TransactionClient): Promise<InspectionReviewDeficiency[]> =>
+  getActiveDeficiencyList = (id: string, client: DbTransactionClient): Promise<InspectionReviewDeficiency[]> =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     client.$queryRaw<any[]>`
        SELECT v.*,
@@ -111,7 +111,7 @@ export class DBQuery {
       } : undefined
     })));
 
-  getInspectionReviewCadetList = (fk_assosiation: string, inspectionId: string, date: string, timeStart: string, client: Prisma.TransactionClient): Promise<InspectionReviewCadet[]> =>
+  getInspectionReviewCadetList = (organisationId: string, inspectionId: string, date: string, timeStart: string, client: DbTransactionClient): Promise<InspectionReviewCadet[]> =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     client.$queryRaw<any[]>`
          SELECT c."id" as "cadetId",
@@ -164,7 +164,7 @@ export class DBQuery {
 	         ON counts.fk_cadet = c.id
       LEFT JOIN inspection.deregistration dr
              ON dr.fk_cadet = c.id AND dr.fk_inspection = ${inspectionId}
-          WHERE c.fk_assosiation= ${fk_assosiation}
+          WHERE c.organisation_id= ${organisationId}
             AND c.date_created <= ${date}::date
             AND (c.resigned_at IS NULL OR c.resigned_at > (${date} || ' ' || ${timeStart})::timestamp)
             AND (c.deleted_at IS NULL OR c.deleted_at > (${date} || ' ' || ${timeStart})::timestamp)

@@ -1,12 +1,11 @@
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { Deficiency } from "@/types/deficiencyTypes";
-import { Prisma } from "@/prisma/client";
 import dayjs from "@/lib/dayjs";
 
 export class CadetInspectionDBHandler {
-    getActiveInspection = (fk_assosiation: string) => prisma.inspection.findFirst({
+    getActiveInspection = (organisationId: string) => prisma.inspection.findFirst({
         where: {
-            fk_assosiation,
+            organisationId,
             date: dayjs().format("YYYY-MM-DD"),
             timeEnd: null,
             timeStart: { not: null },
@@ -46,25 +45,25 @@ export class CadetInspectionDBHandler {
       WHERE vdbc."fk_inspectionCreated" = ${activeInspectionId}
         AND vdbc.fk_cadet = ${cadetId}
 `
-    getUniformLabel = (id: string, fk_assosiation: string) => prisma.uniform.findUniqueOrThrow({
+    getUniformLabel = (id: string, organisationId: string) => prisma.uniform.findUniqueOrThrow({
         where: {
             id,
-            AND: { type: { fk_assosiation } }
+            AND: { type: { organisationId } }
         },
         include: {
             type: true,
         }
     }).then(d => `${d.type.name}-${d.number}`);
 
-    getMaterialLabel = (id: string, fk_assosiation: string) => prisma.material.findUniqueOrThrow({
+    getMaterialLabel = (id: string, organisationId: string) => prisma.material.findUniqueOrThrow({
         where: {
             id,
-            AND: { materialGroup: { fk_assosiation } },
+            AND: { materialGroup: { organisationId } },
         },
         include: { materialGroup: true }
     }).then(d => `${d.materialGroup.description}-${d.typename}`);
 
-    upsertCadetInspection = (cadetId: string, inspectionId: string, uniformComplete: boolean, username: string, client: Prisma.TransactionClient) => client.cadetInspection.upsert({
+    upsertCadetInspection = (cadetId: string, inspectionId: string, uniformComplete: boolean, username: string, client: DbTransactionClient) => client.cadetInspection.upsert({
         where: {
             fk_inspection_fk_cadet: {
                 fk_inspection: inspectionId,
@@ -83,7 +82,7 @@ export class CadetInspectionDBHandler {
         }
     });
 
-    removeDeregistration = (fk_cadet: string, fk_inspection: string, client: Prisma.TransactionClient) =>
+    removeDeregistration = (fk_cadet: string, fk_inspection: string, client: DbTransactionClient) =>
         client.deregistration.deleteMany({
             where: {
                 fk_cadet,
@@ -91,10 +90,10 @@ export class CadetInspectionDBHandler {
             }
         });
 
-    resolveDeficiencies = (idsToResolve: string[], inspectionId: string, username: string, fk_assosiation: string, client:  Prisma.TransactionClient) => client.deficiency.updateMany({
+    resolveDeficiencies = (idsToResolve: string[], inspectionId: string, username: string, organisationId: string, client:  DbTransactionClient) => client.deficiency.updateMany({
         where: {
             id: { in: idsToResolve },
-            type: { fk_assosiation }
+            type: { organisationId }
         },
         data: {
             dateResolved: new Date(),
@@ -103,10 +102,10 @@ export class CadetInspectionDBHandler {
         }
     });
 
-    unresolveDeficiencies = (idsToUnsolve: string[], fk_assosiation: string, client:  Prisma.TransactionClient) => client.deficiency.updateMany({
+    unresolveDeficiencies = (idsToUnsolve: string[], organisationId: string, client:  DbTransactionClient) => client.deficiency.updateMany({
         where: {
             id: { in: idsToUnsolve },
-            type: { fk_assosiation }
+            type: { organisationId }
         },
         data: {
             dateResolved: null,
@@ -115,10 +114,10 @@ export class CadetInspectionDBHandler {
         }
     });
 
-    upsertDeficiency = (deficiency: Deficiency, username: string, fk_assosiation: string, client:  Prisma.TransactionClient, inspectionId?: string) => client.deficiency.upsert({
+    upsertDeficiency = (deficiency: Deficiency, username: string, organisationId: string, client:  DbTransactionClient, inspectionId?: string) => client.deficiency.upsert({
         where: {
             id: deficiency.id ?? "",
-            AND: { type: { fk_assosiation } }
+            AND: { type: { organisationId } }
         },
         create: {
             fk_deficiencyType: deficiency.typeId,
@@ -136,7 +135,7 @@ export class CadetInspectionDBHandler {
         }
     });
 
-    upsertDeficiencyUniform = (deficiencyId: string, fk_uniform: string, client:  Prisma.TransactionClient) => client.deficiency.update({
+    upsertDeficiencyUniform = (deficiencyId: string, fk_uniform: string, client:  DbTransactionClient) => client.deficiency.update({
         where: { id: deficiencyId },
         data: { fk_uniform },
     });
@@ -148,18 +147,18 @@ export class CadetInspectionDBHandler {
             fk_material?: string,
             fk_uniform?: string,
         },
-        client:  Prisma.TransactionClient
+        client:  DbTransactionClient
     ) => client.deficiency.update({
         where: { id: deficiencyId },
         data: { fk_cadet, fk_material, fk_uniform },
     });
 
-    deleteNewDeficiencies = (idList: string[], fk_assosiation: string, client: Prisma.TransactionClient) => client.deficiency.deleteMany({
+    deleteNewDeficiencies = (idList: string[], organisationId: string, client: DbTransactionClient) => client.deficiency.deleteMany({
         where: {
             id: {
                 in: idList
             },
-            type: { fk_assosiation }
+            type: { organisationId }
         }
     });
 }

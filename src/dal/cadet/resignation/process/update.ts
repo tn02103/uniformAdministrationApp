@@ -17,10 +17,10 @@ export const completeChecklistItem = (data: CompleteChecklistItemInput) =>
         data,
         completeChecklistItemSchema,
         { resignationProcessId: data.resignationProcessId }
-    ).then(([{ username, assosiation }, { resignationProcessId, checklistItemId, completed }]) =>
+    ).then(([{ username, organisationId }, { resignationProcessId, checklistItemId, completed }]) =>
         prisma.$transaction(async (client) => {
             const process = await client.resignationProcess.findUniqueOrThrow({
-                where: { id: resignationProcessId, fk_assosiation: assosiation },
+                where: { id: resignationProcessId, organisationId },
                 select: { finishedAt: true },
             });
             if (process.finishedAt) {
@@ -31,7 +31,7 @@ export const completeChecklistItem = (data: CompleteChecklistItemInput) =>
                 where: {
                     id: checklistItemId,
                     processId: resignationProcessId,
-                    process: { fk_assosiation: assosiation },
+                    process: { organisationId },
                 },
                 data: {
                     completedAt: completed ? new Date() : null,
@@ -44,7 +44,7 @@ export const completeChecklistItem = (data: CompleteChecklistItemInput) =>
             }
 
             await client.resignationProcess.update({
-                where: { id: resignationProcessId, fk_assosiation: assosiation },
+                where: { id: resignationProcessId, organisationId },
                 data: { updatedAt: new Date() },
             });
         })
@@ -64,11 +64,11 @@ export const completeProcess = (data: CompleteChecklistInput) =>
         data,
         completeChecklistSchema,
         { resignationProcessId: data.resignationProcessId }
-    ).then(([{ assosiation }, { resignationProcessId }]) =>
+    ).then(([{ organisationId }, { resignationProcessId }]) =>
         prisma.$transaction(async (client) => {
             const now = new Date();
             const process = await client.resignationProcess.findUniqueOrThrow({
-                where: { id: resignationProcessId, fk_assosiation: assosiation },
+                where: { id: resignationProcessId, organisationId },
                 select: { finishedAt: true, cadetId: true, cadet: { select: { status: true } } },
             });
             if (process.finishedAt) {
@@ -79,7 +79,7 @@ export const completeProcess = (data: CompleteChecklistInput) =>
             }
 
             await client.resignationProcess.update({
-                where: { id: resignationProcessId, fk_assosiation: assosiation },
+                where: { id: resignationProcessId, organisationId },
                 data: {
                     finishedAt: now,
                     updatedAt: now,
@@ -91,12 +91,12 @@ export const completeProcess = (data: CompleteChecklistInput) =>
                 },
             });
 
-            const config = await client.assosiationConfiguration.findUniqueOrThrow({
-                where: { assosiationId: assosiation },
+            const config = await client.organisationConfiguration.findUniqueOrThrow({
+                where: { organisationId },
                 select: { anonymizationMode: true },
             });
             if (config.anonymizationMode === AnonymizationMode.IMMEDIATELY) {
-                await __unsecuredAnonymizeCadet(process.cadetId, assosiation, client);
+                await __unsecuredAnonymizeCadet(process.cadetId, organisationId, client);
             }
         })
     );

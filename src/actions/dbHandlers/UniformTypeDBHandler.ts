@@ -1,14 +1,13 @@
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { uniformTypeArgs } from "@/types/globalUniformTypes";
-import { Prisma, PrismaClient } from "@/prisma/client";
 
 export class UniformTypeDBHandler {
-    getType = async (id: string, client?: PrismaClient) => (client ?? prisma).uniformType.findUniqueOrThrow({
+    getType = async (id: string, client?: DbTransactionClient) => (client ?? prisma).uniformType.findUniqueOrThrow({
         where: { id, recdelete: null },
         ...uniformTypeArgs,
     });
 
-    getCompleteTypeWithSizelistAndSizes = async (id: string, client?: Prisma.TransactionClient) =>
+    getCompleteTypeWithSizelistAndSizes = async (id: string, client?: DbTransactionClient) =>
         (client ?? prisma).uniformType.findFirstOrThrow({
             where: { id, recdelete: null, },
             include: {
@@ -28,34 +27,34 @@ export class UniformTypeDBHandler {
             }
         });
 
-    getTypeList = async (fk_assosiation: string, client?: PrismaClient) => (client ?? prisma).uniformType.findMany({
-        where: { fk_assosiation, recdelete: null },
+    getTypeList = async (organisationId: string, client?: DbTransactionClient) => (client ?? prisma).uniformType.findMany({
+        where: { organisationId, recdelete: null },
         orderBy: { sortOrder: "asc" },
         ...uniformTypeArgs,
     });
 
-    insertType = async (name: string, acronym: string, sortOrder: number, fk_assosiation: string, client: PrismaClient) => client.uniformType.create({
+    insertType = async (name: string, acronym: string, sortOrder: number, organisationId: string, client: DbTransactionClient) => client.uniformType.create({
         ...uniformTypeArgs,
         data: {
             name,
             acronym,
             sortOrder,
-            fk_assosiation,
+            organisationId,
             issuedDefault: 1,
             usingSizes: false,
             usingGenerations: false,
         }
     });
 
-    updateData = async (id: string, data: { name: string, acronym: string, issuedDefault: number, usingGenerations: boolean, usingSizes: boolean, fk_defaultSizelist: string | null }, client: PrismaClient) =>
+    updateData = async (id: string, data: { name: string, acronym: string, issuedDefault: number, usingGenerations: boolean, usingSizes: boolean, fk_defaultSizelist: string | null }, client: DbTransactionClient) =>
         client.uniformType.update({
             where: { id },
             data
         });
 
-    updateSortOrderByOldSortOrder = async (oldSortOrder: number, up: boolean, fk_assosiation: string, client: PrismaClient): Promise<boolean> => client.uniformType.updateMany({
+    updateSortOrderByOldSortOrder = async (oldSortOrder: number, up: boolean, organisationId: string, client: DbTransactionClient): Promise<boolean> => client.uniformType.updateMany({
         where: {
-            fk_assosiation: fk_assosiation,
+            organisationId: organisationId,
             sortOrder: oldSortOrder,
             recdelete: null,
         },
@@ -66,7 +65,7 @@ export class UniformTypeDBHandler {
         }
     }).then(result => (result.count === 1));
 
-    updateSortOrderById = async (id: string, up: boolean, client: PrismaClient) => await client.uniformType.update({
+    updateSortOrderById = async (id: string, up: boolean, client: DbTransactionClient) => await client.uniformType.update({
         where: { id },
         data: {
             sortOrder: up
@@ -75,10 +74,10 @@ export class UniformTypeDBHandler {
         }
     });
 
-    moveUpBelowHole = async (sortOrder: number, fk_assosiation: string, client: PrismaClient) =>
+    moveUpBelowHole = async (sortOrder: number, organisationId: string, client: DbTransactionClient) =>
         client.uniformType.updateMany({
             where: {
-                fk_assosiation,
+                organisationId,
                 sortOrder: { gt: sortOrder },
                 recdelete: null,
             },
@@ -87,7 +86,7 @@ export class UniformTypeDBHandler {
             }
         });
 
-    delete = async (id: string, username: string, client: PrismaClient) => await client.uniformType.update({
+    delete = async (id: string, username: string, client: DbTransactionClient) => await client.uniformType.update({
         where: { id },
         data: {
             recdelete: new Date(),

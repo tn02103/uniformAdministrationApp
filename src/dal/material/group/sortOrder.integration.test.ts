@@ -1,14 +1,13 @@
 import { runServerActionTest } from "@/dal/_helper/testHelper";
 import { ExceptionType } from "@/errors/CustomException";
 import { prisma } from "@/lib/db";
-import { staticData,  } from "../../../../vitest/setup-dal-integration";
+import { staticData } from "../../../../vitest/setup-dal-integration";
 import { changeSortOrder } from "./sortOrder";
-
 const groupIds = staticData.ids.materialGroupIds;
 afterEach(() => staticData.cleanup.materialConfig());
 function getGroupList() {
     return prisma.materialGroup.findMany({
-        where: { fk_assosiation: staticData.fk_assosiation, recdelete: null },
+        where: { organisationId: staticData.organisationId, recdelete: null },
         orderBy: { sortOrder: "asc" }
     });
 }

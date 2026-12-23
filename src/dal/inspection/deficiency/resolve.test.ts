@@ -5,7 +5,6 @@ import { prismaMock } from '@test-utils/prisma-mock';
 
 describe('resolveDeficiency', () => {
     const date = new Date();
-
     beforeEach(() => {
         vi.useFakeTimers();
         vi.setSystemTime(date);
@@ -60,7 +59,7 @@ describe('resolveDeficiency', () => {
 
         expect(prismaMock.inspection.findFirst).toHaveBeenCalledWith({
             where: {
-                fk_assosiation: 'test-assosiation-id',
+                organisationId: 'test-organisation-id',
                 date: dayjs(date).format("YYYY-MM-DD"),
                 timeStart: { not: null },
                 timeEnd: null,

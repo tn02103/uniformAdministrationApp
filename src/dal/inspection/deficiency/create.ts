@@ -6,8 +6,8 @@ import { CreateDeficiencyInput, createDeficiencySchema } from "@/zod/deficiency"
 import { unsecuredGetActiveInspection } from "../state";
 import { __usecuredGetDeficiencyTypeList } from "./type/get";
 
-const getSchema = async ({ assosiation }: IronSessionUser) => {
-    const deficiencyTypeList = await __usecuredGetDeficiencyTypeList(assosiation);
+const getSchema = async ({ organisationId }: IronSessionUser) => {
+    const deficiencyTypeList = await __usecuredGetDeficiencyTypeList(organisationId);
     return createDeficiencySchema(deficiencyTypeList);
 }
 
@@ -21,9 +21,9 @@ export const createDeficiency = async (props: CreateDeficiencyInput) => genericS
         ...(props.cadetId ? { cadetId: props.cadetId } : {}),
         ...(props.materialId ? { materialId: props.materialId } : {}),
     }
-).then(async ([{ username, assosiation }, { typeId, comment, description, uniformId, cadetId, materialId }]) => {
+).then(async ([{ username, organisationId }, { typeId, comment, description, uniformId, cadetId, materialId }]) => {
     const type = await prisma.deficiencyType.findFirst({
-        where: { id: typeId, fk_assosiation: assosiation },
+        where: { id: typeId, organisationId },
     });
     if (!type) {
         throw new Error("Deficiency type not found");
@@ -43,7 +43,7 @@ export const createDeficiency = async (props: CreateDeficiencyInput) => genericS
         }
     }
 
-    const activeInspection = await unsecuredGetActiveInspection({ assosiation });
+    const activeInspection = await unsecuredGetActiveInspection({ organisationId });
 
     await prisma.deficiency.create({
         data: {

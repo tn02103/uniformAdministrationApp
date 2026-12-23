@@ -1,5 +1,5 @@
 import { AuthRole } from "@/lib/AuthRoles";
-import { getRedirectsByAssosiation } from ".";
+import { getRedirectsByOrganisation } from ".";
 import { cleanData } from "../_helper/testHelper";
 import { staticData } from "../../../vitest/setup-dal-integration";
 
@@ -14,14 +14,14 @@ describe('getRedirects', () => {
     });
 
     it('should return redirects successfully', async () => {
-        const redirects = await getRedirectsByAssosiation();
+        const redirects = await getRedirectsByOrganisation();
 
         expect(redirects).toBeDefined();
         expect(redirects).toHaveLength(4);
 
-        // assosiationId and the code suffix depend on the worker's assosiation index
-        redirects.forEach(redirect => expect(redirect.assosiationId).toBe(staticData.fk_assosiation));
-        const workerIndependent = cleanData(redirects, ["id", "assosiationId"]).map(
+        // organisationId and the code suffix depend on the worker's organisation index
+        redirects.forEach(redirect => expect(redirect.organisationId).toBe(staticData.organisationId));
+        const workerIndependent = cleanData(redirects, ["id", "organisationId"]).map(
             (redirect: { code: string }) => ({ ...redirect, code: redirect.code.replace(new RegExp(`${staticData.index}$`), '') })
         );
         expect(workerIndependent).toMatchSnapshot();

@@ -15,7 +15,7 @@ Run every check below. For each failed check, record the exact file path and lin
 
 ### Architecture & Security
 - [ ] Every public DAL function uses `genericSAValidator` or `genericSANoDataValidator` — no direct Prisma calls without validation
-- [ ] Every Prisma query includes `fk_assosiation` filter (directly or via a relation)
+- [ ] Every Prisma query includes `organisationId` filter (directly or via a relation)
 - [ ] All input UUIDs are listed in the org-scoping validation object passed to `genericSAValidator`
 - [ ] Soft-deletable models (`Uniform`, `UniformType`, `UniformGeneration`, `Cadet`, `Material`, `MaterialGroup`) include `recdelete: null` in `where` clauses
 - [ ] No direct `prisma` imports outside `src/dal/`

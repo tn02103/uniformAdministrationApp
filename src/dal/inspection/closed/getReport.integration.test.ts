@@ -1,10 +1,10 @@
 import { getClosedInspectionReport } from "@/dal/inspection/closed/getReport";
 import { prisma } from "@/lib/db";
-import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { runServerActionTest } from "../../_helper/testHelper";
 import { InspectionReview } from "@/types/deficiencyTypes";
 
-const otherOrg = wrongAssosiation;
+const otherOrg = wrongOrganisation;
 
 afterEach(() => staticData.cleanup.inspection());
 

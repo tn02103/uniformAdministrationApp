@@ -1,4 +1,4 @@
-import { updateAssosiationAnonymizationConfig } from "@/dal/assosiation";
+import { updateOrganisationAnonymizationConfig } from "@/dal/organisation";
 import {
     changeResignationChecklistItemTemplateSortOrder,
     createResignationChecklistItemTemplate,
@@ -17,8 +17,8 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { ResignationProcessTemplateSection } from "./ResignationProcessTemplateSection";
 
-vi.mock("@/dal/assosiation", () => ({
-    updateAssosiationAnonymizationConfig: vi.fn(),
+vi.mock("@/dal/organisation", () => ({
+    updateOrganisationAnonymizationConfig: vi.fn(),
 }));
 vi.mock("@/dal/cadet/resignation/processTemplate", () => ({
     createResignationProcessTemplate: vi.fn(),
@@ -71,7 +71,7 @@ const checklistItem1: ResignationChecklistItemTemplate = {
     id: "ci-1",
     label: "Return trousers",
     sortOrder: 0,
-    fk_assosiation: "assoc-1",
+    organisationId: "assoc-1",
     processTemplateId: "tpl-1",
 };
 
@@ -79,7 +79,7 @@ const tpl1: TemplateWithItems = {
     id: "tpl-1",
     name: "Alpha",
     defaultProcess: false,
-    fk_assosiation: "assoc-1",
+    organisationId: "assoc-1",
     createdAt: new Date(),
     updatedAt: new Date(),
     deletedAt: null,
@@ -89,7 +89,7 @@ const tpl2: TemplateWithItems = {
     id: "tpl-2",
     name: "Beta",
     defaultProcess: true,
-    fk_assosiation: "assoc-1",
+    organisationId: "assoc-1",
     createdAt: new Date(),
     updatedAt: new Date(),
     deletedAt: null,
@@ -105,7 +105,7 @@ describe("<ResignationProcessTemplateSection />", () => {
     const user = userEvent.setup();
 
     beforeEach(() => {
-        vi.mocked(updateAssosiationAnonymizationConfig).mockResolvedValue({
+        vi.mocked(updateOrganisationAnonymizationConfig).mockResolvedValue({
             resignationProcessEnabled: true,
             anonymizationMode: "MANUAL",
             anonymizationDelayDays: 0,
@@ -159,10 +159,10 @@ describe("<ResignationProcessTemplateSection />", () => {
         expect(screen.getByTestId("template-card-tpl-1")).toHaveAttribute("data-disabled", "true");
     });
 
-    it("calls updateAssosiationAnonymizationConfig when toggle is changed", async () => {
+    it("calls updateOrganisationAnonymizationConfig when toggle is changed", async () => {
         render(<ResignationProcessTemplateSection {...defaultProps} />);
         await user.click(screen.getByRole("switch"));
-        expect(updateAssosiationAnonymizationConfig).toHaveBeenCalledWith({ resignationProcessEnabled: false });
+        expect(updateOrganisationAnonymizationConfig).toHaveBeenCalledWith({ resignationProcessEnabled: false });
     });
 
     it("shows success toast after toggle saved", async () => {
@@ -173,7 +173,7 @@ describe("<ResignationProcessTemplateSection />", () => {
     });
 
     it("shows error toast when toggle save fails", async () => {
-        vi.mocked(updateAssosiationAnonymizationConfig).mockRejectedValue(new Error("fail"));
+        vi.mocked(updateOrganisationAnonymizationConfig).mockRejectedValue(new Error("fail"));
         const { toast } = await import("react-toastify");
         render(<ResignationProcessTemplateSection {...defaultProps} />);
         await user.click(screen.getByRole("switch"));

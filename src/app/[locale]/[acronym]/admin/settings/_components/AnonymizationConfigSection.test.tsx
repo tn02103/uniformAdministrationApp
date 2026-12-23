@@ -1,11 +1,11 @@
-import { updateAssosiationAnonymizationConfig } from "@/dal";
+import { updateOrganisationAnonymizationConfig } from "@/dal";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { AnonymizationConfigSection } from "./AnonymizationConfigSection";
 
-vi.mock("@/dal/assosiation", () => ({
-    updateAssosiationAnonymizationConfig: vi.fn(),
+vi.mock("@/dal/organisation", () => ({
+    updateOrganisationAnonymizationConfig: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -21,7 +21,7 @@ describe("<AnonymizationConfigSection />", () => {
     const user = userEvent.setup();
 
     beforeEach(() => {
-        vi.mocked(updateAssosiationAnonymizationConfig).mockResolvedValue({
+        vi.mocked(updateOrganisationAnonymizationConfig).mockResolvedValue({
             resignationProcessEnabled: true,
             anonymizationMode: "MANUAL",
             anonymizationDelayDays: 0,
@@ -118,19 +118,19 @@ describe("<AnonymizationConfigSection />", () => {
             render(<AnonymizationConfigSection initialConfig={defaultConfig} />);
             await user.click(screen.getByRole("button", { name: toggleName }));
             expect(screen.getByRole("button", { name: /actions.save/i })).toBeDisabled();
-            expect(updateAssosiationAnonymizationConfig).not.toHaveBeenCalled();
+            expect(updateOrganisationAnonymizationConfig).not.toHaveBeenCalled();
         });
     });
 
     describe("onSubmit", () => {
-        it("calls updateAssosiationAnonymizationConfig with correct args on submit", async () => {
+        it("calls updateOrganisationAnonymizationConfig with correct args on submit", async () => {
             render(<AnonymizationConfigSection initialConfig={defaultConfig} />);
             await user.selectOptions(
                 screen.getByRole("combobox", { name: /anonymizationMode/i }),
                 "IMMEDIATELY"
             );
             await user.click(screen.getByRole("button", { name: /actions.save/i }));
-            expect(updateAssosiationAnonymizationConfig).toHaveBeenCalledWith({
+            expect(updateOrganisationAnonymizationConfig).toHaveBeenCalledWith({
                 anonymizationMode: "IMMEDIATELY",
                 anonymizationDelayDays: undefined,
             });
@@ -148,7 +148,7 @@ describe("<AnonymizationConfigSection />", () => {
             await user.clear(delayInput);
             await user.type(delayInput, "5");
             await user.click(saveButton);
-            expect(updateAssosiationAnonymizationConfig).toHaveBeenCalledWith({
+            expect(updateOrganisationAnonymizationConfig).toHaveBeenCalledWith({
                 anonymizationMode: "AFTER_DAYS",
                 anonymizationDelayDays: 5,
             });
@@ -160,7 +160,7 @@ describe("<AnonymizationConfigSection />", () => {
                 "IMMEDIATELY"
             );
             await user.click(screen.getByRole("button", { name: /actions.save/i }));
-            expect(updateAssosiationAnonymizationConfig).toHaveBeenCalledWith({
+            expect(updateOrganisationAnonymizationConfig).toHaveBeenCalledWith({
                 anonymizationMode: "IMMEDIATELY",
                 anonymizationDelayDays: undefined,
             });
@@ -180,7 +180,7 @@ describe("<AnonymizationConfigSection />", () => {
     });
 
     it("shows error toast when submit fails", async () => {
-        vi.mocked(updateAssosiationAnonymizationConfig).mockRejectedValue(new Error("fail"));
+        vi.mocked(updateOrganisationAnonymizationConfig).mockRejectedValue(new Error("fail"));
         const { toast } = await import("react-toastify");
         render(<AnonymizationConfigSection initialConfig={defaultConfig} />);
         await user.selectOptions(

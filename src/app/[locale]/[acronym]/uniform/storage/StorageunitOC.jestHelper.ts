@@ -1,5 +1,5 @@
 import { StorageUnitWithUniformItems } from "@/dal/storageUnit/get";
-import { mockUniformList } from "../../../../../../tests/_jestConfig/staticMockData";
+import { mockUniformList } from "../../../../../../vitest/staticMockData";
 import { UniformItemLabel } from "@/dal/uniform/item/_index";
 
 
@@ -44,7 +44,7 @@ export const mockStorageUnitWithItems: StorageUnitWithUniformItems[] = [
         capacity: 10,
         isReserve: false,
         description: "This is a test storage unit.",
-        assosiationId: "12345678-1234-1234-1234-123456789012",
+        organisationId: "12345678-1234-1234-1234-123456789012",
         uniformList: [
             mockUniformList[0],
             mockUniformList[1],
@@ -56,7 +56,7 @@ export const mockStorageUnitWithItems: StorageUnitWithUniformItems[] = [
         capacity: 20,
         isReserve: false,
         description: "This is another test storage unit.",
-        assosiationId: "12345678-1234-1234-1234-123456789012",
+        organisationId: "12345678-1234-1234-1234-123456789012",
         uniformList: [
             mockUniformList[2],
             mockUniformList[3],

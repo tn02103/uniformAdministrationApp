@@ -9,7 +9,7 @@ vi.mock("./get", () => ({
 }));
 
 describe("update", () => {
-    const assosiationId = "test-assosiation-id"
+    const organisationId = "test-organisation-id"
     const mockProps = {
         id: "b101fce1-9297-4978-bc34-ce357ab1d6d4",
         data: {
@@ -33,7 +33,7 @@ describe("update", () => {
 
         expect(prisma.storageUnit.findFirst).toHaveBeenCalledWith({
             where: {
-                assosiationId,
+                organisationId,
                 name: mockProps.data.name,
                 id: { not: mockProps.id } // Exclude the current unit being updated
             },
@@ -42,7 +42,7 @@ describe("update", () => {
             where: { id: mockProps.id },
             data: mockProps.data,
         });
-        expect(__unsecuredGetUnitsWithUniformItems).toHaveBeenCalledWith(assosiationId, prisma);
+        expect(__unsecuredGetUnitsWithUniformItems).toHaveBeenCalledWith(organisationId, prisma);
         expect(result).toEqual([]);
     });
 
@@ -54,7 +54,7 @@ describe("update", () => {
 
         expect(prisma.storageUnit.findFirst).toHaveBeenCalledWith({
             where: {
-                assosiationId,
+                organisationId,
                 name: mockProps.data.name,
                 id: { not: mockProps.id } // Exclude the current unit being updated
             },

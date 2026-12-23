@@ -21,12 +21,21 @@ REFRESH_TOKEN_KEY=secret to generate refreshtoken at least 32 characters long
 DEFAULT_REDIRECT_URL=optional fallback target of /api/redirects
 CRON_SECRET=bearer token of the cron routes (/api/cron/*), at least 32 characters: `openssl rand -hex 32`. Without it the cron routes answer 503 and do nothing
 EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASSWORD=SMTP server for outgoing mails
+REDIS_ENABLED=true to store rate limits and the refresh idempotency cache in Redis (shared by all instances). Without it, or while Redis is down, the app uses per-instance memory
+REDIS_HOST, REDIS_PORT (default 6379), REDIS_PASSWORD=Redis connection, used if REDIS_ENABLED=true
 USER_PASSWORD=password used in db Seed
 TEST_USER_PASSWORD=password used by tests
 TEST_WORKERS=amount of playwrigt workers
 DEV_ORIGINS=optional JSON array of extra origins allowed to access the dev server, e.g. ["192.168.0.10"]
 ```
 Do not add `NEXT_PUBLIC_*` variables: they are inlined at build time. The only exception is `NEXT_PUBLIC_STAGE=TEST`, which `npm run build:test` sets for the E2E test build.
+
+## E2E tests with emails
+Emails go to [Mailpit](https://mailpit.axllent.org/), a local SMTP sink. Start it once:
+```bash
+docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
+```
+With `EMAIL_HOST=localhost` and `EMAIL_PORT=1025` in `.env`, every email the app sends lands in Mailpit (web UI: http://localhost:8025). E2E tests read them with `MailpitClient` (`tests/_playwrightConfig/helpers/mailpitClient.ts`; URL from `MAILPIT_URL`, default `http://localhost:8025`). All tests share one inbox and run in parallel, so a test gives its user a unique address with `assignUniqueEmail()` and waits for the email with `waitForMessage({ to })`. Never clear the inbox from a test. In CI, Mailpit runs as a service container of the E2E job.
 
 ## Database/ Prisma
 ### To initialize:

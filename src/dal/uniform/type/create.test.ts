@@ -18,13 +18,14 @@ const defaultProps = {
 describe('<UniformType> create', () => {
     
     afterEach(() => {
-        vi.clearAllMocks();
+        vi.restoreAllMocks();
         // Reset all mock implementations to their default state
         prismaMock.uniformType.findFirst.mockReset();
         prismaMock.uniformType.count.mockReset();
         prismaMock.uniformType.create.mockReset();
     });
     it('should create a new uniform type', async () => {
+        global.__ORGANISATION__ = 'test-organisation-id';
         prismaMock.uniformType.findFirst.mockResolvedValue(null);
         prismaMock.uniformType.count.mockResolvedValue(4);
         prismaMock.uniformType.create.mockResolvedValue("Created" as unknown as UniformType);
@@ -34,14 +35,14 @@ describe('<UniformType> create', () => {
         expect(prismaMock.uniformType.findFirst).toHaveBeenCalledTimes(2);
         expect(prismaMock.uniformType.findFirst).toHaveBeenCalledWith({
             where: {
-                fk_assosiation: "test-assosiation-id",
+                organisationId: global.__ORGANISATION__,
                 recdelete: null, // Ensure we are checking only for active types
                 name: defaultProps.name,
             }
         });
         expect(prismaMock.uniformType.findFirst).toHaveBeenCalledWith({
             where: {
-                fk_assosiation: "test-assosiation-id",
+                organisationId: global.__ORGANISATION__,
                 recdelete: null, // Ensure we are checking only for active types
                 acronym: defaultProps.acronym,
             }
@@ -49,7 +50,7 @@ describe('<UniformType> create', () => {
         expect(prismaMock.uniformType.count).toHaveBeenCalledTimes(1);
         expect(prismaMock.uniformType.count).toHaveBeenCalledWith({
             where: {
-                fk_assosiation: "test-assosiation-id",
+                organisationId: global.__ORGANISATION__,
                 recdelete: null,
             }
         });
@@ -57,7 +58,7 @@ describe('<UniformType> create', () => {
         expect(prismaMock.uniformType.create).toHaveBeenCalledWith({
             data: {
                 ...defaultProps,
-                fk_assosiation: 'test-assosiation-id',
+                organisationId: 'test-organisation-id',
                 sortOrder: 4,
             },
             ...uniformTypeArgs,
@@ -80,7 +81,7 @@ describe('<UniformType> create', () => {
         expect(prismaMock.uniformType.findFirst).toHaveBeenCalledTimes(1);
         expect(prismaMock.uniformType.findFirst).toHaveBeenCalledWith({
             where: {
-                fk_assosiation: 'test-assosiation-id',
+                organisationId: 'test-organisation-id',
                 recdelete: null,
                 name: defaultProps.name,
             }
@@ -103,14 +104,14 @@ describe('<UniformType> create', () => {
         expect(prismaMock.uniformType.findFirst).toHaveBeenCalledTimes(2);
         expect(prismaMock.uniformType.findFirst).toHaveBeenCalledWith({
             where: {
-                fk_assosiation: 'test-assosiation-id',
+                organisationId: 'test-organisation-id',
                 recdelete: null,
                 name: defaultProps.name,
             }
         });
         expect(prismaMock.uniformType.findFirst).toHaveBeenCalledWith({
             where: {
-                fk_assosiation: 'test-assosiation-id',
+                organisationId: 'test-organisation-id',
                 recdelete: null,
                 acronym: defaultProps.acronym,
             }
@@ -135,7 +136,7 @@ describe('<UniformType> create', () => {
         expect(prismaMock.uniformType.create).toHaveBeenCalledWith({
             data: {
                 ...props,
-                fk_assosiation: 'test-assosiation-id',
+                organisationId: 'test-organisation-id',
                 sortOrder: 2,
             },
             ...uniformTypeArgs,
@@ -152,7 +153,7 @@ describe('<UniformType> create', () => {
         expect(prismaMock.uniformType.create).toHaveBeenCalledWith({
             data: {
                 ...defaultProps,
-                fk_assosiation: 'test-assosiation-id',
+                organisationId: 'test-organisation-id',
                 sortOrder: 7, // Should use the count as sortOrder
             },
             ...uniformTypeArgs,

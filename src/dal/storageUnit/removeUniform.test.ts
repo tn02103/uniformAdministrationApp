@@ -5,7 +5,7 @@ import { __unsecuredGetUnitsWithUniformItems } from "./get";
 
 vi.mock("@/actions/validations", () => ({
     genericSAValidator: vi.fn((_, props) =>
-        Promise.resolve([{ assosiation: 'test-assosiation-id' }, props])
+        Promise.resolve([{ organisationId: 'test-organisation-id' }, props])
     ),
 }));
 vi.mock("./get", () => ({
@@ -36,7 +36,7 @@ describe('<storageUnit> removeUniform', () => {
                 storageUnitId: null
             }
         });
-        expect(getUnitsWithUniformItems).toHaveBeenCalledWith('test-assosiation-id');
+        expect(getUnitsWithUniformItems).toHaveBeenCalledWith('test-organisation-id');
         expect(result).toEqual(['TestReturnValue']);
     });
 

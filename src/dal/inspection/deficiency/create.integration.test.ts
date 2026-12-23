@@ -1,9 +1,9 @@
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
-import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { createDeficiency } from "./create";
 
-const otherOrg = wrongAssosiation;
+const otherOrg = wrongOrganisation;
 
 describe('createDeficiency Integration Tests', () => {
     beforeAll(async () => {
@@ -12,11 +12,11 @@ describe('createDeficiency Integration Tests', () => {
     });
     afterAll(async () => {
         global.__ROLE__ = undefined;
-        await staticData.cleanup.removeAssosiation();
+        await staticData.cleanup.removeOrganisation();
     });
     afterEach(async () => {
         await prisma.deficiency.deleteMany({
-            where: { type: { fk_assosiation: staticData.fk_assosiation }, fk_inspection_created: null },
+            where: { type: { organisationId: staticData.organisationId }, fk_inspection_created: null },
         });
     });
 

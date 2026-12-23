@@ -1,14 +1,14 @@
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
-import { staticData, wrongAssosiation } from "../../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../../vitest/setup-dal-integration";
 import { changeResignationChecklistItemTemplateSortOrder, createResignationChecklistItemTemplate, deleteResignationChecklistItemTemplate, updateResignationChecklistItemTemplate } from "./index";
 
 const { ids } = staticData;
-const wrongOrg = wrongAssosiation;
+const wrongOrg = wrongOrganisation;
 
 /** Label, order and completion state of all checklist items of the org's processes (running and finished). */
 const getProcessChecklistItems = () => prisma.resignationChecklistItem.findMany({
-    where: { process: { fk_assosiation: staticData.fk_assosiation } },
+    where: { process: { organisationId: staticData.organisationId } },
     select: { id: true, processId: true, label: true, sortOrder: true, completedAt: true, completedByUser: true },
     orderBy: { id: 'asc' },
 });
@@ -293,14 +293,14 @@ describe('<ResignationChecklistItemTemplate> Integration Tests', () => {
                     {
                         id: ids.resignationChecklistItemTemplateIds[3],
                         processTemplateId: ids.resignationProcessTemplateIds[0],
-                        fk_assosiation: staticData.fk_assosiation,
+                        organisationId: staticData.organisationId,
                         label: 'Item 3',
                         sortOrder: 2,
                     },
                     {
                         id: ids.resignationChecklistItemTemplateIds[4],
                         processTemplateId: ids.resignationProcessTemplateIds[0],
-                        fk_assosiation: staticData.fk_assosiation,
+                        organisationId: staticData.organisationId,
                         label: 'Item 4',
                         sortOrder: 3,
                     },
@@ -333,14 +333,14 @@ describe('<ResignationChecklistItemTemplate> Integration Tests', () => {
                     {
                         id: ids.resignationChecklistItemTemplateIds[3],
                         processTemplateId: ids.resignationProcessTemplateIds[0],
-                        fk_assosiation: staticData.fk_assosiation,
+                        organisationId: staticData.organisationId,
                         label: 'Item 3',
                         sortOrder: 2,
                     },
                     {
                         id: ids.resignationChecklistItemTemplateIds[4],
                         processTemplateId: ids.resignationProcessTemplateIds[0],
-                        fk_assosiation: staticData.fk_assosiation,
+                        organisationId: staticData.organisationId,
                         label: 'Item 4',
                         sortOrder: 3,
                     },

@@ -1,6 +1,6 @@
 import { genericSANoDataValidator } from '@/actions/validations';
 import { AuthRole } from '@/lib/AuthRoles';
-import { prisma } from '@/lib/db';
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { uniformArgs } from '@/types/globalUniformTypes';
 import { Prisma } from '@/prisma/client';
 
@@ -21,12 +21,12 @@ const StorageUnitWithUniformItemsArgs = {
 export type StorageUnitWithUniformItems = Prisma.StorageUnitGetPayload<typeof StorageUnitWithUniformItemsArgs>;
 
 export const getUnitsWithUniformItems = (): Promise<StorageUnitWithUniformItems[]> => genericSANoDataValidator(AuthRole.user).then(
-    ([{ assosiation }]) => __unsecuredGetUnitsWithUniformItems(assosiation),
+    ([{ organisationId }]) => __unsecuredGetUnitsWithUniformItems(organisationId),
 );
 
-export const __unsecuredGetUnitsWithUniformItems = (assosiation: string, client?: Prisma.TransactionClient): Promise<StorageUnitWithUniformItems[]> =>
+export const __unsecuredGetUnitsWithUniformItems = (organisationId: string, client?: DbTransactionClient): Promise<StorageUnitWithUniformItems[]> =>
     (client ?? prisma).storageUnit.findMany({
-        where: { assosiationId: assosiation },
+        where: { organisationId },
         ...StorageUnitWithUniformItemsArgs,
         orderBy: { name: 'asc' },
     });

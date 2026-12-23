@@ -1,6 +1,6 @@
 import { runServerActionTest } from "@/dal/_helper/testHelper";
 import { update } from "./update";
-import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { prisma } from "@/lib/db";
 
 const { ids, cleanup } = staticData;
@@ -98,13 +98,13 @@ it('should succeed with fk_sizelist null when not using sizes', async () => {
     expect(success).toBeTruthy();
 });
 
-it('should throw error when fk_sizelist is from different assosiation', async () => {
+it('should throw error when fk_sizelist is from different organisation', async () => {
     const { success } = await runServerActionTest(
         update({
             id: ids.uniformGenerationIds[0],
             data: {
                 ...defaultData,
-                fk_sizelist: wrongAssosiation.ids.sizelistIds[0],
+                fk_sizelist: wrongOrganisation.ids.sizelistIds[0],
             }
         }),
     );

@@ -16,7 +16,7 @@ export const create = (data: CreateReturnChecklistTemplateInput) =>
         data,
         createReturnChecklistTemplateSchema,
         { resignationProcessTemplateId: data.resignationProcessTemplateId }
-    ).then(([{ assosiation }, { resignationProcessTemplateId, label }]) =>
+    ).then(([{ organisationId }, { resignationProcessTemplateId, label }]) =>
         prisma.$transaction(async (client) => {
             const aggregate = await client.resignationChecklistItemTemplate.aggregate({
                 where: { processTemplateId: resignationProcessTemplateId },
@@ -27,11 +27,11 @@ export const create = (data: CreateReturnChecklistTemplateInput) =>
             await client.resignationChecklistItemTemplate.create({
                 data: {
                     processTemplateId: resignationProcessTemplateId,
-                    fk_assosiation: assosiation,
+                    organisationId,
                     label,
                     sortOrder,
                 },
             });
-            return __unsecuredGetResignationProcessTemplateList(assosiation, client);
+            return __unsecuredGetResignationProcessTemplateList(organisationId, client);
         })
     );

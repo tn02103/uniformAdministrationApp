@@ -44,7 +44,7 @@ const checklistItem: ResignationChecklistItemTemplate = {
     id: "ci-1",
     label: "Check item 1",
     sortOrder: 0,
-    fk_assosiation: "assoc-1",
+    organisationId: "assoc-1",
     processTemplateId: "tpl-1",
 };
 
@@ -52,7 +52,7 @@ const template: ResignationProcessTemplate & { checklistItemTemplates: Resignati
     id: "tpl-1",
     name: "Standard Process",
     defaultProcess: false,
-    fk_assosiation: "assoc-1",
+    organisationId: "assoc-1",
     checklistItemTemplates: [checklistItem],
     createdAt: new Date(),
     updatedAt: new Date(),
