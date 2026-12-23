@@ -5,7 +5,7 @@ import { getIronSession } from "@/lib/ironSession";
 import { RefreshTokenStatus } from "@/prisma/client";
 import { staticData, wrongOrganisation } from "../../../vitest/setup-dal-integration";
 import { runServerActionTest } from "../_helper/testHelper";
-import { logoutOtherDevices } from "./logoutOtherDevices";
+import { userLogoutOtherDevices } from "./logoutOtherDevices";
 
 vi.mock("next/headers", () => ({
     headers: vi.fn().mockResolvedValue({ get: vi.fn().mockReturnValue("127.0.0.1") }),
@@ -68,7 +68,7 @@ describe("<Auth> logoutOtherDevices", () => {
     });
 
     it("ends all other sessions and keeps the current one", async () => {
-        await logoutOtherDevices();
+        await userLogoutOtherDevices();
 
         const validSessions = await prisma.session.findMany({
             where: { userId: callerId, valid: true },
@@ -82,7 +82,7 @@ describe("<Auth> logoutOtherDevices", () => {
             createRefreshToken(callerId, deviceIds[1], sessionIds[1]),
         ]);
 
-        await logoutOtherDevices();
+        await userLogoutOtherDevices();
 
         expect((await prisma.refreshToken.findUnique({ where: { id: current.id } }))?.status).toBe("active");
         expect(await prisma.refreshToken.findUnique({ where: { id: other.id } })).toMatchObject({ status: "revoked", revokedReason: "LOGOUT_OTHER_DEVICES" });
@@ -94,7 +94,7 @@ describe("<Auth> logoutOtherDevices", () => {
             createRefreshToken(callerId, deviceIds[1], sessionIds[1], "revoked"),
         ]);
 
-        await logoutOtherDevices();
+        await userLogoutOtherDevices();
 
         expect((await prisma.refreshToken.findUnique({ where: { id: rotated.id } }))?.status).toBe("rotated");
         expect((await prisma.refreshToken.findUnique({ where: { id: revoked.id } }))?.status).toBe("revoked");
@@ -103,7 +103,7 @@ describe("<Auth> logoutOtherDevices", () => {
     it("does not affect sessions and refresh tokens of other users", async () => {
         const otherToken = await createRefreshToken(userIds[1], deviceIds[2], sessionIds[2]);
 
-        await logoutOtherDevices();
+        await userLogoutOtherDevices();
 
         const otherSessions = await prisma.session.findMany({
             where: { userId: userIds[1], valid: true },
@@ -116,7 +116,7 @@ describe("<Auth> logoutOtherDevices", () => {
         const where = { user: { organisationId: wrongOrganisation.organisationId }, valid: true };
         const before = await prisma.session.count({ where });
 
-        await logoutOtherDevices();
+        await userLogoutOtherDevices();
 
         expect(await prisma.session.count({ where })).toBe(before);
     });
@@ -124,7 +124,7 @@ describe("<Auth> logoutOtherDevices", () => {
     it("fails without changing anything when the current session has no session id", async () => {
         mockSession(undefined);
 
-        const { success } = await runServerActionTest(logoutOtherDevices());
+        const { success } = await runServerActionTest(userLogoutOtherDevices());
 
         expect(success).toBe(false);
         const validSessions = await prisma.session.count({ where: { userId: callerId, valid: true } });
@@ -134,7 +134,7 @@ describe("<Auth> logoutOtherDevices", () => {
     it("writes an audit log entry", async () => {
         await createRefreshToken(callerId, deviceIds[1], sessionIds[1]);
 
-        await logoutOtherDevices();
+        await userLogoutOtherDevices();
 
         const entries = await prisma.auditLog.findMany({
             where: { userId: callerId, action: "LOGOUT_OTHER_DEVICES" },

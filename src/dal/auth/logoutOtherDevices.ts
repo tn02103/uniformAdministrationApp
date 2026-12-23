@@ -20,7 +20,7 @@ import { __unsecuredRevokeAllSessions } from "./revokeAllSessions";
  *
  * @throws {Error} If the current session has no session id (it would not be possible to keep it).
  */
-export const logoutOtherDevices = async (): Promise<void> => {
+export const userLogoutOtherDevices = async (): Promise<void> => {
     const [user] = await genericSANoDataValidator(AuthRole.user);
 
     const { sessionId, deviceId } = await getIronSession();

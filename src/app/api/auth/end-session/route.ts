@@ -1,4 +1,4 @@
-import { logout } from "@/dal/auth/logout";
+import { userLogout } from "@/dal/auth/logout";
 import { locales } from "@/lib/locales/config";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -15,7 +15,7 @@ export const GET = async (request: NextRequest) => {
     const requestedLocale = request.nextUrl.searchParams.get("locale");
     const locale = requestedLocale && locales.includes(requestedLocale) ? requestedLocale : "de";
 
-    await logout();
+    await userLogout();
 
     return NextResponse.redirect(new URL(`/${locale}/login`, request.url));
 };

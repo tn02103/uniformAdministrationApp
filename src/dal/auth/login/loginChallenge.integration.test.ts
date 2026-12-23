@@ -23,10 +23,10 @@ import { getHeaderGetMockImplementation, getMockUserAgent } from '../__testHelpe
 import { AuthConfig } from '../config';
 import { sha256Hash } from '../crypto';
 import { LogDebugLevel } from '../LogDebugLevel.enum';
-import { Login } from './index';
+import { userLogin } from './index';
 import { resetUserLoginLimits } from './limits';
-import { LoginMfa } from './mfaStep';
-import { ResendLoginEmailCode } from './resendEmailCode';
+import { userLoginMfa } from './mfaStep';
+import { resendLoginEmailCode } from './resendEmailCode';
 
 // ===== NEXT.JS MOCKS =====
 type CookieJar = Map<string, string>;
@@ -83,7 +83,7 @@ describe('Pre-auth login challenge (#755)', () => {
     const totpUser = { id: staticData.ids.userIds[2], identifier: 'test2@test.com' };
     let totpAppId: string;
 
-    const login = (identifier: string) => Login({ organisationId, identifier, password });
+    const login = (identifier: string) => userLogin({ organisationId, identifier, password });
     const lastEmailCode = () => mockSendToken.mock.lastCall![1] as string;
     const challengeCookie = () => currentJar().get(AuthConfig.challengeCookie);
     const challengeIdFromCookie = (value = challengeCookie()) => value!.split('.')[0];
@@ -230,7 +230,7 @@ describe('Pre-auth login challenge (#755)', () => {
             // 1 email with the challenge + 3 resends + 1 email with the next challenge = 5 emails
             await login(emailUser.identifier);
             for (let i = 0; i < 3; i++) {
-                expect(await ResendLoginEmailCode()).toEqual({ success: true });
+                expect(await resendLoginEmailCode()).toEqual({ success: true });
             }
             defaultJar.clear();
             await login(emailUser.identifier);
@@ -254,7 +254,7 @@ describe('Pre-auth login challenge (#755)', () => {
             await login(emailUser.identifier);
             const challengeId = challengeIdFromCookie();
 
-            const result = await LoginMfa({ method: "email", code: lastEmailCode() });
+            const result = await userLoginMfa({ method: "email", code: lastEmailCode() });
             expect(result).toEqual({ loginSuccessful: true });
 
             expect(await prisma.device.count({ where: { userId: emailUser.id } })).toBe(devicesBefore + 1);
@@ -275,7 +275,7 @@ describe('Pre-auth login challenge (#755)', () => {
         it('counts a wrong code on the challenge and towards the lockout', async () => {
             await login(emailUser.identifier);
 
-            const result = await LoginMfa({ method: "email", code: lastEmailCode() === "000000" ? "111111" : "000000" });
+            const result = await userLoginMfa({ method: "email", code: lastEmailCode() === "000000" ? "111111" : "000000" });
             expect(result).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed" });
 
             expect((await getChallenge()).attempts).toBe(1);
@@ -293,9 +293,9 @@ describe('Pre-auth login challenge (#755)', () => {
             const cookie = challengeCookie()!;
 
             for (let i = 0; i < 4; i++) {
-                expect(await LoginMfa({ method: "email", code: wrongCode })).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed" });
+                expect(await userLoginMfa({ method: "email", code: wrongCode })).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed" });
             }
-            expect(await LoginMfa({ method: "email", code: wrongCode })).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed", restartLogin: true });
+            expect(await userLoginMfa({ method: "email", code: wrongCode })).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed", restartLogin: true });
 
             const challenge = await getChallenge(challengeId);
             expect(challenge.burnedAt).not.toBeNull();
@@ -307,7 +307,7 @@ describe('Pre-auth login challenge (#755)', () => {
 
             // even the correct code does not work anymore
             currentJar().set(AuthConfig.challengeCookie, cookie);
-            expect(await LoginMfa({ method: "email", code })).toMatchObject({ loginSuccessful: false, restartLogin: true });
+            expect(await userLoginMfa({ method: "email", code })).toMatchObject({ loginSuccessful: false, restartLogin: true });
         });
 
         it('allows at most 5 attempts even when the codes are sent in parallel', async () => {
@@ -316,7 +316,7 @@ describe('Pre-auth login challenge (#755)', () => {
             const wrongCode = code === "000000" ? "111111" : "000000";
             const challengeId = challengeIdFromCookie();
 
-            await Promise.all(Array.from({ length: 10 }, () => LoginMfa({ method: "email", code: wrongCode })));
+            await Promise.all(Array.from({ length: 10 }, () => userLoginMfa({ method: "email", code: wrongCode })));
 
             const challenge = await getChallenge(challengeId);
             expect(challenge.attempts).toBeLessThanOrEqual(5);
@@ -327,7 +327,7 @@ describe('Pre-auth login challenge (#755)', () => {
             await login(emailUser.identifier);
             await prisma.loginChallenge.update({ where: { id: challengeIdFromCookie() }, data: { expiresAt: new Date(Date.now() - 1000) } });
 
-            const result = await LoginMfa({ method: "email", code: lastEmailCode() });
+            const result = await userLoginMfa({ method: "email", code: lastEmailCode() });
             expect(result).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed", restartLogin: true });
             expect(challengeCookie()).toBeUndefined();
             const expired = (await auditEntries(emailUser.id)).find(e => e.details === "Login challenge expired");
@@ -341,12 +341,12 @@ describe('Pre-auth login challenge (#755)', () => {
             const challengeId = challengeIdFromCookie();
 
             // no cookie at all
-            expect(await inBrowser(new Map(), () => LoginMfa({ method: "email", code })))
+            expect(await inBrowser(new Map(), () => userLoginMfa({ method: "email", code })))
                 .toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed", restartLogin: true });
 
             // right challenge id, wrong secret
             const foreignBrowser: CookieJar = new Map([[AuthConfig.challengeCookie, `${challengeId}.${'A'.repeat(43)}`]]);
-            expect(await inBrowser(foreignBrowser, () => LoginMfa({ method: "email", code })))
+            expect(await inBrowser(foreignBrowser, () => userLoginMfa({ method: "email", code })))
                 .toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed", restartLogin: true });
 
             const challenge = await getChallenge(challengeId);
@@ -358,17 +358,17 @@ describe('Pre-auth login challenge (#755)', () => {
             expect(await prisma.auditLog.count({ where: { details: "Unknown login challenge or wrong challenge secret", debugLevel: LogDebugLevel.WARNING, ipAddress: `10.75.5.${ipCounter}`, timestamp: { gte: startedAt } } })).toBe(1);
 
             // the real browser still completes the login
-            expect(await LoginMfa({ method: "email", code })).toEqual({ loginSuccessful: true });
+            expect(await userLoginMfa({ method: "email", code })).toEqual({ loginSuccessful: true });
         });
 
         it('cannot reuse a consumed challenge', async () => {
             await login(emailUser.identifier);
             const code = lastEmailCode();
             const cookie = challengeCookie()!;
-            expect(await LoginMfa({ method: "email", code })).toEqual({ loginSuccessful: true });
+            expect(await userLoginMfa({ method: "email", code })).toEqual({ loginSuccessful: true });
 
             currentJar().set(AuthConfig.challengeCookie, cookie);
-            expect(await LoginMfa({ method: "email", code })).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed", restartLogin: true });
+            expect(await userLoginMfa({ method: "email", code })).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed", restartLogin: true });
             const replay = (await auditEntries(emailUser.id)).find(e => e.details?.includes("already consumed or burned"));
             expect(replay?.debugLevel).toBe(LogDebugLevel.WARNING);
         });
@@ -380,7 +380,7 @@ describe('Pre-auth login challenge (#755)', () => {
             const sessionsBefore = await prisma.session.count({ where: { userId: emailUser.id } });
 
             const results = await Promise.all([1, 2, 3].map(() =>
-                inBrowser(new Map([[AuthConfig.challengeCookie, cookie]]), () => LoginMfa({ method: "email", code }))
+                inBrowser(new Map([[AuthConfig.challengeCookie, cookie]]), () => userLoginMfa({ method: "email", code }))
             ));
 
             expect(results.filter(r => r.loginSuccessful)).toHaveLength(1);
@@ -392,7 +392,7 @@ describe('Pre-auth login challenge (#755)', () => {
             const challengeId = challengeIdFromCookie();
             await prisma.user.update({ where: { id: emailUser.id }, data: { active: false } });
 
-            expect(await LoginMfa({ method: "email", code: lastEmailCode() }))
+            expect(await userLoginMfa({ method: "email", code: lastEmailCode() }))
                 .toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed", restartLogin: true });
             expect((await getChallenge(challengeId)).burnedAt).not.toBeNull();
         });
@@ -402,7 +402,7 @@ describe('Pre-auth login challenge (#755)', () => {
             await prisma.user.update({ where: { id: emailUser.id }, data: { failedLoginCount: 9 } });
             const code = lastEmailCode();
 
-            const result = await LoginMfa({ method: "email", code: code === "000000" ? "111111" : "000000" });
+            const result = await userLoginMfa({ method: "email", code: code === "000000" ? "111111" : "000000" });
             expect(result).toEqual({ loginSuccessful: false, exceptionType: "User Blocked", restartLogin: true });
 
             const user = await prisma.user.findUniqueOrThrow({ where: { id: emailUser.id } });
@@ -411,7 +411,7 @@ describe('Pre-auth login challenge (#755)', () => {
 
         it('rejects a method that is not part of the challenge', async () => {
             await login(emailUser.identifier);
-            const result = await LoginMfa({ method: totpAppId, code: totp().generate() });
+            const result = await userLoginMfa({ method: totpAppId, code: totp().generate() });
             expect(result).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed" });
             expect((await getChallenge()).attempts).toBe(1);
         });
@@ -421,24 +421,24 @@ describe('Pre-auth login challenge (#755)', () => {
         it('replaces the code without resetting the attempts', async () => {
             await login(emailUser.identifier);
             const firstCode = lastEmailCode();
-            await LoginMfa({ method: "email", code: firstCode === "000000" ? "111111" : "000000" });
+            await userLoginMfa({ method: "email", code: firstCode === "000000" ? "111111" : "000000" });
 
-            expect(await ResendLoginEmailCode()).toEqual({ success: true });
+            expect(await resendLoginEmailCode()).toEqual({ success: true });
             const secondCode = lastEmailCode();
             const challenge = await getChallenge();
             expect(challenge.codeHash).toBe(sha256Hash(secondCode));
             expect(challenge.attempts).toBe(1);
             expect(challenge.resendCount).toBe(1);
 
-            expect(await LoginMfa({ method: "email", code: secondCode })).toEqual({ loginSuccessful: true });
+            expect(await userLoginMfa({ method: "email", code: secondCode })).toEqual({ loginSuccessful: true });
         });
 
         it('is limited per challenge', async () => {
             await login(emailUser.identifier);
             for (let i = 0; i < AuthConfig.loginChallenge.maxResends; i++) {
-                expect(await ResendLoginEmailCode()).toEqual({ success: true });
+                expect(await resendLoginEmailCode()).toEqual({ success: true });
             }
-            expect(await ResendLoginEmailCode()).toEqual({ success: false, exceptionType: "TooManyRequests" });
+            expect(await resendLoginEmailCode()).toEqual({ success: false, exceptionType: "TooManyRequests" });
             const limit = (await auditEntries(emailUser.id)).find(e => e.details === "Resend limit of the login challenge reached");
             expect(limit?.debugLevel).toBe(LogDebugLevel.WARNING);
         });
@@ -447,13 +447,13 @@ describe('Pre-auth login challenge (#755)', () => {
             await login(totpUser.identifier);
             const challengeId = challengeIdFromCookie();
 
-            expect(await ResendLoginEmailCode()).toEqual({ success: true });
-            expect(await LoginMfa({ method: "email", code: lastEmailCode() })).toEqual({ loginSuccessful: true });
+            expect(await resendLoginEmailCode()).toEqual({ success: true });
+            expect(await userLoginMfa({ method: "email", code: lastEmailCode() })).toEqual({ loginSuccessful: true });
             expect((await getChallenge(challengeId)).consumedAt).not.toBeNull();
         });
 
         it('requires a valid challenge cookie', async () => {
-            expect(await ResendLoginEmailCode()).toEqual({ success: false, exceptionType: "AuthenticationFailed", restartLogin: true });
+            expect(await resendLoginEmailCode()).toEqual({ success: false, exceptionType: "AuthenticationFailed", restartLogin: true });
             expect(mockSendToken).not.toHaveBeenCalled();
         });
     });
@@ -461,7 +461,7 @@ describe('Pre-auth login challenge (#755)', () => {
     describe('MFA step with TOTP', () => {
         it('completes the login and stores the used time step', async () => {
             await login(totpUser.identifier);
-            const result = await LoginMfa({ method: totpAppId, code: totp().generate() });
+            const result = await userLoginMfa({ method: totpAppId, code: totp().generate() });
             expect(result).toEqual({ loginSuccessful: true });
 
             const app = await prisma.twoFactorApp.findUniqueOrThrow({ where: { id: totpAppId } });
@@ -472,11 +472,11 @@ describe('Pre-auth login challenge (#755)', () => {
         it('does not accept the same code twice', async () => {
             const code = totp().generate();
             await login(totpUser.identifier);
-            expect(await LoginMfa({ method: totpAppId, code })).toEqual({ loginSuccessful: true });
+            expect(await userLoginMfa({ method: totpAppId, code })).toEqual({ loginSuccessful: true });
 
             defaultJar.clear();
             await login(totpUser.identifier);
-            expect(await LoginMfa({ method: totpAppId, code })).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed" });
+            expect(await userLoginMfa({ method: totpAppId, code })).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed" });
             const replay = (await auditEntries(totpUser.id)).find(e => e.details?.includes("time step was already used"));
             expect(replay?.debugLevel).toBe(LogDebugLevel.WARNING);
         });
@@ -489,8 +489,8 @@ describe('Pre-auth login challenge (#755)', () => {
             const code = totp().generate();
 
             const results = await Promise.all([
-                inBrowser(browserA, () => LoginMfa({ method: totpAppId, code })),
-                inBrowser(browserB, () => LoginMfa({ method: totpAppId, code })),
+                inBrowser(browserA, () => userLoginMfa({ method: totpAppId, code })),
+                inBrowser(browserB, () => userLoginMfa({ method: totpAppId, code })),
             ]);
             expect(results.filter(r => r.loginSuccessful)).toHaveLength(1);
         });
@@ -499,7 +499,7 @@ describe('Pre-auth login challenge (#755)', () => {
             await login(totpUser.identifier);
             await prisma.twoFactorApp.update({ where: { id: totpAppId }, data: { verifiedAt: null } });
 
-            expect(await LoginMfa({ method: totpAppId, code: totp().generate() })).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed" });
+            expect(await userLoginMfa({ method: totpAppId, code: totp().generate() })).toEqual({ loginSuccessful: false, exceptionType: "AuthenticationFailed" });
             const rejected = (await auditEntries(totpUser.id)).find(e => e.details === "TOTP app rejected (appNotVerified)");
             expect(rejected?.debugLevel).toBe(LogDebugLevel.WARNING);
         });

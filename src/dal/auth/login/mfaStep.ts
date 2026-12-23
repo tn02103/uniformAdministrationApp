@@ -24,7 +24,7 @@ type VerifiedCode = { method: "email" } | { method: "totp"; appId: string; step:
  * A correct code completes the login in one transaction: consume the challenge, store the TOTP step,
  * create device / session / refresh token. Cookies are set after the commit.
  */
-export const LoginMfa = async (props: LoginMfaFormType): Promise<LoginMfaReturnType> => runLoginAction<LoginMfaReturnType>({
+export const userLoginMfa = async (props: LoginMfaFormType): Promise<LoginMfaReturnType> => runLoginAction<LoginMfaReturnType>({
     action: "LOGIN_MFA_VERIFY",
     timingDelay: true,
     toResult: (failure) => ({ loginSuccessful: false, ...failure }),

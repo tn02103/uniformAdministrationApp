@@ -17,7 +17,7 @@ import { getRequestContext } from "../request";
 import { createIpLimit } from "../ipLimit";
 import { escalateSuspectedReuse, handleRefreshTokenReuse, isReuseRevokedReason, SuccessorState } from "./handleReuse";
 import { dbRefreshTokenArgs, RefreshContext, RefreshRefusal, RefreshResponse, retryRefusal, serviceUnavailable, supersededRefusal, unauthorized } from "./types";
-import { verifyIssuanceGate } from "./verifyRefreshToken";
+import { verifyIssuanceGate } from "./issuanceGate";
 
 const refreshIpLimit = createIpLimit({
     keyPrefix: "refresh_ip",
@@ -49,7 +49,7 @@ const RefreshIpPenalty = {
  * Cookie and access token are set only after the commit. A successful refresh is not audit-logged (Session.lastUsedAt only).
  * @returns the HTTP status and message for the client; 409 carries the code RETRY or SUPERSEDED
  */
-export const refreshToken = async (): Promise<RefreshResponse> => {
+export const refreshAccessToken = async (): Promise<RefreshResponse> => {
     const { headerList, cookieList, agent, ipAddress, logData: requestLog } = await getRequestContext();
 
     const parsedHeaders = RefreshRequestHeadersSchema.safeParse({

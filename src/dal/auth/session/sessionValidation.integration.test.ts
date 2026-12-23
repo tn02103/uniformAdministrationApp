@@ -19,10 +19,10 @@ import { prisma } from '@/lib/db';
 import { getIronSession } from '@/lib/ironSession';
 import { staticData } from '../../../../vitest/setup-dal-integration';
 import { getHeaderGetMockImplementation, getMockUserAgent } from '../__testHelpers__/mockData';
-import { logout } from '../logout';
-import { logoutOtherDevices } from '../logoutOtherDevices';
-import { changePassword } from '../password/changePassword';
-import { forcedChangePassword } from '../password/forcedChangePassword';
+import { userLogout } from '../logout';
+import { userLogoutOtherDevices } from '../logoutOtherDevices';
+import { userChangePassword } from '../password/changePassword';
+import { userForcedChangePassword } from '../password/forcedChangePassword';
 
 vi.mock('next/headers', () => ({
     cookies: vi.fn(async () => ({
@@ -93,7 +93,7 @@ describe('genericSAValidator session validation (#509)', () => {
 
         it('logout on device A: the next action on A fails immediately', async () => {
             useAccessToken(sessionA);
-            await logout();
+            await userLogout();
 
             // the access token is still there (mocked destroy), the DB session is not
             useAccessToken(sessionA);
@@ -102,7 +102,7 @@ describe('genericSAValidator session validation (#509)', () => {
 
         it('logout of other devices on B: the next action on A fails immediately', async () => {
             useAccessToken(sessionB, staticData.ids.deviceIds[3]);
-            await logoutOtherDevices();
+            await userLogoutOtherDevices();
 
             useAccessToken(sessionA);
             await expectEndSessionRedirect(genericSANoDataValidator(AuthRole.user));
@@ -161,14 +161,14 @@ describe('genericSAValidator session validation (#509)', () => {
         it('blocks a direct call of another server action (bypassing the proxy)', async () => {
             useAccessToken(sessionA);
 
-            await expect(changePassword({ currentPassword: 'Test!234', newPassword: 'Another!Pass2345' }))
+            await expect(userChangePassword({ currentPassword: 'Test!234', newPassword: 'Another!Pass2345' }))
                 .rejects.toBeInstanceOf(PasswordChangeRequiredException);
         });
 
         it('allows the forced change-password action, which clears the flag', async () => {
             useAccessToken(sessionA);
 
-            await expect(forcedChangePassword({ newPassword: 'Another!Pass2345' })).resolves.toBeUndefined();
+            await expect(userForcedChangePassword({ newPassword: 'Another!Pass2345' })).resolves.toBeUndefined();
 
             const dbUser = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
             expect(dbUser.changePasswordOnLogin).toBe(false);

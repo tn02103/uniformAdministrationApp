@@ -39,7 +39,7 @@ type ChangePasswordError =
  *   - `{ error: { tooManyRequests: true } }` — rate limit exceeded
  * @throws {Error} If the authenticated user record cannot be found in the database.
  */
-export const changePassword = async (data: SelfServiceChangePasswordDALType): Promise<void | ChangePasswordError> => {
+export const userChangePassword = async (data: SelfServiceChangePasswordDALType): Promise<void | ChangePasswordError> => {
     const [user, { currentPassword, newPassword }] = await genericSAValidator(
         AuthRole.user,
         data,

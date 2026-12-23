@@ -18,7 +18,7 @@ import bcrypt from "bcrypt";
 import { randomUUID } from "crypto";
 import { staticData } from "../../../../vitest/setup-dal-integration";
 import { getMockUserAgent } from "../__testHelpers__/mockData";
-import { forcedChangePassword } from "./forcedChangePassword";
+import { userForcedChangePassword } from "./forcedChangePassword";
 
 // ===== RATE LIMITER — bypassed for integration tests =====
 vi.mock("@/dal/auth/rateLimiter", async (importActual) => {
@@ -109,7 +109,7 @@ describe("forcedChangePassword integration", () => {
             });
 
             await expect(
-                forcedChangePassword({ newPassword: "NewPass1!" })
+                userForcedChangePassword({ newPassword: "NewPass1!" })
             ).rejects.toThrow("Password change not required");
         });
 
@@ -120,7 +120,7 @@ describe("forcedChangePassword integration", () => {
             });
 
             await expect(
-                forcedChangePassword({ newPassword: "NewPass1!" })
+                userForcedChangePassword({ newPassword: "NewPass1!" })
             ).rejects.toThrow();
 
             const user = await prisma.user.findUnique({ where: { id: testUserId }, select: { password: true } });
@@ -130,7 +130,7 @@ describe("forcedChangePassword integration", () => {
 
     describe("success path", () => {
         it("updates the user's password in the DB", async () => {
-            await forcedChangePassword({ newPassword: "NewPass1!" });
+            await userForcedChangePassword({ newPassword: "NewPass1!" });
 
             const user = await prisma.user.findUnique({ where: { id: testUserId }, select: { password: true } });
             const isHashed = await bcrypt.compare("NewPass1!", user!.password);
@@ -138,14 +138,14 @@ describe("forcedChangePassword integration", () => {
         });
 
         it("clears changePasswordOnLogin to false in the DB", async () => {
-            await forcedChangePassword({ newPassword: "NewPass1!" });
+            await userForcedChangePassword({ newPassword: "NewPass1!" });
 
             const user = await prisma.user.findUnique({ where: { id: testUserId }, select: { changePasswordOnLogin: true } });
             expect(user?.changePasswordOnLogin).toBe(false);
         });
 
         it("invalidates other sessions (keeps current session alive)", async () => {
-            await forcedChangePassword({ newPassword: "NewPass1!" });
+            await userForcedChangePassword({ newPassword: "NewPass1!" });
 
             const currentSession = await prisma.session.findUnique({ where: { id: testSessionId } });
             const otherSession = await prisma.session.findUnique({ where: { id: otherSessionId } });
@@ -183,14 +183,14 @@ describe("forcedChangePassword integration", () => {
                 ],
             });
 
-            await forcedChangePassword({ newPassword: "NewPass1!" });
+            await userForcedChangePassword({ newPassword: "NewPass1!" });
 
             expect(await prisma.refreshToken.findUnique({ where: { id: currentTokenId } })).toMatchObject({ status: "active" });
             expect(await prisma.refreshToken.findUnique({ where: { id: otherTokenId } })).toMatchObject({ status: "revoked", revokedReason: "PASSWORD_CHANGE" });
         });
 
         it("returns undefined on success", async () => {
-            const result = await forcedChangePassword({ newPassword: "NewPass1!" });
+            const result = await userForcedChangePassword({ newPassword: "NewPass1!" });
             expect(result).toBeUndefined();
         });
 
@@ -210,7 +210,7 @@ describe("forcedChangePassword integration", () => {
             };
             mockGetIronSession.mockResolvedValue(sessionObj as any);
 
-            await forcedChangePassword({ newPassword: "NewPass1!" });
+            await userForcedChangePassword({ newPassword: "NewPass1!" });
 
             expect(sessionObj.user.changePasswordOnLogin).toBe(false);
             expect(mockSave).toHaveBeenCalled();

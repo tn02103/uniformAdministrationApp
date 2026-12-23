@@ -34,7 +34,7 @@ type ForcedChangePasswordError = { error: { tooManyRequests: true } };
  *   - `{ error: { tooManyRequests: true } }` — rate limit exceeded (5 attempts per 15 minutes per user)
  * @throws {Error} If the user record cannot be found, or if the forced-change flag is not set.
  */
-export const forcedChangePassword = async (data: ForcedChangePasswordDALType): Promise<void | ForcedChangePasswordError> => {
+export const userForcedChangePassword = async (data: ForcedChangePasswordDALType): Promise<void | ForcedChangePasswordError> => {
     const [user, { newPassword }] = await genericSAValidator(
         AuthRole.user,
         data,

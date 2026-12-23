@@ -11,17 +11,21 @@ export const revokedTokenData = (reason: RefreshTokenRevokedReason, revokedAt: D
     revokedAt,
 });
 
-/** Ends one session: revokes its active refresh tokens with `reason` and invalidates it. Device and other sessions stay. */
-export const __unsecuredEndSession = async (sessionId: string, reason: RefreshTokenRevokedReason, client?: DbTransactionClient) => {
+/**
+ * Ends one session: revokes its active refresh tokens with `reason` and invalidates it. Device and other sessions stay.
+ * @returns true if the session was valid until now, false if it was already ended or does not exist
+ */
+export const __unsecuredEndSession = async (sessionId: string, reason: RefreshTokenRevokedReason, client?: DbTransactionClient): Promise<boolean> => {
     const run = async (tx: DbTransactionClient) => {
         await tx.refreshToken.updateMany({
             where: { sessionId, status: "active" },
             data: revokedTokenData(reason),
         });
-        await tx.session.updateMany({
+        const ended = await tx.session.updateMany({
             where: { id: sessionId, valid: true },
             data: { valid: false },
         });
+        return ended.count > 0;
     };
     return client ? run(client) : prisma.$transaction(run);
 }

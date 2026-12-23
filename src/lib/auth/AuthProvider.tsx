@@ -4,20 +4,11 @@ import { createContext, useContext, useEffect, useRef, useState, ReactNode, useC
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { mutate } from "swr";
 import { userLogout } from "@/dal/auth";
-import { AuthConfig } from "@/dal/auth/config";
-import { announceLoginSuccess, announceLogout, getLastSuccess, refreshTokens, runWithRefreshStopped, subscribeAuthChannel } from "./refreshTokens";
+import { AuthClientConfig } from "./clientConfig";
+import { announceLoginSuccess, announceLogout, refreshTokens, runWithRefreshStopped, subscribeAuthChannel } from "./refreshTokens";
 
-interface AuthState {
-    lastAccessTokenRefresh: {
-        lastSuccess: string | null;
-        lastTry: string | null;
-        state: "initial" | "success" | "failed";
-    };
+interface AuthContextValue {
     isAuthenticated: boolean;
-    isRefreshing: boolean;
-}
-
-interface AuthContextValue extends AuthState {
     refreshToken: () => Promise<void>;
     logout: () => Promise<void>;
     onLoginSuccess: () => void;
@@ -41,15 +32,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const isProtectedRoute = params.acronym !== undefined;
     const isAuthRoute = isLoginRoute || isProtectedRoute;
 
-    const [authState, setAuthState] = useState<AuthState>(() => ({
-        lastAccessTokenRefresh: {
-            lastSuccess: null,
-            lastTry: null,
-            state: "initial"
-        },
-        isAuthenticated: isProtectedRoute, // Assume authenticated if on protected route
-        isRefreshing: false
-    }));
+    // Assume authenticated on a protected route: the server rendered it
+    const [isAuthenticated, setIsAuthenticated] = useState(isProtectedRoute);
 
     // the latest router and locale: callbacks and effects stay stable when their identity changes
     const navigationRef = useRef({ router, locale: params.locale });
@@ -66,25 +50,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
         return subscribeAuthChannel((message) => {
             switch (message.type) {
-                case 'TOKEN_REFRESHED':
-                    setAuthState(prev => ({
-                        ...prev,
-                        lastAccessTokenRefresh: { lastSuccess: message.data.lastSuccess, lastTry: message.data.lastSuccess, state: "success" },
-                        isRefreshing: false,
-                    }));
-                    break;
                 case 'LOGIN_SUCCESS':
-                    setAuthState(prev => ({
-                        ...prev,
-                        isAuthenticated: true,
-                        lastAccessTokenRefresh: { lastSuccess: message.data.lastSuccess, lastTry: message.data.lastSuccess, state: "success" },
-                    }));
+                    setIsAuthenticated(true);
                     if (isLoginRoute) {
                         navigationRef.current.router.push(message.data.redirectUrl);
                     }
                     break;
                 case 'LOGOUT':
-                    setAuthState(prev => ({ ...prev, isAuthenticated: false }));
+                    setIsAuthenticated(false);
                     mutate(() => true, null);
                     if (isProtectedRoute) {
                         goToLogin();
@@ -95,42 +68,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }, [isAuthRoute, isLoginRoute, isProtectedRoute, goToLogin]);
 
     // ##### REFRESH #####
+    // "refreshed" / "skipped": nothing to do; "stopped": a logout is running and updates the state itself
     const refreshToken = useCallback(async () => {
-        setAuthState(prev => ({ ...prev, isRefreshing: true }));
         const outcome = await refreshTokens();
-        const now = new Date().toISOString();
-        setAuthState(prev => {
-            switch (outcome) {
-                case "refreshed":
-                    return { ...prev, isRefreshing: false, lastAccessTokenRefresh: { lastSuccess: now, lastTry: now, state: "success" } };
-                case "stopped":
-                    // a logout is running: it updates the state itself
-                    return { ...prev, isRefreshing: false };
-                case "skipped":
-                    return { ...prev, isRefreshing: false, lastAccessTokenRefresh: { ...prev.lastAccessTokenRefresh, lastSuccess: getLastSuccess() } };
-                case "loggedOut":
-                    return {
-                        ...prev,
-                        isRefreshing: false,
-                        isAuthenticated: false,
-                        lastAccessTokenRefresh: { ...prev.lastAccessTokenRefresh, lastTry: now, state: "failed" },
-                    };
-            }
-        });
         if (outcome === "loggedOut") {
+            setIsAuthenticated(false);
             goToLogin();
         }
     }, [goToLogin]);
 
     // Triggers only on protected routes: interval tick and tab active again
     useEffect(() => {
-        if (!isProtectedRoute || !authState.isAuthenticated) return;
+        if (!isProtectedRoute || !isAuthenticated) return;
 
         const trigger = () => { void refreshToken(); };
         const onVisibilityChange = () => {
             if (document.visibilityState === "visible") trigger();
         };
-        const interval = setInterval(trigger, AuthConfig.accessToken.keepAliveCheckInterval * 1000);
+        const interval = setInterval(trigger, AuthClientConfig.accessToken.keepAliveCheckInterval * 1000);
         document.addEventListener("visibilitychange", onVisibilityChange);
         window.addEventListener("pageshow", trigger);
         window.addEventListener("online", trigger);
@@ -141,14 +96,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             window.removeEventListener("pageshow", trigger);
             window.removeEventListener("online", trigger);
         };
-    }, [isProtectedRoute, authState.isAuthenticated, refreshToken]);
+    }, [isProtectedRoute, isAuthenticated, refreshToken]);
 
     // stops the refresh in every tab and runs inside the refresh lock: a refresh that is still running cannot
     // set the cookies again or broadcast TOKEN_REFRESHED after LOGOUT (#494)
     const logout = useCallback(async () => {
         await runWithRefreshStopped(async () => {
             await userLogout();
-            setAuthState(prev => ({ ...prev, isAuthenticated: false }));
+            setIsAuthenticated(false);
             announceLogout();
             mutate(() => true, null);
             goToLogin();
@@ -160,12 +115,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const onLoginSuccess = useCallback(() => {
         const redirectUrl = `/${navigationRef.current.locale}/app/cadet`;
         announceLoginSuccess(redirectUrl);
-        const now = getLastSuccess() ?? new Date().toISOString();
-        setAuthState(prev => ({
-            ...prev,
-            isAuthenticated: true,
-            lastAccessTokenRefresh: { lastSuccess: now, lastTry: now, state: "success" },
-        }));
+        setIsAuthenticated(true);
         navigationRef.current.router.push(redirectUrl);
     }, []);
 
@@ -175,7 +125,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const contextValue: AuthContextValue = {
-        ...authState,
+        isAuthenticated,
         refreshToken,
         logout,
         onLoginSuccess

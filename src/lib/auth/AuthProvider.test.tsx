@@ -26,12 +26,11 @@ vi.mock("./refreshTokens", async (importOriginal) => ({
 const mockRefreshTokens = vi.mocked(refreshTokens);
 
 const AuthStateConsumer = () => {
-    const { refreshToken, isAuthenticated, lastAccessTokenRefresh } = useAuth();
+    const { refreshToken, isAuthenticated } = useAuth();
     return (
         <div>
             <button onClick={() => refreshToken()}>refresh</button>
             <span data-testid="authenticated">{String(isAuthenticated)}</span>
-            <span data-testid="refresh-state">{lastAccessTokenRefresh.state}</span>
         </div>
     );
 };
@@ -72,7 +71,6 @@ describe("AuthProvider", () => {
 
         expect(mockPush).toHaveBeenCalledWith("/de/login");
         expect(screen.getByTestId("authenticated")).toHaveTextContent("false");
-        expect(screen.getByTestId("refresh-state")).toHaveTextContent("failed");
     });
 
     it("keeps the user logged in when the refresh succeeds", async () => {
@@ -83,7 +81,6 @@ describe("AuthProvider", () => {
 
         expect(mockPush).not.toHaveBeenCalled();
         expect(screen.getByTestId("authenticated")).toHaveTextContent("true");
-        expect(screen.getByTestId("refresh-state")).toHaveTextContent("success");
     });
 
     it("goes to login when another tab broadcasts LOGOUT", async () => {

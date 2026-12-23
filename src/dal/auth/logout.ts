@@ -1,39 +1,42 @@
 import { getIronSession } from "@/lib/ironSession";
-import { cookies } from "next/headers";
-import { AuthConfig } from "./config";
-import { prisma } from "@/lib/db";
-import { revokedTokenData } from "./tokens/revocation";
+import { logSecurityAuditEntry } from "./audit";
+import { LogDebugLevel } from "./LogDebugLevel.enum";
+import { getRequestContext } from "./request";
+import { clearRefreshTokenCookie } from "./tokens/refreshToken";
+import { __unsecuredEndSession } from "./tokens/revocation";
 
-
-export const logout = async () => {
+/**
+ * Logs the user out of this browser: deletes the access token and the refresh token cookie and ends the session
+ * of the access token (its active refresh tokens are revoked as LOGOUT). The device stays known, so the next login
+ * on this browser reuses it.
+ *
+ * Also used by /api/auth/end-session for a stale cookie: then the session may already be ended or gone, and no audit
+ * entry is written. Never throws: a failure is logged, the cookies are deleted anyway.
+ */
+export const userLogout = async () => {
     try {
         const session = await getIronSession();
-        const { deviceId, sessionId } = session;
-        const userId = session.user?.id;
-        await session.destroy();
+        const { user, sessionId, deviceId } = session;
+        session.destroy();
 
-        const cookieList = await cookies();
-        cookieList.delete({ name: AuthConfig.refreshTokenCookie, path: '/api/auth/refresh' });
+        const { cookieList, ipAddress, agent } = await getRequestContext();
+        clearRefreshTokenCookie(cookieList);
 
-        if (!userId) {
+        if (!user || !sessionId) {
             return;
         }
-        // Only the current session and the current user's tokens on this device are affected.
-        // The device itself stays known, so the next login on this browser reuses it.
-        if (sessionId) {
-            await prisma.session.updateMany({
-                where: { id: sessionId, userId, valid: true },
-                data: { valid: false },
-            });
-        }
-        if (deviceId) {
-            await prisma.refreshToken.updateMany({
-                where: {
-                    deviceId,
-                    userId,
-                    status: "active",
-                },
-                data: revokedTokenData("LOGOUT"),
+        const ended = await __unsecuredEndSession(sessionId, "LOGOUT");
+        if (ended) {
+            await logSecurityAuditEntry({
+                action: "LOGOUT",
+                success: true,
+                debugLevel: LogDebugLevel.SUCCESS,
+                ipAddress,
+                userAgent: agent,
+                userId: user.id,
+                organisationId: user.organisationId,
+                deviceId,
+                details: "Logout: session ended, its refresh tokens revoked",
             });
         }
     } catch (error) {

@@ -1,4 +1,4 @@
-import { Login } from './index';
+import { userLogin } from './index';
 
 const { mockUserFindFirst, mockOrgFindFirst, mockDeviceFindUnique } = vi.hoisted(() => ({
     mockUserFindFirst: vi.fn(),
@@ -109,7 +109,7 @@ describe('Login – identifier routing', () => {
 
     it('queries user by email when identifier contains @', async () => {
         const email = 'testuser@example.com';
-        await Login({ ...baseFormData, identifier: email });
+        await userLogin({ ...baseFormData, identifier: email });
 
         expect(mockUserFindFirst).toHaveBeenCalledWith(expect.objectContaining({
             where: { email, organisationId: TEST_ORG_ID },
@@ -118,7 +118,7 @@ describe('Login – identifier routing', () => {
 
     it('queries user by username when identifier does not contain @', async () => {
         const username = 'testuser';
-        await Login({ ...baseFormData, identifier: username });
+        await userLogin({ ...baseFormData, identifier: username });
 
         expect(mockUserFindFirst).toHaveBeenCalledWith(expect.objectContaining({
             where: { username, organisationId: TEST_ORG_ID },
@@ -126,24 +126,24 @@ describe('Login – identifier routing', () => {
     });
 
     it('returns loginSuccessful: true for valid email login', async () => {
-        const result = await Login({ ...baseFormData, identifier: 'testuser@example.com' });
+        const result = await userLogin({ ...baseFormData, identifier: 'testuser@example.com' });
         expect(result).toEqual({ loginSuccessful: true });
     });
 
     it('returns loginSuccessful: true for valid username login', async () => {
-        const result = await Login({ ...baseFormData, identifier: 'testuser' });
+        const result = await userLogin({ ...baseFormData, identifier: 'testuser' });
         expect(result).toEqual({ loginSuccessful: true });
     });
 
     it('returns AuthenticationFailed when user not found by email', async () => {
         mockUserFindFirst.mockResolvedValue(null);
-        const result = await Login({ ...baseFormData, identifier: 'noone@example.com' });
+        const result = await userLogin({ ...baseFormData, identifier: 'noone@example.com' });
         expect(result).toEqual({ loginSuccessful: false, exceptionType: 'AuthenticationFailed' });
     });
 
     it('returns AuthenticationFailed when user not found by username', async () => {
         mockUserFindFirst.mockResolvedValue(null);
-        const result = await Login({ ...baseFormData, identifier: 'nonexistent' });
+        const result = await userLogin({ ...baseFormData, identifier: 'nonexistent' });
         expect(result).toEqual({ loginSuccessful: false, exceptionType: 'AuthenticationFailed' });
     });
 });

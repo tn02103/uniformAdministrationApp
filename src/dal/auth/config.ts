@@ -1,3 +1,4 @@
+import { AuthClientConfig } from "@/lib/auth/clientConfig";
 
 // ########## CONFIG ##########
 export const AuthConfig = {
@@ -16,11 +17,8 @@ export const AuthConfig = {
     },
     /** Max number of (organisation, user) entries kept in the device cookie */
     maxDeviceCookieAccounts: 10,
-    accessToken: {
-        age: 15 * 60,
-        refreshInterval: 5 * 60,
-        keepAliveCheckInterval: 60,
-    },
+    /** shared with the client, see AuthClientConfig */
+    accessToken: AuthClientConfig.accessToken,
     /**
      * Refresh-token rotation and reuse detection (#494). Constraints that keep client and server consistent:
      * - requestTimeoutMs > txTimeoutMs × (1 + txRetries)
@@ -29,13 +27,8 @@ export const AuthConfig = {
      * - maxAttemptsPerKey ≥ attempts of retryBackoffMs within keyRetryWindowSeconds (≈ 14)
      */
     refresh: {
-        // ----- client -----
-        /** AbortController timeout of one refresh attempt */
-        requestTimeoutMs: 15_000,
-        /** pause before the next attempt with the same key; the last value repeats */
-        retryBackoffMs: [1_000, 2_000, 5_000, 10_000, 30_000, 60_000],
-        /** pause after a 409 RETRY */
-        graceRetryDelayMs: 1_000,
+        // ----- client (requestTimeoutMs, retryBackoffMs, graceRetryDelayMs), see AuthClientConfig -----
+        ...AuthClientConfig.refresh,
         // ----- server -----
         /** a rotated token presented again without its key within this window gets 409 RETRY instead of a reuse decision */
         graceWindowSeconds: 10,

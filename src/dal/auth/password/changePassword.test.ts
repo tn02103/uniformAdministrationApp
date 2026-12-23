@@ -9,7 +9,7 @@ import { getMockUserAgent } from "../__testHelpers__/mockData";
 import { logSecurityAuditEntry } from "../audit";
 import { getIPAddress } from "../request";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
-import { changePassword } from "./changePassword";
+import { userChangePassword } from "./changePassword";
 
 const mockRateLimiterInstance = vi.hoisted(() => ({
     get: vi.fn().mockResolvedValue(null),
@@ -90,7 +90,7 @@ describe("changePassword", () => {
             prismaMock.user.update.mockResolvedValue({} as any);
             prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 0 } as any);
 
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(mockGenericSAValidator).toHaveBeenCalledWith(
                 expect.anything(),
@@ -102,7 +102,7 @@ describe("changePassword", () => {
         it("returns tooManyRequests error when rate limit is exhausted", async () => {
             mockRateLimiterInstance.get.mockResolvedValue({ remainingPoints: 0 });
 
-            const result = await changePassword(baseProps);
+            const result = await userChangePassword(baseProps);
 
             expect(result).toEqual({ error: { tooManyRequests: true } });
             expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
@@ -113,7 +113,7 @@ describe("changePassword", () => {
         it("throws when user is not found", async () => {
             prismaMock.user.findUnique.mockResolvedValue(null);
 
-            await expect(changePassword(baseProps)).rejects.toThrow("User not found");
+            await expect(userChangePassword(baseProps)).rejects.toThrow("User not found");
 
             expect(prismaMock.user.update).not.toHaveBeenCalled();
         });
@@ -123,7 +123,7 @@ describe("changePassword", () => {
         it("returns currentPassword formElement error when current password is wrong", async () => {
             mockBcryptCompare.mockResolvedValue(false as any);
 
-            const result = await changePassword(baseProps);
+            const result = await userChangePassword(baseProps);
 
             expect(result).toEqual({
                 error: {
@@ -137,7 +137,7 @@ describe("changePassword", () => {
         it("consumes rate limiter point on wrong password", async () => {
             mockBcryptCompare.mockResolvedValue(false as any);
 
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(mockRateLimiterInstance.consume).toHaveBeenCalledWith(mockUserId);
         });
@@ -145,7 +145,7 @@ describe("changePassword", () => {
         it("calls bcrypt.compare with the provided current password and stored hash", async () => {
             mockBcryptCompare.mockResolvedValue(false as any);
 
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(mockBcryptCompare).toHaveBeenCalledWith(
                 baseProps.currentPassword,
@@ -164,18 +164,18 @@ describe("changePassword", () => {
         });
 
         it("returns undefined on success", async () => {
-            const result = await changePassword(baseProps);
+            const result = await userChangePassword(baseProps);
             expect(result).toBeUndefined();
         });
 
         it("hashes the new password with salt rounds 12", async () => {
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(mockBcryptHash).toHaveBeenCalledWith(baseProps.newPassword, 12);
         });
 
         it("updates the user with the hashed new password", async () => {
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(prismaMock.user.update).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -188,7 +188,7 @@ describe("changePassword", () => {
         });
 
         it("always clears changePasswordOnLogin flag on success", async () => {
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(prismaMock.user.update).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -200,7 +200,7 @@ describe("changePassword", () => {
         });
 
         it("invalidates all other sessions of the user on success", async () => {
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(prismaMock.session.updateMany).toHaveBeenCalledWith({
                 where: {
@@ -215,7 +215,7 @@ describe("changePassword", () => {
         it("invalidates all sessions when no current sessionId is available", async () => {
             mockGetIronSession.mockResolvedValue({ sessionId: undefined } as any);
 
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(prismaMock.session.updateMany).toHaveBeenCalledWith({
                 where: {
@@ -227,7 +227,7 @@ describe("changePassword", () => {
         });
 
         it("revokes all refresh tokens for the user except the current session", async () => {
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(prismaMock.refreshToken.deleteMany).not.toHaveBeenCalled();
             expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
@@ -243,7 +243,7 @@ describe("changePassword", () => {
         it("revokes all refresh tokens when no current sessionId is available", async () => {
             mockGetIronSession.mockResolvedValue({ sessionId: undefined } as any);
 
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
                 where: { userId: mockUserId, status: "active" },
@@ -252,7 +252,7 @@ describe("changePassword", () => {
         });
 
         it("queries only the password field for the user", async () => {
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(prismaMock.user.findUnique).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -263,7 +263,7 @@ describe("changePassword", () => {
         });
 
         it("sends password changed email with type 'change' on success", async () => {
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(mockSendPasswordChangedEmail).toHaveBeenCalledWith(mockUserId, "change");
         });
@@ -272,7 +272,7 @@ describe("changePassword", () => {
     describe("audit logging", () => {
         it("logs a failed CHANGE_PASSWORD audit entry for invalid password", async () => {
             mockBcryptCompare.mockResolvedValue(false as any);
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(mockLogSecurityAuditEntry).toHaveBeenCalledTimes(1);
             expect(mockLogSecurityAuditEntry).toHaveBeenCalledWith({
@@ -288,7 +288,7 @@ describe("changePassword", () => {
 
         it("logs a failed CHANGE_PASSWORD audit entry when user is not found", async () => {
             prismaMock.user.findUnique.mockResolvedValue(null);
-            await expect(changePassword(baseProps)).rejects.toThrow("User not found");
+            await expect(userChangePassword(baseProps)).rejects.toThrow("User not found");
 
             expect(mockLogSecurityAuditEntry).toHaveBeenCalledTimes(1);
             expect(mockLogSecurityAuditEntry).toHaveBeenCalledWith({
@@ -304,7 +304,7 @@ describe("changePassword", () => {
 
         it("logs a successful CHANGE_PASSWORD audit entry", async () => {
             mockBcryptCompare.mockResolvedValue(true as any);
-            await changePassword(baseProps);
+            await userChangePassword(baseProps);
 
             expect(mockLogSecurityAuditEntry).toHaveBeenCalledTimes(1);
             expect(mockLogSecurityAuditEntry).toHaveBeenCalledWith({

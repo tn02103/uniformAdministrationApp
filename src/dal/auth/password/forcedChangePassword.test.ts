@@ -8,7 +8,7 @@ import { logSecurityAuditEntry } from "../audit";
 import { getIPAddress } from "../request";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { applyPasswordChange } from "./_applyPasswordChange";
-import { forcedChangePassword } from "./forcedChangePassword";
+import { userForcedChangePassword } from "./forcedChangePassword";
 
 const mockRateLimiterInstance = vi.hoisted(() => ({
     get: vi.fn().mockResolvedValue(null),
@@ -86,7 +86,7 @@ describe("forcedChangePassword", () => {
 
     describe("authentication guard", () => {
         it("delegates auth to genericSAValidator and opts in to run while a password change is required", async () => {
-            await forcedChangePassword(baseProps);
+            await userForcedChangePassword(baseProps);
 
             expect(mockGenericSAValidator).toHaveBeenCalledWith(
                 expect.anything(),
@@ -100,7 +100,7 @@ describe("forcedChangePassword", () => {
         it("rejects unauthenticated calls via genericSAValidator", async () => {
             mockGenericSAValidator.mockRejectedValue(new Error("Unauthorized"));
 
-            await expect(forcedChangePassword(baseProps)).rejects.toThrow("Unauthorized");
+            await expect(userForcedChangePassword(baseProps)).rejects.toThrow("Unauthorized");
             expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
         });
     });
@@ -109,13 +109,13 @@ describe("forcedChangePassword", () => {
         it("throws when user is not found in DB", async () => {
             prismaMock.user.findUnique.mockResolvedValue(null);
 
-            await expect(forcedChangePassword(baseProps)).rejects.toThrow("User not found");
+            await expect(userForcedChangePassword(baseProps)).rejects.toThrow("User not found");
 
             expect(mockApplyPasswordChange).not.toHaveBeenCalled();
         });
 
         it("queries only the changePasswordOnLogin field", async () => {
-            await forcedChangePassword(baseProps);
+            await userForcedChangePassword(baseProps);
 
             expect(prismaMock.user.findUnique).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -130,7 +130,7 @@ describe("forcedChangePassword", () => {
         it("throws when changePasswordOnLogin is false", async () => {
             prismaMock.user.findUnique.mockResolvedValue({ changePasswordOnLogin: false } as any);
 
-            await expect(forcedChangePassword(baseProps)).rejects.toThrow("Password change not required");
+            await expect(userForcedChangePassword(baseProps)).rejects.toThrow("Password change not required");
 
             expect(mockApplyPasswordChange).not.toHaveBeenCalled();
         });
@@ -138,7 +138,7 @@ describe("forcedChangePassword", () => {
         it("logs a WARNING audit entry when bypass is attempted", async () => {
             prismaMock.user.findUnique.mockResolvedValue({ changePasswordOnLogin: false } as any);
 
-            await expect(forcedChangePassword(baseProps)).rejects.toThrow();
+            await expect(userForcedChangePassword(baseProps)).rejects.toThrow();
 
             expect(mockLogSecurityAuditEntry).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -153,12 +153,12 @@ describe("forcedChangePassword", () => {
 
     describe("success path", () => {
         it("returns undefined on success", async () => {
-            const result = await forcedChangePassword(baseProps);
+            const result = await userForcedChangePassword(baseProps);
             expect(result).toBeUndefined();
         });
 
         it("calls applyPasswordChange with correct arguments", async () => {
-            await forcedChangePassword(baseProps);
+            await userForcedChangePassword(baseProps);
 
             expect(mockApplyPasswordChange).toHaveBeenCalledWith(
                 mockUserId,
@@ -182,7 +182,7 @@ describe("forcedChangePassword", () => {
             };
             mockGetIronSession.mockResolvedValue(sessionObj as any);
 
-            await forcedChangePassword(baseProps);
+            await userForcedChangePassword(baseProps);
 
             expect(sessionObj.user.changePasswordOnLogin).toBe(false);
             expect(mockSave).toHaveBeenCalled();
@@ -196,7 +196,7 @@ describe("forcedChangePassword", () => {
                 save: mockSave,
             } as any);
 
-            await forcedChangePassword(baseProps);
+            await userForcedChangePassword(baseProps);
 
             const applyOrder = mockApplyPasswordChange.mock.invocationCallOrder[0];
             const saveOrder = mockSave.mock.invocationCallOrder[0];
@@ -208,7 +208,7 @@ describe("forcedChangePassword", () => {
         it("returns tooManyRequests when rate limit is exhausted", async () => {
             mockRateLimiterInstance.get.mockResolvedValue({ remainingPoints: 0 });
 
-            const result = await forcedChangePassword(baseProps);
+            const result = await userForcedChangePassword(baseProps);
 
             expect(result).toEqual({ error: { tooManyRequests: true } });
             expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
@@ -216,7 +216,7 @@ describe("forcedChangePassword", () => {
         });
 
         it("consumes a rate-limit point on each call", async () => {
-            await forcedChangePassword(baseProps);
+            await userForcedChangePassword(baseProps);
 
             expect(mockRateLimiterInstance.consume).toHaveBeenCalledWith(mockUserId);
         });
@@ -224,7 +224,7 @@ describe("forcedChangePassword", () => {
         it("does not consume a rate-limit point when already exceeded", async () => {
             mockRateLimiterInstance.get.mockResolvedValue({ remainingPoints: 0 });
 
-            await forcedChangePassword(baseProps);
+            await userForcedChangePassword(baseProps);
 
             expect(mockRateLimiterInstance.consume).not.toHaveBeenCalled();
         });

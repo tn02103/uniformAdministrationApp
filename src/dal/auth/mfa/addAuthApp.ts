@@ -27,7 +27,7 @@ type AddAuthAppReturnType = SAReturnType<{
     url: string;
     appId: string;
 }>
-export const add = async (props: AddPropType): AddAuthAppReturnType => genericSAValidator(
+export const addTwoFactorApp = async (props: AddPropType): AddAuthAppReturnType => genericSAValidator(
     props.userId ? AuthRole.admin : AuthRole.user,
     props,
     addPropSchema,
@@ -116,7 +116,7 @@ const RemovedUnverifiedAuthAppSchema = z.object({
 });
 type RemovedUnverifiedAuthAppType = z.infer<typeof RemovedUnverifiedAuthAppSchema>;
 
-export const removeUnverified = async (props: RemovedUnverifiedAuthAppType) => genericSAValidator(
+export const removeUnverifiedTwoFactorApp = async (props: RemovedUnverifiedAuthAppType) => genericSAValidator(
     props.userId ? AuthRole.admin : AuthRole.user,
     props,
     RemovedUnverifiedAuthAppSchema,
@@ -141,7 +141,7 @@ type VerifyPropType = z.infer<typeof verifyPropSchema>;
 type VerifyReturnType = Promise<{
     success: true;
 } | { success: false; error: string }>;
-export const verify = async (props: VerifyPropType): VerifyReturnType => genericSAValidator(
+export const verifyTwoFactorAuthApp = async (props: VerifyPropType): VerifyReturnType => genericSAValidator(
     props.userId ? AuthRole.admin : AuthRole.user,
     props,
     verifyPropSchema,

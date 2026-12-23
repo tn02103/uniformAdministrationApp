@@ -25,8 +25,8 @@ import { AuthConfig } from '../config';
 import { sha256Hash } from '../crypto';
 import { LogDebugLevel } from '../LogDebugLevel.enum';
 import { __resetReuseAlertThrottleForTests } from './handleReuse';
-import { refreshToken as refreshAccessToken } from './refreshAccessToken';
-import { verifyIssuanceGate } from './verifyRefreshToken';
+import { refreshAccessToken } from './refreshAccessToken';
+import { verifyIssuanceGate } from './issuanceGate';
 
 // ===== REQUEST CONTEXT =====
 type Client = {
@@ -84,8 +84,8 @@ vi.mock('next/server', () => ({
 vi.mock('@/lib/email/refreshTokenReuseConfirmed', () => ({
     sendRefreshTokenReuseConfirmedEmail: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('./verifyRefreshToken', async (importOriginal) => {
-    const original = await importOriginal<typeof import('./verifyRefreshToken')>();
+vi.mock('./issuanceGate', async (importOriginal) => {
+    const original = await importOriginal<typeof import('./issuanceGate')>();
     return { verifyIssuanceGate: vi.fn(original.verifyIssuanceGate) };
 });
 

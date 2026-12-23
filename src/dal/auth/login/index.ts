@@ -30,10 +30,10 @@ export type LoginReturnType = { loginSuccessful: true } | {
 
 /**
  * Password step of the login. If a second factor is required, a login challenge is created and bound to the
- * browser by the httpOnly challenge cookie; the MFA step (`LoginMfa`) completes the login.
+ * browser by the httpOnly challenge cookie; the MFA step (`userLoginMfa`) completes the login.
  * No device and no session is created before the whole login succeeded.
  */
-export const Login = async (props: LoginPasswordFormType): Promise<LoginReturnType> => runLoginAction<LoginReturnType>({
+export const userLogin = async (props: LoginPasswordFormType): Promise<LoginReturnType> => runLoginAction<LoginReturnType>({
     action: "LOGIN_ATTEMPT",
     timingDelay: true,
     // a failed login must not keep the access token of a user previously logged in on this browser

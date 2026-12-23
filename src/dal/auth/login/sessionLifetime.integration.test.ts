@@ -23,7 +23,7 @@ import { staticData } from '../../../../vitest/setup-dal-integration';
 import { getHeaderGetMockImplementation, getMockUserAgent } from '../__testHelpers__/mockData';
 import { resolveLoginContext } from './device';
 import { handleSuccessfulLogin } from './handleSuccessfulLogin';
-import { Login } from './index';
+import { userLogin } from './index';
 import { resetUserLoginLimits } from './limits';
 import { cookies } from 'next/headers';
 
@@ -65,7 +65,7 @@ describe('Session lifetime fixed at login (#509)', () => {
     const admin = { id: staticData.ids.userIds[0], identifier: 'test4@test.com' }; // role 4
     const organisationId = staticData.organisationId;
 
-    const login = (identifier: string) => Login({ organisationId, identifier, password });
+    const login = (identifier: string) => userLogin({ organisationId, identifier, password });
     const currentSession = () => prisma.session.findUniqueOrThrow({ where: { id: ironSession.sessionId } });
     const currentRefreshToken = () => prisma.refreshToken.findFirstOrThrow({ where: { sessionId: ironSession.sessionId, status: 'active' } });
 

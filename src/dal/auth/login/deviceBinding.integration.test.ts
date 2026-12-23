@@ -20,10 +20,10 @@ import { getHeaderGetMockImplementation, getMockUserAgent, mockUserAgentVariants
 import { AuthConfig } from '../config';
 import { generateSecret, sha256Hash } from '../crypto';
 import { DeviceIdsCookie, DeviceIdsCookieAccount } from '../deviceCookie';
-import { logout } from '../logout';
-import { Login } from './index';
+import { userLogout } from '../logout';
+import { userLogin } from './index';
 import { resetUserLoginLimits } from './limits';
-import { LoginMfa } from './mfaStep';
+import { userLoginMfa } from './mfaStep';
 
 // ===== NEXT.JS MOCKS =====
 /** Cookie jar of the simulated browser */
@@ -68,7 +68,7 @@ describe('Device binding to (browser, user)', () => {
     const userB = { id: staticData.ids.userIds[2], identifier: 'test2@test.com' };
     const organisationId = staticData.organisationId;
 
-    const login = (identifier: string) => Login({ organisationId, identifier, password });
+    const login = (identifier: string) => userLogin({ organisationId, identifier, password });
 
     const getCookie = (): DeviceIdsCookie => JSON.parse(cookieJar.get(AuthConfig.deviceCookie)!);
     const getAccount = (userId: string): DeviceIdsCookieAccount | undefined => {
@@ -210,7 +210,7 @@ describe('Device binding to (browser, user)', () => {
         // so the test replaces it with the hash of a known code.
         const challenge = await prisma.loginChallenge.findFirstOrThrow({ where: { userId: userB.id, consumedAt: null, burnedAt: null }, orderBy: { createdAt: "desc" } });
         await prisma.loginChallenge.update({ where: { id: challenge.id }, data: { codeHash: sha256Hash("123456") } });
-        const mfaResult = await LoginMfa({ method: "email", code: "123456" });
+        const mfaResult = await userLoginMfa({ method: "email", code: "123456" });
         expect(mfaResult).toEqual({ loginSuccessful: true });
 
         const accountB = getAccount(userB.id)!;
@@ -359,7 +359,7 @@ describe('Device binding to (browser, user)', () => {
             save: vi.fn(),
             destroy: vi.fn(),
         };
-        await logout();
+        await userLogout();
 
         expect(ironSession.destroy).toHaveBeenCalled();
         expect((await prisma.session.findUniqueOrThrow({ where: { id: sessionB } })).valid).toBe(false);

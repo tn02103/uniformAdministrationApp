@@ -14,7 +14,7 @@ export type ResendLoginEmailCodeReturnType = { success: true } | ({ success: fal
  * TOTP to email. The new code replaces the old one; the attempts of the challenge are NOT reset.
  * Limited per challenge (`maxResends`) and per user (email sends).
  */
-export const ResendLoginEmailCode = async (): Promise<ResendLoginEmailCodeReturnType> => runLoginAction<ResendLoginEmailCodeReturnType>({
+export const resendLoginEmailCode = async (): Promise<ResendLoginEmailCodeReturnType> => runLoginAction<ResendLoginEmailCodeReturnType>({
     action: "LOGIN_MFA_RESEND_CODE",
     toResult: (failure) => ({ success: false, ...failure }),
 }, async ({ cookieList, ipAddress, agent, logData }) => {
