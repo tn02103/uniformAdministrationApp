@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { createHash } from "crypto";
+import { createHash, randomInt } from "crypto";
 import { Secret, TOTP } from "otpauth";
 import { expect } from "playwright/test";
 import german from "../../../public/locales/de";
@@ -19,6 +19,9 @@ const PASSWORD = process.env.TEST_USER_PASSWORD ?? "Test!234";
 const EMAIL_USER = "test1@test.com";
 /** TOTP MFA user */
 const TOTP_USER = "test2@test.com";
+
+// own client IP: the wrong codes count against the per-IP login limit, which the local IP shares with all tests and earlier runs
+test.use({ extraHTTPHeaders: { 'x-forwarded-for': `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}` } });
 
 // staticData is requested so the worker's organisation exists before the login page lists the organisations
 test.beforeEach(async ({ page, staticData }) => {
