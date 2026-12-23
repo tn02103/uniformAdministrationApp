@@ -1,18 +1,18 @@
 import { prisma } from "@/lib/db";
-import { createHash, randomInt } from "crypto";
+import { randomInt } from "crypto";
 import { Secret, TOTP } from "otpauth";
 import { expect } from "playwright/test";
 import german from "../../../public/locales/de";
+import { assignUniqueEmail, extractCode, MailpitClient } from "../../_playwrightConfig/helpers/mailpitClient";
 import { LoginPage } from "../../_playwrightConfig/pages/login.page";
 import { dataFixture } from "../../_playwrightConfig/setup";
 
-type Fixture = { loginPage: LoginPage };
+type Fixture = { loginPage: LoginPage; mailpit: MailpitClient };
 
 const test = dataFixture.extend<Fixture>({
     loginPage: ({ page }, use) => use(new LoginPage(page)),
+    mailpit: ({ }, use) => use(new MailpitClient()),
 });
-
-const sha256Hash = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
 
 const PASSWORD = process.env.TEST_USER_PASSWORD ?? "Test!234";
 /** email MFA user */
@@ -65,32 +65,39 @@ test.describe("Login with a second factor (#755)", () => {
         });
     });
 
-    test("email: wrong code shows an error, the correct code completes the login", async ({ page, loginPage, staticData }) => {
+    test("email: wrong code shows an error, the code from the email completes the login", async ({ page, loginPage, staticData, mailpit }) => {
         const userId = staticData.ids.userIds[3];
         await prisma.user.update({ where: { id: userId }, data: { twoFAEnabled: true } });
+        // unique address: the test finds its email in the inbox shared by all workers
+        const email = await assignUniqueEmail(userId);
         const devicesBefore = await prisma.device.count({ where: { userId } });
 
         await test.step("password step", async () => {
-            await loginPage.submitPassword(staticData.organisationId, EMAIL_USER, PASSWORD);
+            await loginPage.submitPassword(staticData.organisationId, email, PASSWORD);
             await expect(loginPage.alert_mfaInfo).toHaveText(german.login.info.emailCodeSent);
             await expect(loginPage.btn_resendCode).toBeVisible();
             // no device before the login is complete
             await expect.poll(() => prisma.device.count({ where: { userId } })).toBe(devicesBefore);
         });
 
-        // Only the hash of the email code is stored: the test replaces it with the hash of a known code
-        const challenge = await prisma.loginChallenge.findFirstOrThrow({ where: { userId, consumedAt: null, burnedAt: null } });
-        await prisma.loginChallenge.update({ where: { id: challenge.id }, data: { codeHash: sha256Hash("123456") } });
+        let code = "";
+
+        await test.step("the email contains the code", async () => {
+            const message = await mailpit.waitForMessage({ to: email, subject: german.emails.emailToken.subject });
+            code = extractCode(message);
+            expect(code).toMatch(/^\d{6}$/);
+        });
 
         await test.step("wrong code", async () => {
-            await loginPage.txt_code.fill("654321");
+            const wrongCode = ((Number(code) + 1) % 1_000_000).toString().padStart(6, "0");
+            await loginPage.txt_code.fill(wrongCode);
             await loginPage.btn_login.click();
             await expect(loginPage.alert_error).toHaveText(german.login.error.wrongCode);
             await expect(loginPage.txt_code).toHaveValue("");
         });
 
         await test.step("correct code", async () => {
-            await loginPage.txt_code.fill("123456");
+            await loginPage.txt_code.fill(code);
             await loginPage.btn_login.click();
             await expect(page).toHaveURL(/\/de\/(app|test\d+)\/cadet/);
             await expect.poll(() => prisma.device.count({ where: { userId } })).toBe(devicesBefore + 1);

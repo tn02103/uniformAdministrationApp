@@ -104,6 +104,15 @@ export function extractLink(message: MailpitMessageDetail, pattern: RegExp): str
     return link;
 }
 
+/** Returns the verification code of an email that shows it in an `EmailCodeBox`. */
+export function extractCode(message: MailpitMessageDetail): string {
+    const code = message.HTML.match(/data-testid="email-code"[^>]*>([^<]+)</)?.[1]?.trim();
+    if (!code) {
+        throw new Error(`No verification code in email '${message.Subject}'`);
+    }
+    return code;
+}
+
 /**
  * Gives the user an email address no other test uses, so the test can find its emails in the shared inbox.
  * `staticData.cleanup.user()` restores the original address.
