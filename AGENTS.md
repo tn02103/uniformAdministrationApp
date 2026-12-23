@@ -22,6 +22,7 @@ src/lib/          # Singletons: db.ts (prisma), ironSession.ts, AuthRoles.ts
 src/actions/      # LEGACY - do not add new code here
 prisma/           # schema.prisma, migrations/, seed.ts
 tests/            # Playwright E2E tests and shared test data
+drawIO/           # Architecture diagrams - read/edit only via the drawio skill (.github/skills/drawio)
 ```
 
 ## Legacy Code (never create new)

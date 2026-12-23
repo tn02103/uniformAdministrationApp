@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="plan-overview" name="Plan | Overview">
-        <mxGraphModel dx="2245" dy="4180" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="2600" math="0" shadow="0">
+        <mxGraphModel dx="3368" dy="4180" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="2600" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -199,7 +199,7 @@
         </mxGraphModel>
     </diagram>
     <diagram id="plan-login-pw" name="Plan | Login password">
-        <mxGraphModel dx="2290" dy="3798" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="2600" math="0" shadow="0">
+        <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="2400" pageHeight="2600" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -677,14 +677,14 @@
                 <mxCell id="dlI9F8Mos8HxKxOuvI01-1" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Order in implementation switched. Good since it may give away password for locked user.&amp;nbsp;&lt;br&gt;Does a dummy hash compare make sence here to?&amp;nbsp;" vertex="1">
                     <mxGeometry height="90" width="250" x="260" y="1450" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-login-pw-sub" parent="1" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=top;" value="Password step of the login (&lt;b&gt;Login()&lt;/b&gt;). The second factor: page &lt;b&gt;Plan | Login MFA&lt;/b&gt;. After a login, refresh: page &lt;b&gt;Plan | Refresh&lt;/b&gt;. Right: the shared sub-processes registerFailedAttempt and handleSuccessfulLogin. Orange dashed = not decided yet (proposal). Orange clouds = review comments." vertex="1">
+                <mxCell id="plan-login-pw-sub" parent="1" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=top;" value="Password step of the login (&lt;b&gt;userLogin()&lt;/b&gt;). The second factor: page &lt;b&gt;Plan | Login MFA&lt;/b&gt;. After a login, refresh: page &lt;b&gt;Plan | Refresh&lt;/b&gt;. Right: the shared sub-processes registerFailedAttempt and handleSuccessfulLogin. Orange dashed = not decided yet (proposal). Orange clouds = review comments." vertex="1">
                     <mxGeometry height="30" width="1400" x="40" y="10" as="geometry"/>
                 </mxCell>
             </root>
         </mxGraphModel>
     </diagram>
     <diagram id="plan-login-mfa" name="Plan | Login MFA">
-        <mxGraphModel dx="3320" dy="4338" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="2600" math="0" shadow="0">
+        <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="2400" pageHeight="2600" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -1027,27 +1027,27 @@
                 <mxCell id="plan-login-mfa-111" parent="1" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=top;" value="[#nnn] = ticket that implements the step.&lt;br&gt;Every failure returns a generic error to the client; the reason only goes to the audit log.&lt;br&gt;Audit rules: never log passwords, codes or tokens; never log identifiers of users that do not exist; rate-limit events are logged once when the limit is first reached, not per blocked request. Steps without an AUDIT tag write no audit entry." vertex="1">
                     <mxGeometry height="170" width="300" x="3250" y="622" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-login-mfa-sub" parent="1" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=top;" value="Second step of the login (&lt;b&gt;LoginMfa()&lt;/b&gt;), after the password step created the challenge: page &lt;b&gt;Plan | Login password&lt;/b&gt; (also registerFailedAttempt and handleSuccessfulLogin). Right: resendEmailCode(). Orange dashed = not decided yet (proposal)." vertex="1">
+                <mxCell id="plan-login-mfa-sub" parent="1" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=top;" value="Second step of the login (&lt;b&gt;userLoginMfa()&lt;/b&gt;), after the password step created the challenge: page &lt;b&gt;Plan | Login password&lt;/b&gt; (also registerFailedAttempt and handleSuccessfulLogin). Right: resendLoginEmailCode(). Orange dashed = not decided yet (proposal)." vertex="1">
                     <mxGeometry height="30" width="1400" x="40" y="10" as="geometry"/>
                 </mxCell>
             </root>
         </mxGraphModel>
     </diagram>
     <diagram id="plan-refresh" name="Plan | Refresh">
-        <mxGraphModel dx="4990" dy="3037" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3800" pageHeight="2200" math="0" shadow="0">
+        <mxGraphModel dx="4832" dy="3216" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3800" pageHeight="2200" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
                 <mxCell id="plan-refresh-fn-fs-handleIssueResult" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#0e8088;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#0e8088;fontSize=11;" value="ƒ handleIssueResult() · refreshAccessToken.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;after the transaction: what to answer&lt;/span&gt;" vertex="1">
                     <mxGeometry height="320" width="1880" x="30" y="2840" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-fs-createSuccessor" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#b46504;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#b46504;fontSize=11;" value="ƒ createSuccessorToken() · helper.tokens.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;shared by both&lt;/span&gt;" vertex="1">
+                <mxCell id="plan-refresh-fn-fs-createSuccessor" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#b46504;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#b46504;fontSize=11;" value="ƒ createSuccessorToken() · refresh/rotation.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;shared by both&lt;/span&gt;" vertex="1">
                     <mxGeometry height="300" width="580" x="530" y="2440" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-fs-reissueFn" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#b46504;strokeWidth=2;align=right;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#b46504;fontSize=11;spacingRight=8;" value="ƒ __unsecuredReissueRefreshToken() · helper.tokens.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;key retry after a lost response&lt;/span&gt;" vertex="1">
+                <mxCell id="plan-refresh-fn-fs-reissueFn" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#b46504;strokeWidth=2;align=right;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#b46504;fontSize=11;spacingRight=8;" value="ƒ __unsecuredReissueRefreshToken() · refresh/rotation.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;key retry after a lost response&lt;/span&gt;" vertex="1">
                     <mxGeometry height="560" width="580" x="1250" y="2070" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-fs-rotateFn" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#b46504;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#b46504;fontSize=11;" value="ƒ __unsecuredRotateRefreshToken() · helper.tokens.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;normal rotation&lt;/span&gt;" vertex="1">
+                <mxCell id="plan-refresh-fn-fs-rotateFn" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#b46504;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#b46504;fontSize=11;" value="ƒ __unsecuredRotateRefreshToken() · refresh/rotation.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;normal rotation&lt;/span&gt;" vertex="1">
                     <mxGeometry height="310" width="580" x="530" y="2070" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-refresh-fn-fs-finishRefresh" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#0e8088;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#0e8088;fontSize=11;" value="ƒ finishRefresh()&lt;br&gt;refreshAccessToken.ts" vertex="1">
@@ -1065,13 +1065,13 @@
                 <mxCell id="plan-refresh-fn-fs-handleTokenStatus" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#0e8088;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=740;fontStyle=1;fontColor=#0e8088;fontSize=11;shape=mxgraph.basic.polygon;polyCoords=[[0,0],[1,0],[1,0.3393],[0.3913,0.3393],[0.3913,1],[0,1]];polyline=0;" value="ƒ handleTokenStatus() · refreshAccessToken.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;revoked / replaced / expired: no new token&lt;/span&gt;" vertex="1">
                     <mxGeometry height="560" width="2070" x="-960" y="1000" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-fs-refreshToken" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#0e8088;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#0e8088;fontSize=11;" value="ƒ refreshToken() · refreshAccessToken.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;headers, IP limit, lookup by hash, device check&lt;/span&gt;" vertex="1">
+                <mxCell id="plan-refresh-fn-fs-refreshToken" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#0e8088;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#0e8088;fontSize=11;" value="ƒ refreshAccessToken() · refreshAccessToken.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;headers, IP limit, lookup by hash, device check (deviceMatchesToken)&lt;/span&gt;" vertex="1">
                     <mxGeometry height="800" width="1130" x="20" y="140" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-gate-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#2d7600;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#2d7600;fontSize=11;" value="ƒ verifyIssuanceGate() · verifyRefreshToken.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;issuance gate before every new token (rotation and re-issue); failures: endSession() → __unsecuredEndSession&lt;/span&gt;" vertex="1">
+                <mxCell id="plan-refresh-fn-gate-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#2d7600;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#2d7600;fontSize=11;" value="ƒ verifyIssuanceGate() · issuanceGate.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;issuance gate before every new token (rotation and re-issue); failures: endSession() → __unsecuredEndSession&lt;/span&gt;" vertex="1">
                     <mxGeometry height="530" width="1090" x="20" y="1280" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-gate-2" parent="1" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;fillColor=#e1d5e7;strokeColor=#9673a6;" value="&lt;font style=&quot;font-size:10px&quot; color=&quot;#2d7600&quot;&gt;&lt;b&gt;ƒ verifyIssuanceGate()&lt;/b&gt; · verifyRefreshToken.ts&lt;/font&gt;&lt;br&gt;&lt;b&gt;issuance gate&lt;/b&gt;: session, user, client family&lt;br&gt;(same checks and 401 responses as the main column)" vertex="1">
+                <mxCell id="plan-refresh-fn-gate-2" parent="1" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;fillColor=#e1d5e7;strokeColor=#9673a6;" value="&lt;font style=&quot;font-size:10px&quot; color=&quot;#2d7600&quot;&gt;&lt;b&gt;ƒ verifyIssuanceGate()&lt;/b&gt; · issuanceGate.ts&lt;/font&gt;&lt;br&gt;&lt;b&gt;issuance gate&lt;/b&gt;: session, user, client family&lt;br&gt;(same checks and 401 responses as the main column)" vertex="1">
                     <mxGeometry height="70" width="300" x="1290" y="1860" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-refresh-fn-gate-3" edge="1" parent="1" source="plan-refresh-fn-gate-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;" target="plan-refresh-fn-79" value="passed">
@@ -1134,7 +1134,7 @@
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-refresh-fn-16" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;fillColor=#f8cecc;strokeColor=#b85450;" value="clear cookies → 401 AuthenticationFailed" vertex="1">
-                    <mxGeometry height="50" width="250" x="400" y="630" as="geometry"/>
+                    <mxGeometry height="50" width="250" x="400" y="635" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-refresh-fn-17" edge="1" parent="1" source="plan-refresh-fn-14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#b85450;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="plan-refresh-fn-16" value="no">
                     <mxGeometry relative="1" as="geometry"/>
@@ -1152,7 +1152,7 @@
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-refresh-fn-22" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;fillColor=#f8cecc;strokeColor=#b85450;" value="401 AuthenticationFailed" vertex="1">
-                    <mxGeometry height="50" width="250" x="400" y="820" as="geometry"/>
+                    <mxGeometry height="50" width="250" x="400" y="825" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-refresh-fn-23" edge="1" parent="1" source="plan-refresh-fn-20" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#b85450;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="plan-refresh-fn-22" value="no">
                     <mxGeometry relative="1" as="geometry"/>
@@ -1228,7 +1228,7 @@
                 <mxCell id="plan-refresh-fn-49" edge="1" parent="1" source="plan-refresh-fn-46" style="endArrow=none;html=1;dashed=1;dashPattern=2 2;strokeColor=#999999;" target="plan-refresh-fn-48" value="">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-50" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#6c8ebf;strokeWidth=2;align=right;verticalAlign=bottom;spacingLeft=8;fontStyle=1;fontColor=#6c8ebf;spacingRight=8;spacingBottom=4;" value="Serializable transaction [#494] (cookie NOT set inside)&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#b46504&quot;&gt;&lt;b&gt;ƒ runRotation() → runSerializableTransaction()&lt;/b&gt; · helper.tokens.ts&lt;/font&gt;" vertex="1">
+                <mxCell id="plan-refresh-fn-50" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#6c8ebf;strokeWidth=2;align=right;verticalAlign=bottom;spacingLeft=8;fontStyle=1;fontColor=#6c8ebf;spacingRight=8;spacingBottom=4;" value="Serializable transaction [#494] (cookie NOT set inside)&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#b46504&quot;&gt;&lt;b&gt;ƒ runRotation() → runSerializableTransaction()&lt;/b&gt; · refresh/rotation.ts → transaction.ts&lt;/font&gt;" vertex="1">
                     <mxGeometry height="750" width="1380" x="490" y="2030" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-refresh-fn-51" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;UPDATE&lt;/b&gt; token → &lt;b&gt;rotated&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#666666&quot;&gt;usedAt = DB now(), IP, user agent, key hash, attempt&lt;/font&gt;" vertex="1">
@@ -1240,10 +1240,10 @@
                 <mxCell id="plan-refresh-fn-53" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="result.outcome?" vertex="1">
                     <mxGeometry height="90" width="300" x="770" y="2920" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-55" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;font style=&quot;font-size:10px&quot; color=&quot;#b46504&quot;&gt;&lt;b&gt;ƒ runSerializableTransaction()&lt;/b&gt; · helper.tokens.ts&lt;/font&gt;&lt;br&gt;retry the transaction (txRetries = 1)" vertex="1">
+                <mxCell id="plan-refresh-fn-55" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;font style=&quot;font-size:10px&quot; color=&quot;#b46504&quot;&gt;&lt;b&gt;ƒ runSerializableTransaction()&lt;/b&gt; · transaction.ts&lt;/font&gt;&lt;br&gt;retry the transaction (txRetries = 1)" vertex="1">
                     <mxGeometry height="60" width="250" x="20" y="2380" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-58" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;fillColor=#f8cecc;strokeColor=#b85450;" value="503 – client retries with the same key&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#0e8088&quot;&gt;&lt;b&gt;ƒ refreshToken()&lt;/b&gt;&lt;/font&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#0e8088&quot;&gt; catch → refuse()&lt;/font&gt;" vertex="1">
+                <mxCell id="plan-refresh-fn-58" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;fillColor=#f8cecc;strokeColor=#b85450;" value="503 – client retries with the same key&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#0e8088&quot;&gt;&lt;b&gt;ƒ refreshAccessToken()&lt;/b&gt;&lt;/font&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#0e8088&quot;&gt; catch → refuse()&lt;/font&gt;" vertex="1">
                     <mxGeometry height="60" width="250" x="-290" y="2380" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-refresh-fn-59" edge="1" parent="1" source="plan-refresh-fn-55" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#b85450;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" target="plan-refresh-fn-58" value="still failing">
@@ -1255,7 +1255,7 @@
                 <mxCell id="plan-refresh-fn-61" edge="1" parent="1" source="plan-refresh-fn-58" style="endArrow=none;html=1;dashed=1;dashPattern=2 2;strokeColor=#999999;" target="plan-refresh-fn-60" value="">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-62" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;font style=&quot;font-size:10px&quot; color=&quot;#b46504&quot;&gt;&lt;b&gt;ƒ setRefreshTokenCookie()&lt;/b&gt; · helper.tokens.ts&lt;/font&gt;&lt;br&gt;set refresh cookie" vertex="1">
+                <mxCell id="plan-refresh-fn-62" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;font style=&quot;font-size:10px&quot; color=&quot;#b46504&quot;&gt;&lt;b&gt;ƒ setRefreshTokenCookie()&lt;/b&gt; · tokens/refreshToken.ts&lt;/font&gt;&lt;br&gt;set refresh cookie" vertex="1">
                     <mxGeometry height="60" width="300" x="770" y="3300" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-refresh-fn-63" edge="1" parent="1" source="plan-refresh-fn-53" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;" target="plan-refresh-fn-62" value="issued">
@@ -1555,13 +1555,13 @@
                 <mxCell id="plan-refresh-fn-fs-legend-0" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#0e8088;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#0e8088;fontSize=11;align=center;verticalAlign=middle;spacingLeft=0;" value="ƒ function() · refreshAccessToken.ts" vertex="1">
                     <mxGeometry height="30" width="300" x="3830" y="750" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-fs-legend-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#2d7600;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#2d7600;fontSize=11;align=center;verticalAlign=middle;spacingLeft=0;" value="ƒ function() · verifyRefreshToken.ts" vertex="1">
+                <mxCell id="plan-refresh-fn-fs-legend-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#2d7600;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#2d7600;fontSize=11;align=center;verticalAlign=middle;spacingLeft=0;" value="ƒ function() · issuanceGate.ts" vertex="1">
                     <mxGeometry height="30" width="300" x="3830" y="790" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-refresh-fn-fs-legend-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#a50040;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#a50040;fontSize=11;align=center;verticalAlign=middle;spacingLeft=0;" value="ƒ function() · handleReuse.ts" vertex="1">
                     <mxGeometry height="30" width="300" x="3830" y="830" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-fs-legend-3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#b46504;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#b46504;fontSize=11;align=center;verticalAlign=middle;spacingLeft=0;" value="ƒ function() · helper.tokens.ts" vertex="1">
+                <mxCell id="plan-refresh-fn-fs-legend-3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#b46504;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#b46504;fontSize=11;align=center;verticalAlign=middle;spacingLeft=0;" value="ƒ function() · rotation.ts, transaction.ts, tokens/*" vertex="1">
                     <mxGeometry height="30" width="300" x="3830" y="870" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-refresh-fn-fs-legend-t" parent="1" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=top;" value="&lt;b&gt;Dotted frame&lt;/b&gt; = the steps written in that function&#39;s body (callees have their own frame).&lt;br&gt;&lt;b&gt;ƒ name()&lt;/b&gt; line in a shape = this step is one call into that function; colour = file, grey = lib/email.&lt;br&gt;Failure boxes and their audit entries are written by refuse() in the function that owns the decision before them." vertex="1">
@@ -1696,7 +1696,7 @@
                 <mxCell id="plan-refresh-fn-rx-22" edge="1" parent="1" source="plan-refresh-fn-ir-503" style="endArrow=none;html=1;dashed=1;dashPattern=2 2;strokeColor=#999999;" target="plan-refresh-fn-ir-503a" value="">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-refresh-fn-fr-2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;font style=&quot;font-size:10px&quot; color=&quot;#b46504&quot;&gt;&lt;b&gt;ƒ issueNewAccessToken()&lt;/b&gt; · helper.tokens.ts&lt;/font&gt;&lt;br&gt;new access token (iron-session)" vertex="1">
+                <mxCell id="plan-refresh-fn-fr-2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;font style=&quot;font-size:10px&quot; color=&quot;#b46504&quot;&gt;&lt;b&gt;ƒ issueNewAccessToken()&lt;/b&gt; · tokens/accessToken.ts&lt;/font&gt;&lt;br&gt;new access token (iron-session)" vertex="1">
                     <mxGeometry height="60" width="300" x="770" y="3420" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-refresh-fn-fr-3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Session.lastUsedAt = now" vertex="1">
@@ -1743,7 +1743,7 @@
         </mxGraphModel>
     </diagram>
     <diagram id="plan-token-states" name="Plan | Refresh token states">
-        <mxGraphModel dx="2710" dy="2918" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="1500" math="0" shadow="0">
+        <mxGraphModel dx="2148" dy="2972" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="1500" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -1892,7 +1892,7 @@
         </mxGraphModel>
     </diagram>
     <diagram id="plan-refresh-client" name="Plan | Refresh client">
-        <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="2400" pageHeight="1900" math="0" shadow="0">
+        <mxGraphModel dx="4781" dy="5177" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="1900" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -2207,7 +2207,7 @@
         </mxGraphModel>
     </diagram>
     <diagram id="plan-refresh-scenarios" name="Plan | Refresh scenarios">
-        <mxGraphModel dx="2767" dy="1448" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2200" pageHeight="2700" math="0" shadow="0">
+        <mxGraphModel dx="2792" dy="2605" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2200" pageHeight="2700" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
