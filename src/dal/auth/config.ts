@@ -47,6 +47,11 @@ export const AuthConfig = {
         txTimeoutMs: 5_000,
         /** retries of the rotation transaction on a serialization failure (P2034) */
         txRetries: 1,
+        /**
+         * Developer email on confirmed reuse: once per family, and at most this many per hour (rate limiter, consumed when sent).
+         * A suppressed email is noted in the CRITICAL audit entry.
+         */
+        reuseAlertThrottle: { perUserPerHour: 1, totalPerHour: 10 },
     },
     accessTokenAgeMinutes: 15,
     /**

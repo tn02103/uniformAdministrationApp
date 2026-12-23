@@ -4,12 +4,14 @@
 import { AuthConfig } from "@/dal/auth/config";
 import {
     __resetRefreshStateForTests,
+    announceLoginSuccess,
     AUTH_CHANNEL_NAME,
     AuthChannelMessage,
     getLastSuccess,
     LAST_SUCCESS_STORAGE_KEY,
     REFRESH_LOCK_NAME,
     refreshTokens,
+    runWithRefreshStopped,
     setLastSuccess,
 } from "./refreshTokens";
 
@@ -29,7 +31,20 @@ let otherTabMessages: AuthChannelMessage[];
 /** BroadcastChannel delivers asynchronously */
 const flushChannel = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
 
-const lockRequest = vi.fn((_name: string, callback: () => Promise<unknown>) => callback());
+/** Web Lock mock: callbacks run one after another, like the real exclusive lock */
+let lockTail: Promise<unknown> = Promise.resolve();
+/** "released" after each lock callback settled */
+let lockEvents: string[] = [];
+const lockRequest = vi.fn((_name: string, callback: () => Promise<unknown>) => {
+    const run = lockTail.then(() => callback()).finally(() => lockEvents.push("released"));
+    lockTail = run.catch(() => undefined);
+    return run;
+});
+const setOnline = (online: boolean) => Object.defineProperty(navigator, "onLine", { value: online, configurable: true });
+/** a fetch that only ends when its signal is aborted */
+const hangingFetch = (_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+});
 
 describe("refreshTokens", () => {
     beforeEach(() => {
@@ -39,6 +54,9 @@ describe("refreshTokens", () => {
         mockFetch.mockReset();
         global.fetch = mockFetch;
         lockRequest.mockClear();
+        lockTail = Promise.resolve();
+        lockEvents = [];
+        setOnline(true);
         Object.defineProperty(navigator, "locks", { value: { request: lockRequest }, configurable: true });
         otherTabMessages = [];
         otherTab = new BroadcastChannel(AUTH_CHANNEL_NAME);
@@ -217,6 +235,108 @@ describe("refreshTokens", () => {
             expect(stored).not.toContain(key);
             await vi.advanceTimersByTimeAsync(AuthConfig.refresh.retryBackoffMs[0]);
             await result;
+        });
+    });
+
+    describe("offline", () => {
+        beforeEach(() => {
+            vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        });
+
+        it("waits for the online event instead of backing off, then continues with the same key, attempt + 1", async () => {
+            setOnline(false);
+            mockFetch
+                .mockRejectedValueOnce(new TypeError("network down"))
+                .mockResolvedValueOnce(respond(200));
+
+            const result = refreshTokens();
+            await vi.advanceTimersByTimeAsync(AuthConfig.refresh.retryBackoffMs.at(-1)! * 3);
+            expect(mockFetch).toHaveBeenCalledTimes(1);
+
+            setOnline(true);
+            window.dispatchEvent(new Event("online"));
+            await vi.advanceTimersByTimeAsync(0);
+
+            await expect(result).resolves.toBe("refreshed");
+            expect(fetchCalls().map(c => c.attempt)).toEqual([1, 2]);
+            expect(fetchCalls()[1].key).toBe(fetchCalls()[0].key);
+        });
+
+        it("uses the normal backoff while navigator.onLine is true", async () => {
+            mockFetch.mockRejectedValueOnce(new TypeError("network down")).mockResolvedValueOnce(respond(200));
+
+            const result = refreshTokens();
+            await vi.advanceTimersByTimeAsync(AuthConfig.refresh.retryBackoffMs[0] - 1);
+            expect(mockFetch).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(1);
+
+            await expect(result).resolves.toBe("refreshed");
+        });
+    });
+
+    describe("logout: stop flag and refresh lock", () => {
+        beforeEach(() => {
+            vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        });
+
+        it("ends a running owner loop at once (backoff wait aborted), then runs the logout inside the lock", async () => {
+            mockFetch.mockResolvedValue(respond(503));
+            const refresh = refreshTokens();
+            await vi.advanceTimersByTimeAsync(0);
+
+            const logout = runWithRefreshStopped(async () => { lockEvents.push("logout"); });
+            await vi.advanceTimersByTimeAsync(0);
+
+            await expect(refresh).resolves.toBe("stopped");
+            await logout;
+            // the refresh released the lock before the logout ran in it
+            expect(lockEvents).toEqual(["released", "logout", "released"]);
+            expect(mockFetch).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(20); // BroadcastChannel delivery
+            expect(otherTabMessages).toContainEqual({ type: "STOP_REFRESH" });
+        });
+
+        it("aborts a running request", async () => {
+            mockFetch.mockImplementation(hangingFetch);
+            const refresh = refreshTokens();
+            await vi.advanceTimersByTimeAsync(0);
+
+            await runWithRefreshStopped(async () => undefined);
+
+            await expect(refresh).resolves.toBe("stopped");
+            expect((fetchCalls()[0].init.signal as AbortSignal).aborted).toBe(true);
+        });
+
+        it("starts no new refresh after the logout until a login resumes it", async () => {
+            mockFetch.mockResolvedValue(respond(200));
+            await runWithRefreshStopped(async () => undefined);
+
+            await expect(refreshTokens({ force: true })).resolves.toBe("stopped");
+            expect(mockFetch).not.toHaveBeenCalled();
+
+            announceLoginSuccess("/de/app/cadet");
+            await expect(refreshTokens({ force: true })).resolves.toBe("refreshed");
+        });
+
+        it("stops on STOP_REFRESH from another tab", async () => {
+            mockFetch.mockImplementation(hangingFetch);
+            const refresh = refreshTokens();
+            await vi.advanceTimersByTimeAsync(0);
+
+            otherTab.postMessage({ type: "STOP_REFRESH" });
+            await vi.advanceTimersByTimeAsync(20);
+
+            await expect(refresh).resolves.toBe("stopped");
+        });
+
+        it("resumes the refresh in every tab when the logout fails", async () => {
+            mockFetch.mockResolvedValue(respond(200));
+
+            await expect(runWithRefreshStopped(async () => { throw new Error("logout failed"); })).rejects.toThrow("logout failed");
+
+            await vi.advanceTimersByTimeAsync(20);
+            expect(otherTabMessages).toContainEqual({ type: "RESUME_REFRESH" });
+            await expect(refreshTokens({ force: true })).resolves.toBe("refreshed");
         });
     });
 

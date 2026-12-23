@@ -205,7 +205,12 @@ type TokenChainData = {
     tokenFamilyId: string;
 };
 
-/** Re-reads Session.valid inside the transaction: a logout between the issuance gate and the commit wins. */
+/**
+ * Re-reads Session.valid inside the transaction: a session ended (logout, lockout, password change, …) before this read wins.
+ * Those writers run at READ COMMITTED, so Serializable does not cover one that commits after this read: the rotation
+ * still commits and its new token stays `active` in an invalid session. That token is harmless: the issuance gate and
+ * `genericSAValidator` both require Session.valid.
+ */
 const createSuccessorToken = async (tx: DbTransactionClient, props: {
     token: TokenChainData;
     rotatedFromTokenId: string;

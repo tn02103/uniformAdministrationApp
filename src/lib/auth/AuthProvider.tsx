@@ -5,7 +5,7 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { mutate } from "swr";
 import { userLogout } from "@/dal/auth";
 import { AuthConfig } from "@/dal/auth/config";
-import { announceLoginSuccess, announceLogout, getLastSuccess, refreshTokens, subscribeAuthChannel } from "./refreshTokens";
+import { announceLoginSuccess, announceLogout, getLastSuccess, refreshTokens, runWithRefreshStopped, subscribeAuthChannel } from "./refreshTokens";
 
 interface AuthState {
     lastAccessTokenRefresh: {
@@ -103,6 +103,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             switch (outcome) {
                 case "refreshed":
                     return { ...prev, isRefreshing: false, lastAccessTokenRefresh: { lastSuccess: now, lastTry: now, state: "success" } };
+                case "stopped":
+                    // a logout is running: it updates the state itself
+                    return { ...prev, isRefreshing: false };
                 case "skipped":
                     return { ...prev, isRefreshing: false, lastAccessTokenRefresh: { ...prev.lastAccessTokenRefresh, lastSuccess: getLastSuccess() } };
                 case "loggedOut":
@@ -140,8 +143,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         };
     }, [isProtectedRoute, authState.isAuthenticated, refreshToken]);
 
+    // stops the refresh in every tab and runs inside the refresh lock: a refresh that is still running cannot
+    // set the cookies again or broadcast TOKEN_REFRESHED after LOGOUT (#494)
     const logout = useCallback(async () => {
-        await userLogout().then(() => {
+        await runWithRefreshStopped(async () => {
+            await userLogout();
             setAuthState(prev => ({ ...prev, isAuthenticated: false }));
             announceLogout();
             mutate(() => true, null);

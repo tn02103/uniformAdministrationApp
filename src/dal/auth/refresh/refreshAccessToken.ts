@@ -1,5 +1,3 @@
-"use server";
-
 import { AuthenticationExceptionData } from "@/errors/Authentication";
 import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
@@ -23,7 +21,7 @@ import {
 } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLeve.enum";
 import { createRateLimiter } from "../rateLimiter";
-import { escalateSuspectedReuse, handleRefreshTokenReuse, SuccessorState } from "./handleReuse";
+import { escalateSuspectedReuse, handleRefreshTokenReuse, isReuseRevokedReason, SuccessorState } from "./handleReuse";
 import { dbRefreshTokenArgs, RefreshContext, RefreshRefusal, RefreshResponse, unauthorized } from "./types";
 import { verifyIssuanceGate } from "./verifyRefreshToken";
 
@@ -216,6 +214,13 @@ const handleRotatedToken = async (ctx: RefreshContext, depth: number): Promise<R
     }
     const successor = await findCurrentSuccessor(token.id);
     if (!successor || successor.status !== "active" || successor.usedAt) {
+        if (successor?.status === "revoked" && successor.revokedReason && !isReuseRevokedReason(successor.revokedReason)) {
+            // the session ended (logout, password change, lock, ...) while this client still retried its key:
+            // the key proves the request comes from the client that rotated the token, nothing left to revoke
+            return refuse(ctx.logData, unauthorized(LogDebugLevel.INFO,
+                `Key retry: successor already revoked (${successor.revokedReason}), late key retry after a session end. Nothing revoked, no reuse`
+            ));
+        }
         return refuse(ctx.logData, await handleRefreshTokenReuse({ ctx, successor }));
     }
     if (secondsSinceRotation > keyRetryWindowSeconds || attempt > maxAttemptsPerKey) {
@@ -297,7 +302,7 @@ const findCurrentSuccessor = async (tokenId: string): Promise<SuccessorState | n
     for (let i = 0; i <= AuthConfig.refresh.maxAttemptsPerKey; i++) {
         const successor = await prisma.refreshToken.findUnique({
             where: { rotatedFromTokenId: currentId },
-            select: { id: true, status: true, usedAt: true },
+            select: { id: true, status: true, usedAt: true, revokedReason: true },
         });
         if (!successor || successor.status !== "replaced") {
             return successor;

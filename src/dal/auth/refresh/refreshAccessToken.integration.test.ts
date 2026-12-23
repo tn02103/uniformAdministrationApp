@@ -23,6 +23,7 @@ import { authMockData, getMockUserAgent, mockUserAgentVariants } from '../__test
 import { AuthConfig } from '../config';
 import { sha256Hex } from '../helper.tokens';
 import { LogDebugLevel } from '../LogDebugLeve.enum';
+import { __resetReuseAlertThrottleForTests } from './handleReuse';
 import { refreshToken as refreshAccessToken } from './refreshAccessToken';
 import { verifyIssuanceGate } from './verifyRefreshToken';
 
@@ -160,6 +161,7 @@ describe('refreshAccessToken (#494)', () => {
 
     beforeEach(async () => {
         vi.clearAllMocks();
+        await __resetReuseAlertThrottleForTests(userId);
         await prisma.auditLog.deleteMany({ where: { userId, action: 'REFRESH_ACCESS_TOKEN' } });
         mockGetIronSession.mockResolvedValue({
             user: undefined,
@@ -563,6 +565,42 @@ describe('refreshAccessToken (#494)', () => {
     });
 
     // =========================================================================
+    describe('developer email throttle', () => {
+        /** Rotates a token of a second family in the same session and marks its successor as used (confirmed reuse on the key retry) */
+        const prepareConfirmedReuse = async (plaintext: string) => {
+            const client = newClient({ refreshToken: plaintext });
+            await rotateOnce({ ...client }); // response "lost"
+            const successor = await prisma.refreshToken.findFirstOrThrow({ where: { rotatedFrom: { token: sha256Hex(plaintext) } } });
+            await prisma.refreshToken.update({ where: { id: successor.id }, data: { status: 'rotated', usedAt: new Date() } });
+            return { ...client, attempt: 2 };
+        };
+
+        it('sends at most one developer email per user and hour: the second detection is noted in the CRITICAL audit', async () => {
+            const tB = crypto.randomBytes(64).toString('base64url');
+            await prisma.refreshToken.create({
+                data: {
+                    userId, deviceId, sessionId,
+                    token: sha256Hex(tB),
+                    endOfLife: dayjs().add(7, 'days').toDate(),
+                    issuerIpAddress: authMockData.ipAddress,
+                    tokenFamilyId: randomUUID(),
+                    status: 'active',
+                },
+            });
+            const retryA = await prepareConfirmedReuse(t0);
+            const retryB = await prepareConfirmedReuse(tB);
+
+            expect((await send(retryA)).status).toBe(401);
+            expect(mockSendReuseEmail).toHaveBeenCalledTimes(1);
+            expect((await lastAudit())?.details).not.toContain('throttled');
+
+            expect((await send(retryB)).status).toBe(401);
+            expect(mockSendReuseEmail).toHaveBeenCalledTimes(1);
+            expect(await lastAudit()).toMatchObject({ debugLevel: LogDebugLevel.CRITICAL, details: expect.stringContaining('Developer email throttled') });
+        });
+    });
+
+    // =========================================================================
     describe('key retry', () => {
         it('re-issues after a lost response: successor replaced, new token from the successor, attempt recorded', async () => {
             const client = newClient();
@@ -631,6 +669,34 @@ describe('refreshAccessToken (#494)', () => {
 
             expect(result.status).toBe(401);
             expect((await findToken(t1)).status).toBe('active');
+        });
+
+        it.each(['LOGOUT', 'PASSWORD_CHANGE', 'SESSION_EXPIRED'] as const)(
+            'answers a plain 401 when the session ended meanwhile (successor revoked as %s): no reuse, nothing else revoked',
+            async (revokedReason) => {
+                const client = newClient();
+                const t1 = await rotateOnce({ ...client }); // response lost
+                await prisma.refreshToken.update({ where: { token: sha256Hex(t1) }, data: { status: 'revoked', revokedReason, revokedAt: new Date() } });
+                await prisma.session.update({ where: { id: sessionId }, data: { valid: false } });
+
+                const result = await send({ ...client, attempt: 2 });
+
+                expect(result.status).toBe(401);
+                expect(await lastAudit()).toMatchObject({ debugLevel: LogDebugLevel.INFO, details: expect.stringContaining(`successor already revoked (${revokedReason})`) });
+                expect((await familyTokens()).map(t => [t.status, t.revokedReason])).toEqual([['rotated', null], ['revoked', revokedReason]]);
+                expect(mockSendReuseEmail).not.toHaveBeenCalled();
+            },
+        );
+
+        it('a successor revoked by the reuse detection still goes to the reuse decision', async () => {
+            const client = newClient();
+            const t1 = await rotateOnce({ ...client });
+            await prisma.refreshToken.update({ where: { token: sha256Hex(t1) }, data: { status: 'revoked', revokedReason: 'REUSE_SUSPECTED', revokedAt: new Date() } });
+
+            const result = await send({ ...client, attempt: 2 });
+
+            expect(result.status).toBe(401);
+            expect(await lastAudit()).toMatchObject({ debugLevel: LogDebugLevel.WARNING, details: expect.stringContaining('suspected') });
         });
 
         it('confirms reuse when the successor was already used although the key matches', async () => {
