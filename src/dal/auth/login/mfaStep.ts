@@ -6,13 +6,14 @@ import { cookies, headers } from "next/headers";
 import { userAgent } from "next/server";
 import { setTimeout } from "timers/promises";
 import { AuthConfig } from "../config";
-import { getIPAddress, logSecurityAuditEntry, sha256HashMatches, UserAgent } from "../helper";
+import { sha256HashMatches } from "../crypto";
+import { getIPAddress, logSecurityAuditEntry, UserAgent } from "../helper";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { __unsecuredVerifyLoginTotp } from "../mfa/verify";
-import { ChallengeClosedException, deleteChallengeCookie, LoadedLoginChallenge, loadOpenChallenge, openChallengeWhere } from "./challenge";
+import { burnChallenges, ChallengeClosedException, deleteChallengeCookie, LoadedLoginChallenge, loadOpenChallenge, notClosedChallengeWhere, openChallengeWhere } from "./challenge";
 import { resolveLoginContext } from "./device";
 import { handleSuccessfulLogin } from "./handleSuccessfulLogin";
-import { consumeIpLimit, isIpLimitReached, isUserFailureLimitReached } from "./limits";
+import { IpPenalty, isUserFailureLimitReached, loginIpLimit } from "./limits";
 import { registerFailedAttempt } from "./registerFailedAttempt";
 
 export type LoginMfaReturnType = { loginSuccessful: true } | {
@@ -39,19 +40,19 @@ export const LoginMfa = async (props: LoginMfaFormType): Promise<LoginMfaReturnT
         const agent: UserAgent = userAgent({ headers: headerList });
         const logData: AuthenticationExceptionData = { ipAddress, userAgent: agent };
 
-        if (await isIpLimitReached(ipAddress)) {
+        if (await loginIpLimit.isReached(ipAddress)) {
             throw new AuthenticationException("Too many requests from this IP address", "TooManyRequests", LogDebugLevel.WARNING, logData);
         }
 
         const parsed = LoginMfaFormSchema.safeParse(props);
         if (!parsed.success) {
-            await consumeIpLimit(ipAddress, 2, agent);
+            await loginIpLimit.consume(ipAddress, IpPenalty.invalidInput, agent);
             throw new AuthenticationException("MFA props could not be passed via zod schema", "UnknownError", LogDebugLevel.CRITICAL, logData);
         }
         const { method, code } = parsed.data;
 
         const challenge = await loadOpenChallenge(cookieList, logData).catch(async (e) => {
-            await consumeIpLimit(ipAddress, 1, agent);
+            await loginIpLimit.consume(ipAddress, IpPenalty.failedAttempt, agent);
             throw e;
         });
         const { user } = challenge;
@@ -92,8 +93,7 @@ export const LoginMfa = async (props: LoginMfaFormType): Promise<LoginMfaReturnT
                 const consumed = await client.loginChallenge.updateMany({
                     where: {
                         id: challenge.id,
-                        consumedAt: null,
-                        burnedAt: null,
+                        ...notClosedChallengeWhere,
                         expiresAt: { gt: new Date() },
                         // the attempt of this request is already counted
                         attempts: { lte: AuthConfig.loginChallenge.maxAttempts },
@@ -209,7 +209,7 @@ const handleWrongCode = async (
     ipAddress: string,
     agent: UserAgent,
 ): Promise<LoginMfaReturnType> => {
-    await consumeIpLimit(ipAddress, 1, agent);
+    await loginIpLimit.consume(ipAddress, IpPenalty.failedAttempt, agent);
     const { locked } = await registerFailedAttempt(challenge.userId, "mfa", logData);
     if (locked) {
         // registerFailedAttempt burned all open challenges of the user
@@ -217,10 +217,7 @@ const handleWrongCode = async (
     }
 
     if (attempt >= AuthConfig.loginChallenge.maxAttempts) {
-        await prisma.loginChallenge.updateMany({
-            where: { id: challenge.id, consumedAt: null, burnedAt: null },
-            data: { burnedAt: new Date(), codeHash: null },
-        });
+        await burnChallenges([challenge.id]);
         await sendPasswordCompromisedEmail(challenge.userId);
         throw new ChallengeClosedException(
             `Login challenge burned after ${AuthConfig.loginChallenge.maxAttempts} wrong codes`,

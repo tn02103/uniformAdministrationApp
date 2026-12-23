@@ -53,7 +53,6 @@ export const AuthConfig = {
          */
         reuseAlertThrottle: { perUserPerHour: 1, totalPerHour: 10 },
     },
-    accessTokenAgeMinutes: 15,
     /**
      * Session lifetime, fixed at login and never extended afterwards (#509).
      * - idleDays: sliding window, every new refresh token ends at most this far in the future

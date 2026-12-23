@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db";
-import { sha256Hex } from "@/dal/auth/helper.tokens";
+import { sha256Hash } from "@/dal/auth/crypto";
 import { logSecurityAuditEntry, type UserAgent } from "@/dal/auth/helper";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import dayjs from "@/lib/dayjs";
@@ -17,7 +17,7 @@ export const validatePasswordResetToken = async (
     token: string,
     logContext?: ValidateTokenLogContext
 ): Promise<ValidateResetTokenResult> => {
-    const tokenHash = sha256Hex(token);
+    const tokenHash = sha256Hash(token);
 
     const record = await prisma.passwordResetToken.findFirst({
         where: { tokenHash },

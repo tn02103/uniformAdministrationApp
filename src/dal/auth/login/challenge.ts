@@ -3,11 +3,12 @@ import dayjs from "@/lib/dayjs";
 import { DbUser, prisma } from "@/lib/db";
 import { sendTokenViaEmail } from "@/lib/email/emailToken";
 import { Prisma } from "@/prisma/client";
-import { randomBytes, randomInt } from "crypto";
+import { randomInt } from "crypto";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import z from "zod";
 import { AuthConfig } from "../config";
-import { logSecurityAuditEntry, sha256Hash, sha256HashMatches } from "../helper";
+import { generateSecret, sha256Hash, sha256HashMatches } from "../crypto";
+import { logSecurityAuditEntry } from "../helper";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { consumeEmailSendLimit } from "./limits";
 
@@ -32,10 +33,7 @@ export class ChallengeClosedException extends AuthenticationException {
     restartLogin = true as const;
 }
 
-// ########## SECRETS AND CODES ##########
-/** Random challenge secret (32 bytes, base64url) */
-export const generateChallengeSecret = () => randomBytes(32).toString("base64url");
-
+// ########## CODES ##########
 /** 6-digit email code from a CSPRNG */
 export const generateEmailCode = () => randomInt(0, 1_000_000).toString().padStart(6, "0");
 
@@ -73,18 +71,23 @@ export const deleteChallengeCookie = (cookieList: ReadonlyRequestCookies) => {
 }
 
 // ########## STATE ##########
+/** Prisma filter: challenge is neither consumed nor burned (it may be expired or out of attempts) */
+export const notClosedChallengeWhere = { consumedAt: null, burnedAt: null } satisfies Prisma.LoginChallengeWhereInput;
+
 /** Prisma filter: challenge can still be used for a code attempt */
 export const openChallengeWhere = (now: Date = new Date()) => ({
-    consumedAt: null,
-    burnedAt: null,
+    ...notClosedChallengeWhere,
     expiresAt: { gt: now },
     attempts: { lt: AuthConfig.loginChallenge.maxAttempts },
 }) satisfies Prisma.LoginChallengeWhereInput;
 
-/** Burns the challenge: it can never be used again. */
-export const burnChallenge = (id: string) => prisma.loginChallenge.updateMany({
-    where: { id, consumedAt: null, burnedAt: null },
-    data: { burnedAt: new Date(), codeHash: null },
+/** Update data that burns a challenge: it can never be used again, the email code hash is dropped. */
+export const burnedChallengeData = () => ({ burnedAt: new Date(), codeHash: null }) satisfies Prisma.LoginChallengeUpdateManyMutationInput;
+
+/** Burns the challenges: they can never be used again. */
+export const burnChallenges = (ids: string[]) => prisma.loginChallenge.updateMany({
+    where: { id: { in: ids }, ...notClosedChallengeWhere },
+    data: burnedChallengeData(),
 });
 
 // ########## METHODS ##########
@@ -163,17 +166,14 @@ export const createLoginChallenge = async ({ user, methods, ipAddress, logData }
     });
     const toBurn = openChallenges.slice(0, Math.max(0, openChallenges.length - AuthConfig.loginChallenge.maxOpenPerUser + 1));
     if (toBurn.length > 0) {
-        await prisma.loginChallenge.updateMany({
-            where: { id: { in: toBurn.map(c => c.id) }, consumedAt: null, burnedAt: null },
-            data: { burnedAt: new Date(), codeHash: null },
-        });
+        await burnChallenges(toBurn.map(c => c.id));
     }
 
     const codeHash = methods[0].type === "email"
         ? await createAndSendEmailCode({ user, logData, action: "LOGIN_MFA_CHALLENGE" })
         : null;
 
-    const secret = generateChallengeSecret();
+    const secret = generateSecret();
     const challenge = await prisma.loginChallenge.create({
         data: {
             userId: user.id,
@@ -221,7 +221,7 @@ export const loadOpenChallenge = async (cookieList: ReadonlyRequestCookies, logD
         throw new ChallengeClosedException("Login challenge expired", "AuthenticationFailed", LogDebugLevel.INFO, logData);
     }
     if (!challenge.user.active || challenge.user.recDelete) {
-        await burnChallenge(challenge.id);
+        await burnChallenges([challenge.id]);
         throw new ChallengeClosedException("User was locked or deactivated during the login challenge", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
     }
     return challenge;

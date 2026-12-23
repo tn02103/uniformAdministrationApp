@@ -1,7 +1,8 @@
 "use server";
 
 import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
-import { revokedTokenData, sha256Hex } from "@/dal/auth/helper.tokens";
+import { sha256Hash } from "@/dal/auth/crypto";
+import { revokedTokenData } from "@/dal/auth/helper.tokens";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { prisma } from "@/lib/db";
 import { sendPasswordChangedEmail } from "@/lib/email/passwordChangedEmail";
@@ -60,7 +61,7 @@ export const executePasswordReset = async (data: ResetPasswordDALType) => {
         return { success: false, error: "tokenInvalid" };
     }
 
-    const tokenHash = sha256Hex(token);
+    const tokenHash = sha256Hash(token);
 
     // Hash the password before opening the transaction to avoid holding a DB
     // connection during the CPU-intensive bcrypt operation.

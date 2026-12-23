@@ -53,8 +53,30 @@ export type RefreshRefusal = {
     details: string;
 };
 
+/** 401: the client logs out. Also ends the access token of this browser (see `refuse`). */
 export const unauthorized = (debugLevel: LogDebugLevel, details: string): RefreshRefusal => ({
     response: { status: 401, message: "Authentication failed" },
     debugLevel,
+    details,
+});
+
+/** 409 RETRY: a parallel refresh is running, the client retries after `graceRetryDelayMs` with the newer cookie */
+export const retryRefusal = (details: string): RefreshRefusal => ({
+    response: { status: 409, message: "Refresh already in progress. Retry.", code: "RETRY" },
+    debugLevel: LogDebugLevel.INFO,
+    details,
+});
+
+/** 409 SUPERSEDED: late request of an earlier attempt, a later attempt with the same key already succeeded */
+export const supersededRefusal = (details: string): RefreshRefusal => ({
+    response: { status: 409, message: "A later attempt with this key already succeeded.", code: "SUPERSEDED" },
+    debugLevel: LogDebugLevel.INFO,
+    details,
+});
+
+/** 503: a concurrent change could not be resolved, the client retries with the same key */
+export const serviceUnavailable = (details: string): RefreshRefusal => ({
+    response: { status: 503, message: "Service temporarily unavailable. Try again." },
+    debugLevel: LogDebugLevel.WARNING,
     details,
 });

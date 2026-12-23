@@ -2,7 +2,8 @@ import { AuthenticationExceptionData } from "@/errors/Authentication";
 import { DbDevice, DbTransactionClient, DbUser, prisma } from "@/lib/db";
 import { Organisation, Prisma } from "@/prisma/client";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
-import { deviceSecretMatches, DeviceIdsCookie, DeviceIdsCookieAccount, generateDeviceSecret, getDeviceAccountFromCookies, hashDeviceSecret, UserAgent, userAgentFamilyChanged } from "../helper";
+import { generateSecret, sha256Hash, sha256HashMatches } from "../crypto";
+import { DeviceIdsCookie, DeviceIdsCookieAccount, getDeviceAccountFromCookies, UserAgent, userAgentFamilyChanged } from "../helper";
 
 const deviceInclude = {
     // needed to verify the device secret of the cookie
@@ -33,7 +34,7 @@ export const getValidatedDevice = async (account: DeviceIdsCookieAccount | null,
         },
         ...deviceInclude,
     });
-    if (!device || !deviceSecretMatches(account.deviceSecret, device.secretHash)) {
+    if (!device || !sha256HashMatches(account.deviceSecret, device.secretHash)) {
         return { device: null, clientFamilyChanged: false };
     }
     // the cookies of a known device were moved to a different browser / OS: treat it as a new device (new-login email)
@@ -57,13 +58,13 @@ type CreateDeviceProps = {
  */
 export const __unsecuredCreateDevice = async (client: DbTransactionClient, props: CreateDeviceProps): Promise<{ device: DbDevice, account: DeviceIdsCookieAccount }> => {
     const { userId, organisationId, userAgent, ipAddress, mfaMethod } = props;
-    const deviceSecret = generateDeviceSecret();
+    const deviceSecret = generateSecret();
 
     const device = await client.device.create({
         data: {
             userId,
             name: `${userAgent.os.name} ${userAgent.os.version} - ${userAgent.browser.name}`.substring(0, 50),
-            secretHash: hashDeviceSecret(deviceSecret),
+            secretHash: sha256Hash(deviceSecret),
             lastIpAddress: ipAddress,
             lastUsedAt: new Date(),
             userAgent: JSON.stringify(userAgent),

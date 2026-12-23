@@ -4,7 +4,7 @@ import crypto from "crypto";
 import { createRateLimiter, RateLimiterRes, scopedKey } from "@/dal/auth/rateLimiter";
 import { setTimeout } from "timers/promises";
 import { prisma } from "@/lib/db";
-import { sha256Hex } from "@/dal/auth/helper.tokens";
+import { sha256Hash } from "@/dal/auth/crypto";
 import { sendPasswordResetEmail } from "@/lib/email/passwordResetEmail";
 import { ForgotPasswordSchema, ForgotPasswordType } from "@/zod/auth";
 import { headers } from "next/headers";
@@ -104,7 +104,7 @@ export const requestPasswordReset = async (data: ForgotPasswordType) => {
     }
 
     const rawToken = crypto.randomBytes(32).toString("base64url");
-    const tokenHash = sha256Hex(rawToken);
+    const tokenHash = sha256Hash(rawToken);
 
     const baseUrl = await getSiteUrl();
     const resolvedLocale = (await locale) ?? "de";

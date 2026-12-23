@@ -21,7 +21,7 @@ import { minutesApart } from '../../../../vitest/helpers/dateHelpers';
 import { staticData } from '../../../../vitest/setup-dal-integration';
 import { authMockData, getMockUserAgent, mockUserAgentVariants } from '../__testHelpers__/mockData';
 import { AuthConfig } from '../config';
-import { sha256Hex } from '../helper.tokens';
+import { sha256Hash } from '../crypto';
 import { LogDebugLevel } from '../LogDebugLevel.enum';
 import { __resetReuseAlertThrottleForTests } from './handleReuse';
 import { refreshToken as refreshAccessToken } from './refreshAccessToken';
@@ -137,12 +137,12 @@ describe('refreshAccessToken (#494)', () => {
         return result;
     };
 
-    const findToken = (plaintext: string) => prisma.refreshToken.findUniqueOrThrow({ where: { token: sha256Hex(plaintext) } });
+    const findToken = (plaintext: string) => prisma.refreshToken.findUniqueOrThrow({ where: { token: sha256Hash(plaintext) } });
     const familyTokens = () => prisma.refreshToken.findMany({ where: { tokenFamilyId: familyId }, orderBy: { issuedAt: 'asc' } });
     const getSession = () => prisma.session.findUniqueOrThrow({ where: { id: sessionId } });
     /** moves the rotation of a token into the past (the windows are checked against the database time) */
     const backdateRotation = (plaintext: string, seconds: number) => prisma.refreshToken.update({
-        where: { token: sha256Hex(plaintext) },
+        where: { token: sha256Hash(plaintext) },
         data: { usedAt: dayjs().subtract(seconds, 'seconds').toDate() },
     });
     // AuditLog.timestamp is written by the database default: compare by order, not with the app clock
@@ -203,7 +203,7 @@ describe('refreshAccessToken (#494)', () => {
                 userId,
                 deviceId,
                 sessionId,
-                token: sha256Hex(t0),
+                token: sha256Hash(t0),
                 endOfLife: dayjs().add(7, 'days').toDate(),
                 issuerIpAddress: authMockData.ipAddress,
                 tokenFamilyId: familyId,
@@ -291,7 +291,7 @@ describe('refreshAccessToken (#494)', () => {
             const old = await prisma.refreshToken.findUniqueOrThrow({ where: { id: t0Id } });
             expect(old).toMatchObject({
                 status: 'rotated',
-                rotationKeyHash: sha256Hex(client.idempotencyKey!),
+                rotationKeyHash: sha256Hash(client.idempotencyKey!),
                 rotationAttempt: 3,
                 usedIpAddress: client.ipAddress,
             });
@@ -332,7 +332,7 @@ describe('refreshAccessToken (#494)', () => {
             await prisma.refreshToken.create({
                 data: {
                     userId, deviceId, sessionId,
-                    token: sha256Hex(randomUUID()),
+                    token: sha256Hash(randomUUID()),
                     endOfLife: dayjs().add(1, 'day').toDate(),
                     issuerIpAddress: authMockData.ipAddress,
                     tokenFamilyId: randomUUID(),
@@ -570,7 +570,7 @@ describe('refreshAccessToken (#494)', () => {
         const prepareConfirmedReuse = async (plaintext: string) => {
             const client = newClient({ refreshToken: plaintext });
             await rotateOnce({ ...client }); // response "lost"
-            const successor = await prisma.refreshToken.findFirstOrThrow({ where: { rotatedFrom: { token: sha256Hex(plaintext) } } });
+            const successor = await prisma.refreshToken.findFirstOrThrow({ where: { rotatedFrom: { token: sha256Hash(plaintext) } } });
             await prisma.refreshToken.update({ where: { id: successor.id }, data: { status: 'rotated', usedAt: new Date() } });
             return { ...client, attempt: 2 };
         };
@@ -580,7 +580,7 @@ describe('refreshAccessToken (#494)', () => {
             await prisma.refreshToken.create({
                 data: {
                     userId, deviceId, sessionId,
-                    token: sha256Hex(tB),
+                    token: sha256Hash(tB),
                     endOfLife: dayjs().add(7, 'days').toDate(),
                     issuerIpAddress: authMockData.ipAddress,
                     tokenFamilyId: randomUUID(),
@@ -676,7 +676,7 @@ describe('refreshAccessToken (#494)', () => {
             async (revokedReason) => {
                 const client = newClient();
                 const t1 = await rotateOnce({ ...client }); // response lost
-                await prisma.refreshToken.update({ where: { token: sha256Hex(t1) }, data: { status: 'revoked', revokedReason, revokedAt: new Date() } });
+                await prisma.refreshToken.update({ where: { token: sha256Hash(t1) }, data: { status: 'revoked', revokedReason, revokedAt: new Date() } });
                 await prisma.session.update({ where: { id: sessionId }, data: { valid: false } });
 
                 const result = await send({ ...client, attempt: 2 });
@@ -691,7 +691,7 @@ describe('refreshAccessToken (#494)', () => {
         it('a successor revoked by the reuse detection still goes to the reuse decision', async () => {
             const client = newClient();
             const t1 = await rotateOnce({ ...client });
-            await prisma.refreshToken.update({ where: { token: sha256Hex(t1) }, data: { status: 'revoked', revokedReason: 'REUSE_SUSPECTED', revokedAt: new Date() } });
+            await prisma.refreshToken.update({ where: { token: sha256Hash(t1) }, data: { status: 'revoked', revokedReason: 'REUSE_SUSPECTED', revokedAt: new Date() } });
 
             const result = await send({ ...client, attempt: 2 });
 

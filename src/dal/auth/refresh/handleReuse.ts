@@ -4,7 +4,7 @@ import { RefreshTokenRevokedReason } from "@/prisma/client";
 import { AuthConfig } from "../config";
 import { revokedTokenData } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
-import { createRateLimiter } from "../rateLimiter";
+import { createRateLimiter, isLimitReached } from "../rateLimiter";
 import { RefreshContext, RefreshRefusal, unauthorized } from "./types";
 
 export type SuccessorState = {
@@ -133,8 +133,11 @@ const markFamilyReuseDetected = async (ctx: RefreshContext, trigger: "successorU
 
 /** True if both the user's and the total email budget have points left; then one point of each is consumed. */
 const consumeAlertBudget = async (userId: string): Promise<boolean> => {
-    const [userState, totalState] = await Promise.all([userAlertLimiter.get(userId), totalAlertLimiter.get(TOTAL_ALERT_KEY)]);
-    if ((userState && userState.remainingPoints <= 0) || (totalState && totalState.remainingPoints <= 0)) {
+    const [userLimitReached, totalLimitReached] = await Promise.all([
+        isLimitReached(userAlertLimiter, userId),
+        isLimitReached(totalAlertLimiter, TOTAL_ALERT_KEY),
+    ]);
+    if (userLimitReached || totalLimitReached) {
         return false;
     }
     // consumed only when the email is sent; a parallel detection may slip through between get and consume (at most one extra email)

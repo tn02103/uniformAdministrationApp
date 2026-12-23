@@ -121,4 +121,10 @@ export const createRateLimiter = ({ keyPrefix, points, duration }: RateLimiterOp
     };
 };
 
+/** true if `key` has no points left in the current window. Does not consume points. */
+export const isLimitReached = async (limiter: Pick<RateLimiter, "get">, key: string): Promise<boolean> => {
+    const state = await limiter.get(key);
+    return !!state && state.remainingPoints <= 0;
+};
+
 export { RateLimiterRes };

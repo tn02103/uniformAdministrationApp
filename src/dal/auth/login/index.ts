@@ -15,7 +15,8 @@ import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { createLoginChallenge, getLoginMfaMethods, LoginMfaMethod, setChallengeCookie } from "./challenge";
 import { resolveLoginContext, UserLoginData } from "./device";
 import { handleSuccessfulLogin } from "./handleSuccessfulLogin";
-import { consumeChallengeCreationLimit, consumeIpLimit, isIpLimitReached } from "./limits";
+import { isMfaRequired } from "./isMfaRequired";
+import { consumeChallengeCreationLimit, IpPenalty, loginIpLimit } from "./limits";
 import { verifyUser } from "./verifyUser";
 
 export type LoginReturnType = { loginSuccessful: true } | {
@@ -47,19 +48,19 @@ export const Login = async (props: LoginPasswordFormType): Promise<LoginReturnTy
             userAgent: agent,
         }
 
-        if (await isIpLimitReached(ipAddress)) {
+        if (await loginIpLimit.isReached(ipAddress)) {
             throw new AuthenticationException("Too many requests from this IP address", "TooManyRequests", LogDebugLevel.WARNING, loginLogData);
         }
 
         const parsed = LoginPasswordFormSchema.safeParse(props);
         if (!parsed.success) {
-            await consumeIpLimit(ipAddress, 2, agent);
+            await loginIpLimit.consume(ipAddress, IpPenalty.invalidInput, agent);
             throw new AuthenticationException("Props could not be passed via zod schema", "UnknownError", LogDebugLevel.CRITICAL, loginLogData);
         }
 
         const identifierValid = z.union([emailSchema, userNameSchema]).safeParse(props.identifier).success;
         if (!identifierValid) {
-            await consumeIpLimit(ipAddress, 2, agent);
+            await loginIpLimit.consume(ipAddress, IpPenalty.invalidInput, agent);
             throw new AuthenticationException("Identifier did not match email or username schema", "AuthenticationFailed", LogDebugLevel.INFO, loginLogData);
         }
 
@@ -68,6 +69,7 @@ export const Login = async (props: LoginPasswordFormType): Promise<LoginReturnTy
         const [organisation, user] = await prisma.$transaction([
             prisma.organisation.findFirst({
                 where: { id: formData.organisationId },
+                include: { organisationConfiguration: true },
             }),
             prisma.user.findFirst({
                 where: isEmail
@@ -78,13 +80,13 @@ export const Login = async (props: LoginPasswordFormType): Promise<LoginReturnTy
 
         // ############# PRE AUTHENTICATION CHECKS #############
         if (!organisation) {
-            await consumeIpLimit(ipAddress, 5, agent);
+            await loginIpLimit.consume(ipAddress, IpPenalty.unknownOrganisation, agent);
             throw new AuthenticationException(`Failed login attempt: Organisation with id ${formData.organisationId} not found`, "AuthenticationFailed", LogDebugLevel.WARNING, loginLogData);
         }
 
         loginLogData.organisationId = organisation.id;
         if (!user) {
-            await consumeIpLimit(ipAddress, 1, agent);
+            await loginIpLimit.consume(ipAddress, IpPenalty.failedAttempt, agent);
             throw new AuthenticationException(`Failed login attempt: User with identifier ${formData.identifier} not found`, "AuthenticationFailed", LogDebugLevel.INFO, loginLogData);
         }
 
@@ -92,17 +94,17 @@ export const Login = async (props: LoginPasswordFormType): Promise<LoginReturnTy
         const userLoginData = await resolveLoginContext({ cookieList, user, organisation, ipAddress, agent });
 
         // ############# AUTHENTICATION #############
-        const { mfaRequired } = await verifyUser({
+        await verifyUser({
             userData: userLoginData,
             password: formData.password,
         }).catch(async (e) => {
             if (e instanceof AuthenticationException) {
-                await consumeIpLimit(ipAddress, 1, agent, userLoginData.deviceId);
+                await loginIpLimit.consume(ipAddress, IpPenalty.failedAttempt, agent, userLoginData.deviceId);
             }
             throw e;
         });
 
-        if (mfaRequired) {
+        if (isMfaRequired({ user, organisationConfiguration: organisation.organisationConfiguration })) {
             const methods = await startMfaChallenge(userLoginData, cookieList);
 
             // A login in progress must not keep the access token of a user previously logged in on this browser

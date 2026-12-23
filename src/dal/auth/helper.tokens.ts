@@ -1,15 +1,11 @@
 import { DbClient, DbTransactionClient, DbUser, prisma } from "@/lib/db";
 import { IronSession } from "@/lib/ironSession";
 import { Organisation, RefreshTokenRevokedReason } from "@/prisma/client";
-import crypto, { createHash } from 'crypto';
+import { randomUUID } from 'crypto';
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { AuthConfig } from "./config";
+import { generateSecret, sha256Hash } from "./crypto";
 import { calculateRefreshTokenEOL, UserAgent } from "./helper";
-
-
-export function sha256Hex(s: string): string {
-    return createHash('sha256').update(s, 'utf8').digest('hex');
-}
 
 // ############## ISSUE Access Token ##################
 type IssueNewAccessTokenProps = {
@@ -92,10 +88,10 @@ export const __unsecuredCreateLoginRefreshToken = async (client: DbTransactionCl
             userId,
             deviceId,
             sessionId,
-            token: sha256Hex(token),
+            token: sha256Hash(token),
             endOfLife,
             issuerIpAddress: ipAddress,
-            tokenFamilyId: crypto.randomUUID(),
+            tokenFamilyId: randomUUID(),
             status: "active",
         }
     });
@@ -118,7 +114,7 @@ export const clearRefreshTokenCookie = (cookieList: ReadonlyRequestCookies) => {
 }
 
 /** 64 random bytes, base64url. Only its sha256 hex hash is stored. */
-const generateRefreshToken = () => crypto.randomBytes(64).toString('base64url');
+const generateRefreshToken = () => generateSecret(64);
 
 // ############## DATABASE TIME / SERIALIZABLE TRANSACTIONS ##################
 /**
@@ -233,7 +229,7 @@ const createSuccessorToken = async (tx: DbTransactionClient, props: {
             userId: token.userId,
             deviceId: token.deviceId,
             sessionId: token.sessionId,
-            token: sha256Hex(refreshToken),
+            token: sha256Hash(refreshToken),
             endOfLife,
             issuerIpAddress: ipAddress,
             tokenFamilyId: token.tokenFamilyId,

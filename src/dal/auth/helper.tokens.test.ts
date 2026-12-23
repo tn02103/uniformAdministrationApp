@@ -5,31 +5,13 @@
  * Rotation and re-issue are covered by refresh/refreshAccessToken.integration.test.ts against a real database.
  */
 
-import { issueNewAccessToken, isSerializationFailure, revokedTokenData, runSerializableTransaction, sha256Hex } from './helper.tokens';
+import { issueNewAccessToken, isSerializationFailure, revokedTokenData, runSerializableTransaction } from './helper.tokens';
 import { prisma } from '@/lib/db';
 import { AuthRole } from '@/lib/AuthRoles';
 import { Mock } from 'vitest';
 import { AuthConfig } from './config';
 
 const mockTransaction = vi.mocked(prisma.$transaction);
-
-describe('sha256Hex', () => {
-    it('should return consistent hex hash for same input', () => {
-        const input = 'test-token-123';
-        const hash1 = sha256Hex(input);
-        const hash2 = sha256Hex(input);
-
-        expect(hash1).toBe(hash2);
-        expect(hash1).toHaveLength(64); // SHA-256 produces 64 hex chars
-    });
-
-    it('should produce different hashes for different inputs', () => {
-        const hash1 = sha256Hex('token-1');
-        const hash2 = sha256Hex('token-2');
-
-        expect(hash1).not.toBe(hash2);
-    });
-});
 
 describe('revokedTokenData', () => {
     it('records status, reason and time of the revocation', () => {

@@ -7,7 +7,7 @@ import { headers } from "next/headers";
 import { userAgent } from "next/server";
 import { getIPAddress, logSecurityAuditEntry } from "../helper";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
-import { createRateLimiter } from "../rateLimiter";
+import { createRateLimiter, isLimitReached } from "../rateLimiter";
 import { applyPasswordChange } from "./_applyPasswordChange";
 
 const userRateLimiter = createRateLimiter({
@@ -46,8 +46,7 @@ export const forcedChangePassword = async (data: ForcedChangePasswordDALType): P
     const ipAddress = getIPAddress(headerList);
     const agent = userAgent({ headers: headerList });
 
-    const limit = await userRateLimiter.get(user.id);
-    if (limit !== null && limit.remainingPoints <= 0) {
+    if (await isLimitReached(userRateLimiter, user.id)) {
         return { error: { tooManyRequests: true } };
     }
     await userRateLimiter.consume(user.id);

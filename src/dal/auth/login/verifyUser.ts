@@ -2,7 +2,6 @@ import { AuthenticationException } from "@/errors/Authentication";
 import { prisma } from "@/lib/db";
 import { compare } from 'bcrypt';
 import { LogDebugLevel } from "../LogDebugLevel.enum";
-import { checkMFARequired } from "./checkMFARequired";
 import { UserLoginData } from "./device";
 import { registerFailedAttempt } from "./registerFailedAttempt";
 
@@ -13,10 +12,9 @@ export type VerifyUserProps = {
 /**
  * Password step: checks that the user may log in and that the password is correct.
  * Creates nothing: neither device nor session.
- * @returns whether a second factor is required
  * @throws AuthenticationException if the user is deleted / blocked or the password is wrong
  */
-export const verifyUser = async ({ userData, password }: VerifyUserProps): Promise<{ mfaRequired: boolean }> => {
+export const verifyUser = async ({ userData, password }: VerifyUserProps): Promise<void> => {
     const { user } = userData;
     if (user.recDelete) {
         throw new AuthenticationException("User has been deleted", "AuthenticationFailed", LogDebugLevel.WARNING, userData);
@@ -39,7 +37,4 @@ export const verifyUser = async ({ userData, password }: VerifyUserProps): Promi
         }
         throw new AuthenticationException("Failed login attempt: Invalid password", "AuthenticationFailed", LogDebugLevel.INFO, userData);
     }
-
-    const { mfaMethod } = await checkMFARequired({ userId: user.id });
-    return { mfaRequired: mfaMethod !== null };
 };

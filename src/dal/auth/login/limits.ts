@@ -1,6 +1,5 @@
-import { createRateLimiter, RateLimiter, RateLimiterRes } from "../rateLimiter";
-import { logSecurityAuditEntry, UserAgent } from "../helper";
-import { LogDebugLevel } from "../LogDebugLevel.enum";
+import { createIpLimit } from "../ipLimit";
+import { createRateLimiter, isLimitReached, RateLimiter, RateLimiterRes } from "../rateLimiter";
 
 /*
  * Rate limits of the login flow.
@@ -8,41 +7,23 @@ import { LogDebugLevel } from "../LogDebugLevel.enum";
  */
 
 // ##### IP limit (shared by the password step, the MFA step and the email resend) #####
-const ipLimiter = createRateLimiter({
+export const loginIpLimit = createIpLimit({
     keyPrefix: "login_ip",
     points: 15, // 15 failed attempts allowed
     duration: 60 * 5, // reset after 5 minutes
+    action: "LOGIN_ATTEMPT",
+    limitReachedDetails: "IP temporarily blocked due to too many failed login attempts",
 });
 
-/** true if the IP has no points left. Does not consume points. */
-export const isIpLimitReached = async (ipAddress: string): Promise<boolean> => {
-    const limit = await ipLimiter.get(ipAddress);
-    return !!limit && limit.remainingPoints <= 0;
-}
-
-/** Consumes IP points for a failed request. Writes one audit entry when the limit is reached. */
-export const consumeIpLimit = async (ipAddress: string, points: number, userAgent: UserAgent, deviceId?: string) => {
-    const logLimitReached = () => logSecurityAuditEntry({
-        success: false,
-        debugLevel: LogDebugLevel.WARNING,
-        ipAddress,
-        details: "IP temporarily blocked due to too many failed login attempts",
-        action: "LOGIN_ATTEMPT",
-        userAgent,
-        deviceId,
-    });
-    return ipLimiter.consume(ipAddress, points)
-        .then((limit) => {
-            if (limit.remainingPoints <= 0) {
-                return logLimitReached();
-            }
-        }).catch((e) => {
-            // only the request that crosses the limit logs, not every blocked request
-            if (e instanceof RateLimiterRes && e.consumedPoints - points < ipLimiter.points) {
-                return logLimitReached();
-            }
-        });
-}
+/** Points a failed login request costs on the IP limit */
+export const IpPenalty = {
+    /** request did not pass the schema (no regular client sends it) */
+    invalidInput: 2,
+    /** organisation does not exist: someone is guessing organisation ids */
+    unknownOrganisation: 5,
+    /** wrong password or code, unknown user, unusable challenge. Same cost, so a response does not reveal which */
+    failedAttempt: 1,
+} as const;
 
 // ##### Per-user limits #####
 type LimitResult = {
@@ -85,10 +66,7 @@ export const consumeChallengeCreationLimit = (userId: string) => consumeAll(chal
 export const consumeEmailSendLimit = (userId: string) => consumeAll(emailSendLimiters, userId);
 
 /** true if the user has no failed-attempt points left. Does not consume points. */
-export const isUserFailureLimitReached = async (userId: string): Promise<boolean> => {
-    const limit = await userFailureLimiter.get(userId);
-    return !!limit && limit.remainingPoints <= 0;
-}
+export const isUserFailureLimitReached = (userId: string): Promise<boolean> => isLimitReached(userFailureLimiter, userId);
 export const consumeUserFailureLimit = (userId: string) => consumeAll([userFailureLimiter], userId);
 
 /** Test helper: removes all per-user counters of a user. */

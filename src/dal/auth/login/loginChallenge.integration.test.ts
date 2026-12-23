@@ -21,7 +21,7 @@ import { Secret, TOTP } from 'otpauth';
 import { staticData } from '../../../../vitest/setup-dal-integration';
 import { getHeaderGetMockImplementation, getMockUserAgent } from '../__testHelpers__/mockData';
 import { AuthConfig } from '../config';
-import { sha256Hash } from '../helper';
+import { sha256Hash } from '../crypto';
 import { LogDebugLevel } from '../LogDebugLevel.enum';
 import { Login } from './index';
 import { resetUserLoginLimits } from './limits';

@@ -1,20 +1,10 @@
 import dayjs from "@/lib/dayjs";
  
 import { AuthRole } from "@/lib/AuthRoles";
-import { MFAType } from "@/prisma/client";
-import { calculateRefreshTokenEOL, calculateSessionAbsoluteEOL, DeviceIdsCookie, DeviceIdsCookieAccount, deviceSecretMatches, generateDeviceSecret, getIPAddress, getSessionIdleDays, hashDeviceSecret, setDeviceAccountCookie, getDeviceAccountFromCookies, getUserMFAConfig, sha256Hash, sha256HashMatches, userAgentFamilyChanged } from "./helper";
+import { calculateRefreshTokenEOL, calculateSessionAbsoluteEOL, DeviceIdsCookie, DeviceIdsCookieAccount, getIPAddress, getSessionIdleDays, setDeviceAccountCookie, getDeviceAccountFromCookies, userAgentFamilyChanged } from "./helper";
 import { getMockUserAgent } from './__testHelpers__/mockData';
-import { prisma } from "@/lib/db";
 
 // Mock dependencies
-vi.mock('@/lib/db', () => ({
-    prisma: {
-        user: {
-            findUnique: vi.fn(),
-        },
-    },
-}));
-
 vi.mock('./config', () => ({
     AuthConfig: {
         session: {
@@ -27,7 +17,6 @@ vi.mock('./config', () => ({
     },
 }));
 
-const mockPrisma = vi.mocked(prisma);
 
 describe('getDeviceAccountFromCookies', () => {
     const secret = 'a'.repeat(43);
@@ -208,30 +197,6 @@ describe('setDeviceAccountCookie', () => {
     });
 });
 
-describe('device secret', () => {
-    it('generates a random 43 char base64url secret', () => {
-        const a = generateDeviceSecret();
-        const b = generateDeviceSecret();
-        expect(a).toMatch(/^[A-Za-z0-9_-]{43}$/);
-        expect(a).not.toEqual(b);
-    });
-
-    it('stores only the sha256 hex hash', () => {
-        const secret = generateDeviceSecret();
-        const hash = hashDeviceSecret(secret);
-        expect(hash).toMatch(/^[0-9a-f]{64}$/);
-        expect(hash).not.toContain(secret);
-    });
-
-    it('matches only the correct secret', () => {
-        const secret = generateDeviceSecret();
-        const hash = hashDeviceSecret(secret);
-        expect(deviceSecretMatches(secret, hash)).toBe(true);
-        expect(deviceSecretMatches(generateDeviceSecret(), hash)).toBe(false);
-        expect(deviceSecretMatches(secret, 'too-short')).toBe(false);
-    });
-});
-
 describe('userAgentFamilyChanged', () => {
     const stored = JSON.stringify(getMockUserAgent());
 
@@ -373,194 +338,5 @@ describe('session lifetime', () => {
             const day29 = dayjs(login).add(29, 'days').toDate();
             expect(calculateRefreshTokenEOL({ mfaUsed: false, absoluteEOL }, day29)).toEqual(absoluteEOL);
         });
-    });
-});
-
-describe('getUserMFAConfig', () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-    const userFindUniqueMock = vi.mocked(prisma.user.findUnique);
-
-    it('should throw error when user is not found', async () => {
-        userFindUniqueMock.mockResolvedValue(null);
-
-        await expect(getUserMFAConfig('user-123')).rejects.toThrow('User not found');
-    });
-
-    it('should return enabled: true with user method when user.twoFAEnabled is true', async () => {
-        userFindUniqueMock.mockResolvedValue({
-            id: 'user-123',
-            twoFAEnabled: true,
-            default2FAMethod: MFAType.totp,
-            role: AuthRole.user,
-            organisation: {
-                organisationConfiguration: null,
-            },
-        } as any);
-
-        const result = await getUserMFAConfig('user-123');
-
-        expect(result).toEqual({
-            enabled: true,
-            method: MFAType.totp,
-        });
-    });
-
-    it('should default to "email" method when user.default2FAMethod is null', async () => {
-        userFindUniqueMock.mockResolvedValue({
-            id: 'user-123',
-            twoFAEnabled: true,
-            default2FAMethod: null,
-            role: AuthRole.user,
-            organisation: {
-                organisationConfiguration: null,
-            },
-        } as any);
-
-        const result = await getUserMFAConfig('user-123');
-
-        expect(result).toEqual({
-            enabled: true,
-            method: 'email',
-        });
-    });
-
-    it('should return enabled: true when org config requires 2FA for all users', async () => {
-        userFindUniqueMock.mockResolvedValue({
-            id: 'user-123',
-            twoFAEnabled: false,
-            default2FAMethod: MFAType.email,
-            role: AuthRole.user,
-            organisation: {
-                organisationConfiguration: {
-                    twoFactorAuthRule: 'required',
-                },
-            },
-        } as any);
-
-        const result = await getUserMFAConfig('user-123');
-
-        expect(result).toEqual({
-            enabled: true,
-            method: MFAType.email,
-        });
-    });
-
-    it('should return enabled: true when org requires 2FA for administrators and user is admin', async () => {
-        vi.mocked(mockPrisma.user.findUnique).mockResolvedValue({
-            id: 'user-123',
-            twoFAEnabled: false,
-            default2FAMethod: MFAType.totp,
-            role: AuthRole.admin,
-            organisation: {
-                organisationConfiguration: {
-                    twoFactorAuthRule: 'administrators',
-                },
-            },
-        } as any);
-
-        const result = await getUserMFAConfig('user-123');
-
-        expect(result).toEqual({
-            enabled: true,
-            method: MFAType.totp,
-        });
-    });
-
-    it('should return enabled: false when org requires 2FA for administrators but user is not admin', async () => {
-        userFindUniqueMock.mockResolvedValue({
-            id: 'user-123',
-            twoFAEnabled: false,
-            default2FAMethod: MFAType.email,
-            role: AuthRole.inspector,
-            organisation: {
-                organisationConfiguration: {
-                    twoFactorAuthRule: 'administrators',
-                },
-            },
-        } as any);
-
-        const result = await getUserMFAConfig('user-123');
-
-        expect(result).toEqual({
-            enabled: false,
-            methdo: null, // Note: typo in original code "methdo"
-        });
-    });
-
-    it('should return enabled: false when no 2FA requirements are met', async () => {
-        userFindUniqueMock.mockResolvedValue({
-            id: 'user-123',
-            twoFAEnabled: false,
-            default2FAMethod: MFAType.email,
-            role: AuthRole.user,
-            organisation: {
-                organisationConfiguration: {
-                    twoFactorAuthRule: 'optional',
-                },
-            },
-        } as any);
-
-        const result = await getUserMFAConfig('user-123');
-
-        expect(result).toEqual({
-            enabled: false,
-            methdo: null, // Note: typo in original code "methdo"
-        });
-    });
-
-    it('should return enabled: false when organisationConfiguration is null', async () => {
-        userFindUniqueMock.mockResolvedValue({
-            id: 'user-123',
-            twoFAEnabled: false,
-            default2FAMethod: MFAType.email,
-            role: AuthRole.user,
-            organisation: {
-                organisationConfiguration: null,
-            },
-        } as any);
-
-        const result = await getUserMFAConfig('user-123');
-
-        expect(result).toEqual({
-            enabled: false,
-            methdo: null, // Note: typo in original code "methdo"
-        });
-    });
-
-    it('should prioritize user.twoFAEnabled over org config', async () => {
-        userFindUniqueMock.mockResolvedValue({
-            id: 'user-123',
-            twoFAEnabled: true,
-            default2FAMethod: MFAType.totp,
-            role: AuthRole.user,
-            organisation: {
-                organisationConfiguration: {
-                    twoFactorAuthRule: 'optional', // Would normally disable
-                },
-            },
-        } as any);
-
-        const result = await getUserMFAConfig('user-123');
-
-        expect(result).toEqual({
-            enabled: true,
-            method: MFAType.totp,
-        });
-    });
-});
-
-describe('sha256HashMatches', () => {
-    it('matches the hash of the same value', () => {
-        expect(sha256HashMatches('123456', sha256Hash('123456'))).toBe(true);
-    });
-
-    it('rejects a different value', () => {
-        expect(sha256HashMatches('123457', sha256Hash('123456'))).toBe(false);
-    });
-
-    it('rejects a stored hash of a different length without throwing', () => {
-        expect(sha256HashMatches('123456', 'abc')).toBe(false);
     });
 });

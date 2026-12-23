@@ -1,8 +1,9 @@
-import { generateChallengeSecret, generateEmailCode, parseChallengeCookie } from "./challenge";
+import { generateSecret } from "../crypto";
+import { generateEmailCode, parseChallengeCookie } from "./challenge";
 
 describe('parseChallengeCookie', () => {
     const id = 'c0e1f6a4-3b39-4f35-9a1f-6f1d6a0b7c11';
-    const secret = generateChallengeSecret();
+    const secret = generateSecret();
 
     it('parses `<id>.<secret>`', () => {
         expect(parseChallengeCookie(`${id}.${secret}`)).toEqual({ id, secret });
@@ -18,13 +19,6 @@ describe('parseChallengeCookie', () => {
         ['additional part', `${id}.${secret}.extra`],
     ])('returns null for a malformed cookie: %s', (_, value) => {
         expect(parseChallengeCookie(value)).toBeNull();
-    });
-});
-
-describe('generateChallengeSecret', () => {
-    it('creates a 43 character base64url secret', () => {
-        expect(generateChallengeSecret()).toMatch(/^[A-Za-z0-9_-]{43}$/);
-        expect(generateChallengeSecret()).not.toBe(generateChallengeSecret());
     });
 });
 

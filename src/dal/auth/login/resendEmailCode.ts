@@ -6,7 +6,7 @@ import { AuthConfig } from "../config";
 import { getIPAddress, logSecurityAuditEntry, UserAgent } from "../helper";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { ChallengeClosedException, createAndSendEmailCode, deleteChallengeCookie, loadOpenChallenge, openChallengeWhere } from "./challenge";
-import { consumeIpLimit, isIpLimitReached } from "./limits";
+import { IpPenalty, loginIpLimit } from "./limits";
 
 export type ResendLoginEmailCodeReturnType = { success: true } | {
     success: false;
@@ -28,12 +28,12 @@ export const ResendLoginEmailCode = async (): Promise<ResendLoginEmailCodeReturn
         const agent: UserAgent = userAgent({ headers: headerList });
         const logData: AuthenticationExceptionData = { ipAddress, userAgent: agent };
 
-        if (await isIpLimitReached(ipAddress)) {
+        if (await loginIpLimit.isReached(ipAddress)) {
             throw new AuthenticationException("Too many requests from this IP address", "TooManyRequests", LogDebugLevel.WARNING, logData);
         }
 
         const challenge = await loadOpenChallenge(cookieList, logData).catch(async (e) => {
-            await consumeIpLimit(ipAddress, 1, agent);
+            await loginIpLimit.consume(ipAddress, IpPenalty.failedAttempt, agent);
             throw e;
         });
         if (!challenge.methods.includes("email")) {
@@ -50,7 +50,7 @@ export const ResendLoginEmailCode = async (): Promise<ResendLoginEmailCodeReturn
             data: { resendCount: { increment: 1 } },
         });
         if (counted.count !== 1) {
-            await consumeIpLimit(ipAddress, 1, agent);
+            await loginIpLimit.consume(ipAddress, IpPenalty.failedAttempt, agent);
             await logSecurityAuditEntry({
                 ...logData,
                 success: false,

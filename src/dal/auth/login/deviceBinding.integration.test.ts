@@ -18,7 +18,8 @@ import { randomUUID } from 'crypto';
 import { staticData } from '../../../../vitest/setup-dal-integration';
 import { getHeaderGetMockImplementation, getMockUserAgent, mockUserAgentVariants } from '../__testHelpers__/mockData';
 import { AuthConfig } from '../config';
-import { DeviceIdsCookie, DeviceIdsCookieAccount, generateDeviceSecret, hashDeviceSecret, sha256Hash } from '../helper';
+import { generateSecret, sha256Hash } from '../crypto';
+import { DeviceIdsCookie, DeviceIdsCookieAccount } from '../helper';
 import { logout } from '../logout';
 import { Login } from './index';
 import { resetUserLoginLimits } from './limits';
@@ -120,7 +121,7 @@ describe('Device binding to (browser, user)', () => {
 
         const device = await prisma.device.findUniqueOrThrow({ where: { id: account.deviceId }, omit: { secretHash: false } });
         expect(device.userId).toBe(userA.id);
-        expect(device.secretHash).toBe(hashDeviceSecret(account.deviceSecret));
+        expect(device.secretHash).toBe(sha256Hash(account.deviceSecret));
         expect(device.secretHash).not.toContain(account.deviceSecret);
         expect(await countDevices(userA.id)).toBe(devicesBefore + 1);
 
@@ -241,7 +242,7 @@ describe('Device binding to (browser, user)', () => {
 
         const forgedB: DeviceIdsCookieAccount = variant === 'foreignDevice'
             ? { ...accountB, deviceId: accountA.deviceId, deviceSecret: accountA.deviceSecret }
-            : { ...accountB, deviceSecret: generateDeviceSecret() };
+            : { ...accountB, deviceSecret: generateSecret() };
         setCookie({ lastUsed: forgedB, otherAccounts: [accountA] });
         const devicesOfA = await countDevices(userA.id);
         const devicesOfB = await countDevices(userB.id);

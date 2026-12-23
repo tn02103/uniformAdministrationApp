@@ -1,7 +1,6 @@
 import { AuthRole } from "@/lib/AuthRoles";
 import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
-import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { ReadonlyHeaders } from "next/dist/server/web/spec-extension/adapters/headers";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { userAgent } from "next/server";
@@ -54,9 +53,9 @@ type LogSecurityAuditEntryData = {
 }
 
 /**
-* Logs a login attempt to the audit log.
-* @param data 
-*/
+ * Writes one entry of the security audit log (login, MFA, refresh, logout, password and 2FA changes, ...).
+ * `success: false` entries are failures; `debugLevel` rates how suspicious the event is.
+ */
 export const logSecurityAuditEntry = async (data: LogSecurityAuditEntryData) => {
     const { userId, organisationId, success, ipAddress, details, action, deviceId, debugLevel } = data;
     const userAgent = JSON.stringify(data.userAgent);
@@ -178,25 +177,6 @@ export const setDeviceAccountCookie = ({ cookieList, accountCookie, account, asL
     cookieList.set(AuthConfig.deviceCookie, JSON.stringify(cookie), { httpOnly: true, secure: true, path: '/', sameSite: 'strict' });
 }
 
-/** Generates a new random device secret (32 bytes, base64url). */
-export const generateDeviceSecret = () => randomBytes(32).toString("base64url");
-
-/** sha256 hex hash of a device secret. Only this hash is stored in the database. */
-export const hashDeviceSecret = (secret: string) => sha256Hash(secret);
-
-/** sha256 hex hash of a secret value (device secret, challenge secret, email code). Only this hash is stored. */
-export const sha256Hash = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
-
-/** Timing-safe comparison of a plaintext value with a stored sha256 hex hash. */
-export const sha256HashMatches = (value: string, storedHash: string): boolean => {
-    const expected = Buffer.from(storedHash, "utf8");
-    const actual = Buffer.from(sha256Hash(value), "utf8");
-    return expected.length === actual.length && timingSafeEqual(expected, actual);
-}
-
-/** Timing-safe comparison of a plaintext device secret with the stored hash. */
-export const deviceSecretMatches = (secret: string, storedHash: string): boolean => sha256HashMatches(secret, storedHash);
-
 /**
  * Binary check whether a request comes from a different client family than the stored user agent.
  * The family is browser name + OS name; versions, device type, model and CPU are ignored
@@ -221,32 +201,3 @@ export const userAgentFamilyChanged = (stored: string | null | undefined, curren
     }
     return storedBrowser !== currentBrowser || storedOS !== currentOS;
 }
-
-export const getUserMFAConfig = async (userId: string) => {
-    const user = await prisma.user.findUnique({
-        where: { id: userId },
-        include: {
-            organisation: {
-                include: {
-                    organisationConfiguration: true,
-                }
-            }
-        }
-    });
-    if (!user) throw new Error('User not found');
-    const method = user.default2FAMethod ?? "email";
-    if (user.twoFAEnabled)
-        return { enabled: true, method };
-
-
-    if (user.organisation.organisationConfiguration) {
-        const config = user.organisation.organisationConfiguration;
-        if (config.twoFactorAuthRule === 'required') {
-            return { enabled: true, method };
-        }
-        if (config.twoFactorAuthRule === 'administrators' && user.role >= AuthRole.admin) {
-            return { enabled: true, method };
-        }
-    }
-    return { enabled: false, methdo: null };
-};

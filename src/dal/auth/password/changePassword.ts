@@ -8,7 +8,7 @@ import { headers } from "next/headers";
 import { userAgent } from "next/server";
 import { getIPAddress, logSecurityAuditEntry } from "../helper";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
-import { createRateLimiter } from "../rateLimiter";
+import { createRateLimiter, isLimitReached } from "../rateLimiter";
 import { applyPasswordChange } from "./_applyPasswordChange";
 
 const userRateLimiter = createRateLimiter({
@@ -49,8 +49,7 @@ export const changePassword = async (data: SelfServiceChangePasswordDALType): Pr
     const ipAddress = getIPAddress(headerList);
     const agent = userAgent({ headers: headerList });
 
-    const limit = await userRateLimiter.get(user.id);
-    if (limit !== null && limit.remainingPoints <= 0) {
+    if (await isLimitReached(userRateLimiter, user.id)) {
         console.warn("Too many failed password change attempts for user", user.id);
         return { error: { tooManyRequests: true } };
     }

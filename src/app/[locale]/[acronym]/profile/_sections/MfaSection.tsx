@@ -41,7 +41,7 @@ export const MfaSection = ({ profile, mutate }: MfaSectionProps) => {
     const enforcedByOrganisation =
         twoFactorAuthRule === "required" ||
         (twoFactorAuthRule === "administrators" && profile.role >= AuthRole.admin);
-    // Same logic as the login check (getUserMFAConfig): enabled by the user or enforced by the org rule
+    // Same logic as the login check (isMfaRequired): enabled by the user or enforced by the org rule
     const mfaActive = profile.twoFAEnabled || enforcedByOrganisation;
     const showToggle =
         twoFactorAuthRule === "optional" ||

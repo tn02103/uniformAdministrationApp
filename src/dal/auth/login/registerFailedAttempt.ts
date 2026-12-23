@@ -4,6 +4,7 @@ import { sendUserBlockedEmail } from "@/lib/email/userBlockedEmail";
 import { logSecurityAuditEntry } from "../helper";
 import { revokedTokenData } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
+import { burnedChallengeData, notClosedChallengeWhere } from "./challenge";
 import { consumeUserFailureLimit } from "./limits";
 
 /** Failed attempts at which the account is locked (a locked user: active = false and failedLoginCount ≥ this) */
@@ -60,8 +61,8 @@ export const registerFailedAttempt = async (
             data: { valid: false },
         }),
         prisma.loginChallenge.updateMany({
-            where: { userId, consumedAt: null, burnedAt: null },
-            data: { burnedAt: new Date(), codeHash: null },
+            where: { userId, ...notClosedChallengeWhere },
+            data: burnedChallengeData(),
         }),
     ]);
     await logSecurityAuditEntry({

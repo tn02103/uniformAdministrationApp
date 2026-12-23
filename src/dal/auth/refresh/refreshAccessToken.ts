@@ -6,7 +6,8 @@ import { RefreshRequestHeadersSchema } from "@/zod/auth";
 import { cookies, headers } from "next/headers";
 import { userAgent } from "next/server";
 import { AuthConfig } from "../config";
-import { deviceSecretMatches, getDeviceAccountFromCookies, getIPAddress, logSecurityAuditEntry, sha256HashMatches, type UserAgent } from "../helper";
+import { sha256Hash, sha256HashMatches } from "../crypto";
+import { getDeviceAccountFromCookies, getIPAddress, logSecurityAuditEntry, type UserAgent } from "../helper";
 import {
     __unsecuredReissueRefreshToken,
     __unsecuredRotateRefreshToken,
@@ -17,38 +18,30 @@ import {
     IssuedRefreshToken,
     RotationResult,
     setRefreshTokenCookie,
-    sha256Hex,
 } from "../helper.tokens";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
-import { createRateLimiter } from "../rateLimiter";
+import { createIpLimit } from "../ipLimit";
 import { escalateSuspectedReuse, handleRefreshTokenReuse, isReuseRevokedReason, SuccessorState } from "./handleReuse";
-import { dbRefreshTokenArgs, RefreshContext, RefreshRefusal, RefreshResponse, unauthorized } from "./types";
+import { dbRefreshTokenArgs, RefreshContext, RefreshRefusal, RefreshResponse, retryRefusal, serviceUnavailable, supersededRefusal, unauthorized } from "./types";
 import { verifyIssuanceGate } from "./verifyRefreshToken";
 
-const ipLimiter = createRateLimiter({
+const refreshIpLimit = createIpLimit({
     keyPrefix: "refresh_ip",
     points: 15, // 15 failed attempts allowed
     duration: 60 * 15, // reset after 15 minutes
+    action: "REFRESH_ACCESS_TOKEN",
+    limitReachedDetails: "IP limit reached: IP temporarily blocked due to too many failed refresh attempts",
 });
 
-/** Failed refreshes cost points of the IP limit: missing cookie 2, unknown token 5, failed check 1 */
-const consumeIpLimiter = async (ipAddress: string, points: number, agent: UserAgent, deviceId?: string) => {
-    const logLimitReached = () => logSecurityAuditEntry({
-        success: false,
-        ipAddress,
-        details: "IP limit reached: IP temporarily blocked due to too many failed refresh attempts",
-        action: "REFRESH_ACCESS_TOKEN",
-        userAgent: agent,
-        deviceId,
-        debugLevel: LogDebugLevel.WARNING,
-    });
-    // once per window: afterwards the limit check answers 429 before anything is consumed
-    return ipLimiter.consume(ipAddress, points)
-        .then(async (limit) => {
-            if (limit.remainingPoints <= 0) await logLimitReached();
-        })
-        .catch(logLimitReached);
-}
+/** Points a failed refresh costs on the IP limit */
+const RefreshIpPenalty = {
+    /** no refresh cookie: the cookie expired or a client without login calls the endpoint */
+    missingCookie: 2,
+    /** no token with this hash: an old cookie, or someone is guessing tokens */
+    unknownToken: 5,
+    /** the device check failed */
+    failedCheck: 1,
+} as const;
 
 /**
  * Handles POST /api/auth/refresh: rotates the refresh token and issues a new access token (#494).
@@ -79,23 +72,22 @@ export const refreshToken = async (): Promise<RefreshResponse> => {
     const { idempotencyKey, attempt } = parsedHeaders.data;
 
     // ##### 1. IP LIMIT #####
-    const limit = await ipLimiter.get(ipAddress);
-    if (limit && limit.remainingPoints <= 0) {
+    if (await refreshIpLimit.isReached(ipAddress)) {
         return { status: 429, message: "Too many requests. Try again later." };
     }
 
     // ##### 2. LOOKUP BY HASH #####
     const cookieValue = cookieList.get(AuthConfig.refreshTokenCookie)?.value;
     if (!cookieValue) {
-        await consumeIpLimiter(ipAddress, 2, agent);
+        await refreshIpLimit.consume(ipAddress, RefreshIpPenalty.missingCookie, agent);
         return refuse(requestLog, unauthorized(LogDebugLevel.INFO, "Refresh token cookie is missing"));
     }
     const token = await prisma.refreshToken.findUnique({
-        where: { token: sha256Hex(cookieValue) },
+        where: { token: sha256Hash(cookieValue) },
         ...dbRefreshTokenArgs,
     });
     if (!token) {
-        await consumeIpLimiter(ipAddress, 5, agent);
+        await refreshIpLimit.consume(ipAddress, RefreshIpPenalty.unknownToken, agent);
         clearRefreshTokenCookie(cookieList);
         return refuse(requestLog, unauthorized(LogDebugLevel.INFO, "Refresh token unknown (old cookie)"));
     }
@@ -117,8 +109,8 @@ export const refreshToken = async (): Promise<RefreshResponse> => {
         || account.organisationId !== token.user.organisationId
         || token.device.userId !== token.userId
         || !token.device.valid
-        || !deviceSecretMatches(account.deviceSecret, token.device.secretHash)) {
-        await consumeIpLimiter(ipAddress, 1, agent, token.deviceId);
+        || !sha256HashMatches(account.deviceSecret, token.device.secretHash)) {
+        await refreshIpLimit.consume(ipAddress, RefreshIpPenalty.failedCheck, agent, token.deviceId);
         return refuse(logData, unauthorized(LogDebugLevel.WARNING,
             "Device validation failed: the device cookie does not match the device, user or device secret of the refresh token (stolen cookie?)"
         ));
@@ -138,11 +130,7 @@ export const refreshToken = async (): Promise<RefreshResponse> => {
         return await handleTokenStatus(ctx, 0);
     } catch (error) {
         if (isSerializationFailure(error)) {
-            return refuse(logData, {
-                response: { status: 503, message: "Service temporarily unavailable. Try again." },
-                debugLevel: LogDebugLevel.WARNING,
-                details: "Refresh token transaction still failing after the retry (serialization failure)",
-            });
+            return refuse(logData, serviceUnavailable("Refresh token transaction still failing after the retry (serialization failure)"));
         }
         throw error;
     }
@@ -182,7 +170,7 @@ const rotate = async (ctx: RefreshContext, depth: number): Promise<RefreshRespon
 
     const result = await __unsecuredRotateRefreshToken({
         token: ctx.token,
-        keyHash: ctx.idempotencyKey ? sha256Hex(ctx.idempotencyKey) : null,
+        keyHash: ctx.idempotencyKey ? sha256Hash(ctx.idempotencyKey) : null,
         attempt: ctx.attempt,
         ipAddress: ctx.ipAddress,
         userAgent: ctx.agent,
@@ -199,11 +187,7 @@ const handleRotatedToken = async (ctx: RefreshContext, depth: number): Promise<R
 
     if (!keyMatches || attempt === null) {
         if (secondsSinceRotation < graceWindowSeconds) {
-            return refuse(ctx.logData, {
-                response: { status: 409, message: "Refresh already in progress. Retry.", code: "RETRY" },
-                debugLevel: LogDebugLevel.INFO,
-                details: "Grace window hit: rotated token presented again without its key (parallel refresh)",
-            });
+            return refuse(ctx.logData, retryRefusal("Grace window hit: rotated token presented again without its key (parallel refresh)"));
         }
         return refuse(ctx.logData, await handleRefreshTokenReuse({ ctx, successor: await findCurrentSuccessor(token.id) }));
     }
@@ -258,11 +242,7 @@ const handleIssueResult = async (ctx: RefreshContext, result: RotationResult, de
                 ? await prisma.refreshToken.findUnique({ where: { id: ctx.token.id }, ...dbRefreshTokenArgs })
                 : null;
             if (!token) {
-                return refuse(ctx.logData, {
-                    response: { status: 503, message: "Service temporarily unavailable. Try again." },
-                    debugLevel: LogDebugLevel.WARNING,
-                    details: "Refresh token changed concurrently more than once during the refresh",
-                });
+                return refuse(ctx.logData, serviceUnavailable("Refresh token changed concurrently more than once during the refresh"));
             }
             return handleTokenStatus({ ...ctx, token, now: await getDbNow() }, depth + 1);
         }
@@ -287,11 +267,9 @@ const finishRefresh = async (ctx: RefreshContext, issued: IssuedRefreshToken): P
     return { status: 200, message: "Tokens refreshed successfully" };
 }
 
-const superseded = (ctx: RefreshContext) => refuse(ctx.logData, {
-    response: { status: 409, message: "A later attempt with this key already succeeded.", code: "SUPERSEDED" },
-    debugLevel: LogDebugLevel.INFO,
-    details: `Late request of an earlier attempt (attempt ${ctx.attempt}, rotation attempt ${ctx.token.rotationAttempt}): superseded, nothing issued or revoked`,
-});
+const superseded = (ctx: RefreshContext) => refuse(ctx.logData, supersededRefusal(
+    `Late request of an earlier attempt (attempt ${ctx.attempt}, rotation attempt ${ctx.token.rotationAttempt}): superseded, nothing issued or revoked`
+));
 
 /**
  * The successor that a key retry would replace: the token rotated from `tokenId`, skipping successors that were

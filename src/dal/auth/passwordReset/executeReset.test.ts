@@ -1,7 +1,7 @@
 import { executePasswordReset } from "./executeReset";
 import { prismaMock } from "@test-utils/prisma-mock";
 import { hash } from "bcrypt";
-import { sha256Hex } from "@/dal/auth/helper.tokens";
+import { sha256Hash } from "@/dal/auth/crypto";
 import { logSecurityAuditEntry } from "@/dal/auth/helper";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { sendPasswordChangedEmail } from "@/lib/email/passwordChangedEmail";
@@ -58,7 +58,7 @@ const buildMockRecord = () => ({
     organisationId: "org-789",
     endOfLive: oneHourFromNow,
     usedAt: null,
-    tokenHash: sha256Hex(validInput.token),
+    tokenHash: sha256Hash(validInput.token),
 });
 
 describe("executePasswordReset", () => {
