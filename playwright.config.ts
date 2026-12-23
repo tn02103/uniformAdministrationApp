@@ -3,6 +3,10 @@ import { defineConfig, devices } from 'playwright/test';
 import { viewports } from './tests/_playwrightConfig/global/helper';
 import 'dotenv/config';
 
+/** Port of the server under test. Set E2E_PORT in .env to run several checkouts side by side. */
+const port = process.env.E2E_PORT || '3021';
+const baseURL = `http://localhost:${port}`;
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -35,7 +39,7 @@ export default defineConfig({
     /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
     use: {
         /* Base URL to use in actions like `await page.goto('/')`. */
-        baseURL: 'http://localhost:3021',
+        baseURL,
 
         /* Collect trace and video when retrying a failed test. See https://playwright.dev/docs/trace-viewer */
         trace: 'on-first-retry',
@@ -71,8 +75,10 @@ export default defineConfig({
 
     /* Run your local dev server before starting the tests */
     webServer: {
-        command: 'npm run start',
-        url: 'http://127.0.0.1:3021',
+        command: `npx next start -p ${port}`,
+        url: `http://127.0.0.1:${port}`,
+        // links in emails must point to the server under test
+        env: { SITE_URL: baseURL },
         reuseExistingServer: true
     },
 });
