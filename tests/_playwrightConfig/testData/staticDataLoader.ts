@@ -1,3 +1,4 @@
+import { resetUserLoginLimits } from "@/dal/auth/login/limits";
 import { prisma } from "@/lib/db";
 import { AnonymizationMode, Organisation, OrganisationConfiguration, Cadet, CadetStatus, DeficiencyType, Material, MaterialGroup, Prisma, ResignationChecklistItemTemplate, StorageUnit, Uniform, UniformGeneration, UniformSize, UniformSizelist, UniformType } from "@/prisma/client";
 import bcrypt from 'bcrypt';
@@ -38,6 +39,8 @@ export class StaticData {
             console.error(e);
         }
         await this.fill.all();
+        // also needed if the organisation did not exist: the counters outlive it
+        await this.cleanup.loginLimits();
     }
 
     async setResignationProcessEnabled(enabled: boolean) {
@@ -239,6 +242,15 @@ class StaticDataCleanup {
         await this.loader.users();
         await this.loader.devices();
         await this.loader.sessions();
+        await this.loginLimits();
+    }
+    /**
+     * Resets the per-user login rate limits. The user ids are the same in every run, so with Redis
+     * (REDIS_ENABLED=true) the counters of earlier runs would block the login.
+     * Without Redis the server counts in its own memory and this has no effect.
+     */
+    async loginLimits() {
+        await Promise.all(this.data.userIds.map(id => resetUserLoginLimits(id)));
     }
     async cadet() {
         await prisma.$transaction([
