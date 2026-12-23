@@ -4,7 +4,8 @@ import { sendPasswordCompromisedEmail } from "@/lib/email/passwordCompromisedEma
 import { LoginMfaFormSchema, LoginMfaFormType } from "@/zod/auth";
 import { AuthConfig } from "../config";
 import { sha256HashMatches } from "../crypto";
-import { logSecurityAuditEntry, UserAgent } from "../helper";
+import { logSecurityAuditEntry } from "../audit";
+import { UserAgent } from "../request";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { __unsecuredVerifyLoginTotp } from "../mfa/verify";
 import { burnChallenges, ChallengeClosedException, deleteChallengeCookie, LoadedLoginChallenge, loadOpenChallenge, notClosedChallengeWhere, openChallengeWhere } from "./challenge";

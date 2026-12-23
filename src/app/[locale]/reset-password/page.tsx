@@ -6,7 +6,7 @@ import { setStaticParamsLocale } from "next-international/server";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { userAgent } from "next/server";
-import { getIPAddress } from "@/dal/auth/helper";
+import { getIPAddress } from "@/dal/auth/request";
 import { validatePasswordResetToken } from "@/dal/auth/passwordReset/validateResetToken";
 import Link from "next/link";
 import ResetPasswordForm from "./_ResetPasswordForm";

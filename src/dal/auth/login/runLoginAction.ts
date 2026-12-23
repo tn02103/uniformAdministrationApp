@@ -1,7 +1,7 @@
 import { AuthenticationException, ExceptionType } from "@/errors/Authentication";
 import { cookies } from "next/headers";
 import { setTimeout } from "timers/promises";
-import { logSecurityAuditEntry, SecurityActionTypes } from "../helper";
+import { logSecurityAuditEntry, SecurityActionTypes } from "../audit";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { getRequestContext, RequestContext } from "../request";
 import { ChallengeClosedException, deleteChallengeCookie } from "./challenge";

@@ -1,7 +1,7 @@
 import { AuthenticationException } from "@/errors/Authentication";
 import { prisma } from "@/lib/db";
 import { AuthConfig } from "../config";
-import { logSecurityAuditEntry } from "../helper";
+import { logSecurityAuditEntry } from "../audit";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { createAndSendEmailCode, loadOpenChallenge, openChallengeWhere } from "./challenge";
 import { IpPenalty, loginIpLimit } from "./limits";

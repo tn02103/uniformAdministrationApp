@@ -5,18 +5,12 @@ import { getIronSession } from "@/lib/ironSession";
 import { RefreshRequestHeadersSchema } from "@/zod/auth";
 import { AuthConfig } from "../config";
 import { sha256Hash, sha256HashMatches } from "../crypto";
-import { getDeviceAccountFromCookies, logSecurityAuditEntry } from "../helper";
-import {
-    __unsecuredReissueRefreshToken,
-    __unsecuredRotateRefreshToken,
-    clearRefreshTokenCookie,
-    getDbNow,
-    isSerializationFailure,
-    issueNewAccessToken,
-    IssuedRefreshToken,
-    RotationResult,
-    setRefreshTokenCookie,
-} from "../helper.tokens";
+import { logSecurityAuditEntry } from "../audit";
+import { getDeviceAccountFromCookies } from "../deviceCookie";
+import { __unsecuredReissueRefreshToken, __unsecuredRotateRefreshToken, IssuedRefreshToken, RotationResult } from "./rotation";
+import { issueNewAccessToken } from "../tokens/accessToken";
+import { clearRefreshTokenCookie, setRefreshTokenCookie } from "../tokens/refreshToken";
+import { getDbNow, isSerializationFailure } from "../transaction";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { deviceMatchesToken } from "../login/device";
 import { getRequestContext } from "../request";

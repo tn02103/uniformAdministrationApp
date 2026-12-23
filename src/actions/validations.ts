@@ -1,5 +1,6 @@
 
-import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
+import { logSecurityAuditEntry } from "@/dal/auth/audit";
+import { getIPAddress } from "@/dal/auth/request";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { PasswordChangeRequiredException, UnauthorizedException } from "@/errors/CustomException";
 import { AuthRole } from "@/lib/AuthRoles";

@@ -3,7 +3,8 @@ import { AuthRole } from "@/lib/AuthRoles"
 import { prisma } from "@/lib/db";
 import { TOTP } from "otpauth";
 import z from "zod"
-import { getIPAddress, logSecurityAuditEntry } from "../helper";
+import { logSecurityAuditEntry } from "../audit";
+import { getIPAddress } from "../request";
 import { getIronSession } from "@/lib/ironSession";
 import { headers } from "next/headers";
 import { userAgent } from "next/server";

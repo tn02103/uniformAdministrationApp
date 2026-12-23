@@ -2,8 +2,8 @@ import { prisma } from "@/lib/db";
 import { sendPasswordChangedEmail } from "@/lib/email/passwordChangedEmail";
 import { hash } from "bcrypt";
 import { userAgent } from "next/server";
-import { logSecurityAuditEntry } from "../helper";
-import { revokedTokenData } from "../helper.tokens";
+import { logSecurityAuditEntry } from "../audit";
+import { revokedTokenData } from "../tokens/revocation";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 
 const SALT_ROUNDS = 12;

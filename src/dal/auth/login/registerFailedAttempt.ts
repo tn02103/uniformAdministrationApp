@@ -1,8 +1,8 @@
 import { AuthenticationExceptionData } from "@/errors/Authentication";
 import { prisma } from "@/lib/db";
 import { sendUserBlockedEmail } from "@/lib/email/userBlockedEmail";
-import { logSecurityAuditEntry } from "../helper";
-import { revokedTokenData } from "../helper.tokens";
+import { logSecurityAuditEntry } from "../audit";
+import { revokedTokenData } from "../tokens/revocation";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { burnedChallengeData, notClosedChallengeWhere } from "./challenge";
 import { consumeUserFailureLimit } from "./limits";

@@ -1,5 +1,6 @@
 import { genericSAValidator } from "@/actions/validations";
-import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
+import { logSecurityAuditEntry } from "@/dal/auth/audit";
+import { getIPAddress } from "@/dal/auth/request";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { __unsecuredRevokeAllSessions } from "@/dal/auth/revokeAllSessions";
 import { AuthRole } from "@/lib/AuthRoles";

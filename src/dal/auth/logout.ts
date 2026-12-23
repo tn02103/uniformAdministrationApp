@@ -2,7 +2,7 @@ import { getIronSession } from "@/lib/ironSession";
 import { cookies } from "next/headers";
 import { AuthConfig } from "./config";
 import { prisma } from "@/lib/db";
-import { revokedTokenData } from "./helper.tokens";
+import { revokedTokenData } from "./tokens/revocation";
 
 
 export const logout = async () => {

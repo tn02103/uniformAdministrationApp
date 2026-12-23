@@ -2,7 +2,8 @@
 
 import { prisma } from "@/lib/db";
 import { sha256Hash } from "@/dal/auth/crypto";
-import { logSecurityAuditEntry, type UserAgent } from "@/dal/auth/helper";
+import { logSecurityAuditEntry } from "@/dal/auth/audit";
+import { type UserAgent } from "@/dal/auth/request";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import dayjs from "@/lib/dayjs";
 

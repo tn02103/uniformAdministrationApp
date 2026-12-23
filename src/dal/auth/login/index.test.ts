@@ -45,16 +45,20 @@ vi.mock('@/lib/ironSession', () => ({
     getIronSession: vi.fn().mockResolvedValue({ destroy: vi.fn() }),
 }));
 
-vi.mock('../helper', () => ({
+vi.mock('../request', async (importActual) => ({
+    ...await importActual<typeof import('../request')>(),
     getIPAddress: vi.fn().mockReturnValue('192.168.1.1'),
+}));
+vi.mock('../audit', () => ({
     logSecurityAuditEntry: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../deviceCookie', async (importActual) => ({
+    ...await importActual<typeof import('../deviceCookie')>(),
     getDeviceAccountFromCookies: vi.fn().mockReturnValue({ account: null, accountCookie: null }),
-    validateDeviceFingerprint: vi.fn(),
-    RiskLevel: { LOW: 'LOW', MEDIUM: 'MEDIUM', HIGH: 'HIGH' },
 }));
 
 vi.mock('./verifyUser', () => ({
-    verifyUser: vi.fn().mockResolvedValue({ mfaMethod: null }),
+    verifyUser: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('./handleSuccessfulLogin', () => ({

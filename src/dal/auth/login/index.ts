@@ -7,7 +7,7 @@ import { getIronSession } from "@/lib/ironSession";
 import { emailSchema, LoginPasswordFormSchema, LoginPasswordFormType } from "@/zod/auth";
 import { userNameSchema } from "@/zod/user";
 import z from "zod";
-import { logSecurityAuditEntry } from "../helper";
+import { logSecurityAuditEntry } from "../audit";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { RequestCookies } from "../request";
 import { createLoginChallenge, getLoginMfaMethods, LoginMfaMethod, setChallengeCookie } from "./challenge";

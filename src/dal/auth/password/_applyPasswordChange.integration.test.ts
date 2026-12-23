@@ -19,7 +19,7 @@ import { randomUUID } from "crypto";
 import { staticData } from "../../../../vitest/setup-dal-integration";
 import { getMockUserAgent } from "../__testHelpers__/mockData";
 import { applyPasswordChange } from "./_applyPasswordChange";
-import { logSecurityAuditEntry } from "../helper";
+import { logSecurityAuditEntry } from "../audit";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 
 vi.mock("next/server", () => ({
@@ -30,7 +30,7 @@ vi.mock("@/lib/email/passwordChangedEmail", () => ({
     sendPasswordChangedEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("../helper", () => ({
+vi.mock("../audit", () => ({
     logSecurityAuditEntry: vi.fn(),
 }));
 

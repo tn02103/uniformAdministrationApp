@@ -1,8 +1,9 @@
 "use server";
 
-import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
+import { logSecurityAuditEntry } from "@/dal/auth/audit";
+import { getIPAddress } from "@/dal/auth/request";
 import { sha256Hash } from "@/dal/auth/crypto";
-import { revokedTokenData } from "@/dal/auth/helper.tokens";
+import { revokedTokenData } from "@/dal/auth/tokens/revocation";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { prisma } from "@/lib/db";
 import { sendPasswordChangedEmail } from "@/lib/email/passwordChangedEmail";

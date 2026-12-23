@@ -6,7 +6,8 @@ import { hash, compare } from "bcrypt";
 import { headers } from "next/headers";
 import { userAgent } from "next/server";
 import { getMockUserAgent } from "../__testHelpers__/mockData";
-import { getIPAddress, logSecurityAuditEntry } from "../helper";
+import { logSecurityAuditEntry } from "../audit";
+import { getIPAddress } from "../request";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { changePassword } from "./changePassword";
 
@@ -30,8 +31,11 @@ vi.mock("next/headers", () => ({
 vi.mock("next/server", () => ({
     userAgent: vi.fn(),
 }));
-vi.mock("../helper", () => ({
+vi.mock("../request", async (importActual) => ({
+    ...await importActual<typeof import("../request")>(),
     getIPAddress: vi.fn(),
+}));
+vi.mock("../audit", () => ({
     logSecurityAuditEntry: vi.fn(),
 }));
 vi.mock("@/lib/email/passwordChangedEmail", () => ({

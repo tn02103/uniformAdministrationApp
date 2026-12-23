@@ -1,6 +1,6 @@
 import { AuthenticationException } from "@/errors/Authentication";
 import { setTimeout } from "timers/promises";
-import { logSecurityAuditEntry } from "../helper";
+import { logSecurityAuditEntry } from "../audit";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { ChallengeClosedException } from "./challenge";
 import { loginIpLimit } from "./limits";
@@ -9,7 +9,7 @@ import { LoginFailure, runLoginAction } from "./runLoginAction";
 const { mockCookieDelete } = vi.hoisted(() => ({ mockCookieDelete: vi.fn() }));
 
 vi.mock("next/headers", () => ({
-    headers: vi.fn().mockResolvedValue({ get: vi.fn().mockReturnValue(null) }),
+    headers: vi.fn().mockResolvedValue({ get: vi.fn((name: string) => name === "x-forwarded-for" ? "192.168.1.1" : null) }),
     cookies: vi.fn().mockResolvedValue({ get: vi.fn(), delete: mockCookieDelete }),
 }));
 vi.mock("next/server", () => ({
@@ -18,8 +18,7 @@ vi.mock("next/server", () => ({
 vi.mock("timers/promises", () => ({
     setTimeout: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("../helper", () => ({
-    getIPAddress: vi.fn().mockReturnValue("192.168.1.1"),
+vi.mock("../audit", () => ({
     logSecurityAuditEntry: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("./limits", () => ({

@@ -3,7 +3,8 @@ import { AuthRole } from "@/lib/AuthRoles";
 import { getIronSession } from "@/lib/ironSession";
 import { headers } from "next/headers";
 import { userAgent } from "next/server";
-import { getIPAddress, logSecurityAuditEntry } from "./helper";
+import { logSecurityAuditEntry } from "./audit";
+import { getIPAddress } from "./request";
 import { LogDebugLevel } from "./LogDebugLevel.enum";
 import { __unsecuredRevokeAllSessions } from "./revokeAllSessions";
 

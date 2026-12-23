@@ -11,7 +11,8 @@
  *
  * Every test uses its own client IP: the IP limiter keeps its state in memory for the whole file.
  */
-import type { UserAgent, DeviceIdsCookie } from '@/dal/auth/helper';
+import type { DeviceIdsCookie } from '@/dal/auth/deviceCookie';
+import type { UserAgent } from '@/dal/auth/request';
 import dayjs from '@/lib/dayjs';
 import { prisma } from '@/lib/db';
 import { getIronSession } from '@/lib/ironSession';

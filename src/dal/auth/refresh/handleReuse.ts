@@ -2,7 +2,7 @@ import { DbTransactionClient, prisma } from "@/lib/db";
 import { sendRefreshTokenReuseConfirmedEmail } from "@/lib/email/refreshTokenReuseConfirmed";
 import { RefreshTokenRevokedReason } from "@/prisma/client";
 import { AuthConfig } from "../config";
-import { revokedTokenData } from "../helper.tokens";
+import { revokedTokenData } from "../tokens/revocation";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { createRateLimiter, isLimitReached } from "../rateLimiter";
 import { RefreshContext, RefreshRefusal, unauthorized } from "./types";

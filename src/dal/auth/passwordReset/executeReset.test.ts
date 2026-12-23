@@ -2,7 +2,7 @@ import { executePasswordReset } from "./executeReset";
 import { prismaMock } from "@test-utils/prisma-mock";
 import { hash } from "bcrypt";
 import { sha256Hash } from "@/dal/auth/crypto";
-import { logSecurityAuditEntry } from "@/dal/auth/helper";
+import { logSecurityAuditEntry } from "@/dal/auth/audit";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 import { sendPasswordChangedEmail } from "@/lib/email/passwordChangedEmail";
 
@@ -30,8 +30,11 @@ vi.mock("@/dal/auth/rateLimiter", async (importActual) => {
     return { ...actual, createRateLimiter: () => new MockLimiter() };
 });
 
-vi.mock("@/dal/auth/helper", () => ({
+vi.mock("@/dal/auth/request", async (importActual) => ({
+    ...await importActual<typeof import("@/dal/auth/request")>(),
     getIPAddress: vi.fn().mockReturnValue("192.168.1.1"),
+}));
+vi.mock("@/dal/auth/audit", () => ({
     logSecurityAuditEntry: vi.fn().mockResolvedValue(undefined),
 }));
 

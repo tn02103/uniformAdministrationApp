@@ -3,7 +3,8 @@ import { DbDevice, DbTransactionClient, DbUser, prisma } from "@/lib/db";
 import { Organisation, Prisma } from "@/prisma/client";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { generateSecret, sha256Hash, sha256HashMatches } from "../crypto";
-import { DeviceIdsCookie, DeviceIdsCookieAccount, getDeviceAccountFromCookies, UserAgent, userAgentFamilyChanged } from "../helper";
+import { DeviceIdsCookie, DeviceIdsCookieAccount, getDeviceAccountFromCookies } from "../deviceCookie";
+import { UserAgent, userAgentFamilyChanged } from "../request";
 
 const deviceInclude = {
     // needed to verify the device secret of the cookie

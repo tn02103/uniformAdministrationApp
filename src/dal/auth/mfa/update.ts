@@ -7,7 +7,8 @@ import {
     toggleUserMfaSchema,
     ToggleUserMfaInput,
 } from "@/zod/auth";
-import { getIPAddress, logSecurityAuditEntry } from "../helper";
+import { logSecurityAuditEntry } from "../audit";
+import { getIPAddress } from "../request";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { headers } from "next/headers";
 import { userAgent } from "next/server";

@@ -8,7 +8,7 @@ import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adap
 import z from "zod";
 import { AuthConfig } from "../config";
 import { generateSecret, sha256Hash, sha256HashMatches } from "../crypto";
-import { logSecurityAuditEntry } from "../helper";
+import { logSecurityAuditEntry } from "../audit";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { consumeEmailSendLimit } from "./limits";
 

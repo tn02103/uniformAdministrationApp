@@ -19,7 +19,7 @@ import { staticData } from '../../../../vitest/setup-dal-integration';
 import { getHeaderGetMockImplementation, getMockUserAgent, mockUserAgentVariants } from '../__testHelpers__/mockData';
 import { AuthConfig } from '../config';
 import { generateSecret, sha256Hash } from '../crypto';
-import { DeviceIdsCookie, DeviceIdsCookieAccount } from '../helper';
+import { DeviceIdsCookie, DeviceIdsCookieAccount } from '../deviceCookie';
 import { logout } from '../logout';
 import { Login } from './index';
 import { resetUserLoginLimits } from './limits';

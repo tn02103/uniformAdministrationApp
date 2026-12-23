@@ -3,8 +3,11 @@ import { getIronSession } from "@/lib/ironSession";
 import { Prisma, Session } from "@/prisma/client";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { sendNewLoginEmail } from "@/lib/email/newLoginEmail";
-import { calculateRefreshTokenEOL, calculateSessionAbsoluteEOL, DeviceIdsCookieAccount, logSecurityAuditEntry, setDeviceAccountCookie } from "../helper";
-import { __unsecuredCreateLoginRefreshToken, issueNewAccessToken, setRefreshTokenCookie } from "../helper.tokens";
+import { logSecurityAuditEntry } from "../audit";
+import { DeviceIdsCookieAccount, setDeviceAccountCookie } from "../deviceCookie";
+import { calculateRefreshTokenEOL, calculateSessionAbsoluteEOL } from "../sessionLifetime";
+import { issueNewAccessToken } from "../tokens/accessToken";
+import { __unsecuredCreateLoginRefreshToken, setRefreshTokenCookie } from "../tokens/refreshToken";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { __unsecuredCreateDevice, toLogData, UserLoginData } from "./device";
 

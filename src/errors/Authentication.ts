@@ -1,4 +1,4 @@
-import { UserAgent } from "@/dal/auth/helper";
+import { UserAgent } from "@/dal/auth/request";
 import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
 
 /** Failure types an AuthenticationException carries; the login actions pass them on to the client as `exceptionType` */

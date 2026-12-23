@@ -1,4 +1,5 @@
-import { logSecurityAuditEntry, SecurityActionTypes, UserAgent } from "./helper";
+import { logSecurityAuditEntry, SecurityActionTypes } from "./audit";
+import { UserAgent } from "./request";
 import { LogDebugLevel } from "./LogDebugLevel.enum";
 import { createRateLimiter, isLimitReached, RateLimiterRes } from "./rateLimiter";
 

@@ -1,6 +1,6 @@
 import { prisma, DbTransactionClient } from "@/lib/db";
 import { RefreshTokenRevokedReason } from "@/prisma/client";
-import { revokedTokenData } from "./helper.tokens";
+import { revokedTokenData } from "./tokens/revocation";
 
 /**
  * Ends every session of a user and revokes all of their active refresh tokens.

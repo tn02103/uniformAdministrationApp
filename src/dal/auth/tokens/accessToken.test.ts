@@ -1,93 +1,6 @@
-/**
- * Unit Tests for Token Helper Functions
- *
- * Pure helpers and the retry logic of the Serializable transaction (mocked Prisma).
- * Rotation and re-issue are covered by refresh/refreshAccessToken.integration.test.ts against a real database.
- */
-
-import { issueNewAccessToken, isSerializationFailure, revokedTokenData, runSerializableTransaction } from './helper.tokens';
-import { prisma } from '@/lib/db';
 import { AuthRole } from '@/lib/AuthRoles';
 import { Mock } from 'vitest';
-import { AuthConfig } from './config';
-
-const mockTransaction = vi.mocked(prisma.$transaction);
-
-describe('revokedTokenData', () => {
-    it('records status, reason and time of the revocation', () => {
-        const at = new Date('2026-12-20T10:00:00Z');
-        expect(revokedTokenData('LOGOUT', at)).toEqual({ status: 'revoked', revokedReason: 'LOGOUT', revokedAt: at });
-    });
-
-    it('defaults revokedAt to now', () => {
-        const before = Date.now();
-        const { revokedAt } = revokedTokenData('PASSWORD_CHANGE');
-        expect(revokedAt.getTime()).toBeGreaterThanOrEqual(before);
-    });
-});
-
-describe('isSerializationFailure', () => {
-    it.each([
-        ['Prisma P2034', { code: 'P2034', message: 'Transaction failed due to a write conflict or a deadlock' }],
-        ['Postgres 40001 from the driver adapter', new Error('Error occurred during query execution: code 40001')],
-        ['Postgres message', new Error('could not serialize access due to read/write dependencies among transactions')],
-    ])('detects %s', (_, error) => {
-        expect(isSerializationFailure(error)).toBe(true);
-    });
-
-    it.each([
-        ['another Prisma error', { code: 'P2025', message: 'Record not found' }],
-        ['a plain error', new Error('boom')],
-        ['undefined', undefined],
-        ['a string', 'P2034'],
-    ])('ignores %s', (_, error) => {
-        expect(isSerializationFailure(error)).toBe(false);
-    });
-});
-
-describe('runSerializableTransaction', () => {
-    const serializationFailure = Object.assign(new Error('write conflict'), { code: 'P2034' });
-
-    afterEach(() => {
-        mockTransaction.mockReset();
-        // restore the default behaviour of the setup file: run the callback with the mocked client
-        mockTransaction.mockImplementation(((fn: (client: typeof prisma) => unknown) => fn(prisma)) as never);
-    });
-
-    it('runs the callback in a Serializable transaction with the configured timeout', async () => {
-        mockTransaction.mockResolvedValueOnce('result' as never);
-
-        await expect(runSerializableTransaction(async () => 'result')).resolves.toBe('result');
-        expect(mockTransaction).toHaveBeenCalledWith(expect.any(Function), {
-            isolationLevel: 'Serializable',
-            timeout: AuthConfig.refresh.txTimeoutMs,
-        });
-    });
-
-    it('retries once on a serialization failure (P2034)', async () => {
-        mockTransaction
-            .mockRejectedValueOnce(serializationFailure)
-            .mockResolvedValueOnce('second try' as never);
-
-        await expect(runSerializableTransaction(async () => 'x')).resolves.toBe('second try');
-        expect(mockTransaction).toHaveBeenCalledTimes(1 + AuthConfig.refresh.txRetries);
-    });
-
-    it('rethrows the serialization failure when the retry fails as well', async () => {
-        mockTransaction.mockRejectedValue(serializationFailure);
-
-        await expect(runSerializableTransaction(async () => 'x')).rejects.toBe(serializationFailure);
-        expect(mockTransaction).toHaveBeenCalledTimes(1 + AuthConfig.refresh.txRetries);
-    });
-
-    it('does not retry other errors', async () => {
-        const error = new Error('boom');
-        mockTransaction.mockRejectedValue(error);
-
-        await expect(runSerializableTransaction(async () => 'x')).rejects.toBe(error);
-        expect(mockTransaction).toHaveBeenCalledTimes(1);
-    });
-});
+import { issueNewAccessToken } from './accessToken';
 
 describe('issueNewAccessToken', () => {
     const mockSave = vi.fn();
@@ -228,4 +141,3 @@ describe('issueNewAccessToken', () => {
         expect(saveCompleted).toBe(true);
     });
 });
-
