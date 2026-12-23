@@ -2,6 +2,7 @@
  * Renders every email of the app in German and English through the shared template
  * and checks recipients, subject, layout and content.
  */
+import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { InspectionReview } from "@/types/deficiencyTypes";
 import { EmailTestLocale, setEmailTestLocale, translate } from "../../../vitest/helpers/emailTestI18n";
@@ -165,6 +166,11 @@ describe.each(["de", "en"] as const)("emails in locale %s", (locale) => {
 
     it("user blocked (user and administrators)", async () => {
         await sendUserBlockedEmail(user.id);
+
+        // Only the administrators of the blocked user's own organisation are notified
+        expect(prisma.user.findMany).toHaveBeenCalledWith({
+            where: { organisationId: user.organisationId, role: { in: [AuthRole.admin] } },
+        });
 
         const [userMail, adminMail] = sentMails();
         expect(userMail.to).toBe(user.email);
