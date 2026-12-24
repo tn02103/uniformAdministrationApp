@@ -1,4 +1,4 @@
-import { refreshAccessToken } from "@/dal/auth/refresh/refreshAccessToken";
+import { refreshAccessToken } from "@/dal/auth/workflows/refresh/refreshAccessToken";
 import { NextResponse } from "next/server";
 
 export const POST = async () => {

@@ -1,19 +1,19 @@
 "use server";
 
-import { userLogin } from "./login";
-import { userLoginMfa } from "./login/mfaStep";
-import { resendLoginEmailCode } from "./login/resendEmailCode";
-import { userLogout } from "./logout";
-import { userLogoutOtherDevices } from "./logoutOtherDevices";
-import { addTwoFactorApp, removeUnverifiedTwoFactorApp, verifyTwoFactorAuthApp } from "./mfa/addAuthApp";
-import { removeMfaApp } from "./mfa/delete";
-import { setDefaultMfaMethod, toggleUserMfa } from "./mfa/update";
-import { userChangePassword } from "./password/changePassword";
-import { userForcedChangePassword } from "./password/forcedChangePassword";
-import { executePasswordReset } from "./passwordReset/executeReset";
-import { requestPasswordReset } from "./passwordReset/requestReset";
-import { validatePasswordResetToken } from "./passwordReset/validateResetToken";
-import { getOwnProfileData } from "./profile/get";
+import { userLogin } from "./workflows/login/passwordStep";
+import { userLoginMfa } from "./workflows/login/mfaStep";
+import { resendLoginEmailCode } from "./workflows/login/resendEmailCode";
+import { userLogout } from "./workflows/logout";
+import { userLogoutOtherDevices } from "./workflows/logoutOtherDevices";
+import { addTwoFactorApp, removeUnverifiedTwoFactorApp, verifyTwoFactorAuthApp } from "./workflows/mfa/addApp";
+import { removeMfaApp } from "./workflows/mfa/removeApp";
+import { setDefaultMfaMethod, toggleUserMfa } from "./workflows/mfa/settings";
+import { userChangePassword } from "./workflows/password/changePassword";
+import { userForcedChangePassword } from "./workflows/password/forcedChangePassword";
+import { executePasswordReset } from "./workflows/password/executeReset";
+import { requestPasswordReset } from "./workflows/password/requestReset";
+import { validatePasswordResetToken } from "./workflows/password/validateResetToken";
+import { getOwnProfileData } from "./workflows/profile";
 
 export {
     userLogin,

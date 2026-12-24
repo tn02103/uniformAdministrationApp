@@ -1,7 +1,7 @@
 "use server";
 
-import { getDeviceAccountFromCookies } from "@/dal/auth/deviceCookie";
-import { getValidSessionUser } from "@/dal/auth/session/getValidSessionUser";
+import { getDeviceAccountFromCookies } from "@/dal/auth/data/device";
+import { getValidSessionUser } from "@/dal/auth/workflows/validateSession";
 import { prisma } from "@/lib/db";
 import { getI18n, getScopedI18n } from "@/lib/locales/config";
 import { Metadata } from "next";

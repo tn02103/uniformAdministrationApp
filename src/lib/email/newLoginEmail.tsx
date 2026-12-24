@@ -1,4 +1,4 @@
-import type { UserAgent } from "@/dal/auth/request";
+import type { UserAgent } from "@/dal/auth/shared/request";
 import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
 import { getScopedI18n } from "@/lib/locales/config";

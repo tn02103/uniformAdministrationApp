@@ -24,11 +24,11 @@ vi.mock("next/server", () => ({
     userAgent: vi.fn().mockReturnValue({ ua: "test-agent" }),
 }));
 
-vi.mock("@/dal/auth/request", async (importActual) => ({
-    ...await importActual<typeof import("@/dal/auth/request")>(),
+vi.mock("@/dal/auth/shared/request", async (importActual) => ({
+    ...await importActual<typeof import("@/dal/auth/shared/request")>(),
     getIPAddress: vi.fn().mockReturnValue("127.0.0.1"),
 }));
-vi.mock("@/dal/auth/audit", () => ({
+vi.mock("@/dal/auth/shared/audit", () => ({
     logSecurityAuditEntry: vi.fn().mockResolvedValue(undefined),
 }));
 

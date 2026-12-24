@@ -4,7 +4,7 @@ import { Form } from "@/components/fields/Form";
 import { InputFormField } from "@/components/fields/InputFormField";
 import { SelectFormField } from "@/components/fields/SelectFormField";
 import { resendLoginEmailCode, userLoginMfa } from "@/dal/auth";
-import type { LoginMfaMethod } from "@/dal/auth/login/challenge";
+import type { LoginMfaMethod } from "@/dal/auth/data/loginChallenge";
 import { useI18n } from "@/lib/locales/client";
 import { LoginMfaFormSchema, LoginMfaFormType } from "@/zod/auth";
 import { faSpinner } from "@fortawesome/free-solid-svg-icons";

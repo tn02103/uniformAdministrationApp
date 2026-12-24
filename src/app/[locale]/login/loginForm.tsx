@@ -7,7 +7,7 @@ import { userLogin } from "@/dal/auth";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { refreshTokens } from "@/lib/auth/refreshTokens";
 import { useCurrentLocale, useI18n } from "@/lib/locales/client";
-import type { LoginMfaMethod } from "@/dal/auth/login/challenge";
+import type { LoginMfaMethod } from "@/dal/auth/data/loginChallenge";
 import { LoginPasswordFormSchema, LoginPasswordFormType } from "@/zod/auth";
 import { faSpinner } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";

@@ -1,4 +1,4 @@
-import { userLogin } from "@/dal/auth/login";
+import { userLogin } from "@/dal/auth/workflows/login/passwordStep";
 import { NextResponse } from "next/server";
 
 export const POST = async (request: Request) => {

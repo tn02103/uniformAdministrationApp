@@ -1,4 +1,4 @@
-import type { UserAgent } from "../request";
+import type { UserAgent } from "../shared/request";
 
 // default mock data
 export const getMockUserAgent = (overwrite: Partial<UserAgent> = {}): UserAgent => {

@@ -1,4 +1,4 @@
-import { AuthConfig } from "@/dal/auth/config";
+import { AuthConfig } from "@/dal/auth/shared/config";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { randomUUID } from "crypto";

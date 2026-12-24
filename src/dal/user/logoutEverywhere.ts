@@ -1,8 +1,8 @@
 import { genericSAValidator } from "@/actions/validations";
-import { logSecurityAuditEntry } from "@/dal/auth/audit";
-import { getIPAddress } from "@/dal/auth/request";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
-import { __unsecuredRevokeAllSessions } from "@/dal/auth/revokeAllSessions";
+import { logSecurityAuditEntry } from "@/dal/auth/shared/audit";
+import { getIPAddress } from "@/dal/auth/shared/request";
+import { LogDebugLevel } from "@/dal/auth/shared/LogDebugLevel.enum";
+import { __unsecuredRevokeAllSessions } from "@/dal/auth/data/session";
 import { AuthRole } from "@/lib/AuthRoles";
 import { AdminLogoutUserEverywhereInput, AdminLogoutUserEverywhereSchema } from "@/zod/user";
 import { headers } from "next/headers";

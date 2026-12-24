@@ -1,4 +1,4 @@
-import { userLogout } from "@/dal/auth/logout";
+import { userLogout } from "@/dal/auth/workflows/logout";
 import { locales } from "@/lib/locales/config";
 import { NextRequest, NextResponse } from "next/server";
 
