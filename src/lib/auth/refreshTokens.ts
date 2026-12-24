@@ -1,4 +1,4 @@
-import { AuthConfig } from "@/dal/auth/config";
+import { AuthClientConfig } from "./clientConfig";
 
 /**
  * Client side of the refresh-token rotation (#494): one shared `refreshTokens()` for every trigger
@@ -68,7 +68,7 @@ const resumeLocally = () => {
     stopped = false;
 }
 
-const getChannel = (): BroadcastChannel | null => {
+const ensureChannel = (): BroadcastChannel | null => {
     if (channel || typeof window === "undefined" || !("BroadcastChannel" in window)) {
         return channel;
     }
@@ -102,7 +102,7 @@ const getChannel = (): BroadcastChannel | null => {
     return channel;
 }
 
-const broadcast = (message: AuthChannelMessage) => getChannel()?.postMessage(message);
+const broadcast = (message: AuthChannelMessage) => ensureChannel()?.postMessage(message);
 
 // ##### LAST SUCCESS (shared by all tabs) #####
 export const getLastSuccess = (): string | null => {
@@ -127,7 +127,7 @@ export const isRefreshDue = (): boolean => {
     const lastSuccess = getLastSuccess();
     if (!lastSuccess) return true;
     const age = Date.now() - new Date(lastSuccess).getTime();
-    return !(age >= 0 && age < AuthConfig.accessToken.refreshInterval * 1000);
+    return !(age >= 0 && age < AuthClientConfig.accessToken.refreshInterval * 1000);
 }
 
 /** Announces a login of this tab to the other tabs and marks the access token as fresh. */
@@ -155,7 +155,7 @@ export const announceLogout = () => {
  * If the callback fails, the refresh is resumed in every tab and the error is passed on.
  */
 export const runWithRefreshStopped = async <T>(callback: () => Promise<T>): Promise<T> => {
-    getChannel();
+    ensureChannel();
     stopLocally();
     broadcast({ type: "STOP_REFRESH" });
     try {
@@ -175,7 +175,7 @@ export const subscribeAuthChannel = (listener: (message: AuthChannelMessage) => 
     // a separate channel object: BroadcastChannel delivers to every other object of the same name, also in this tab
     const subscription = new BroadcastChannel(AUTH_CHANNEL_NAME);
     subscription.onmessage = (event: MessageEvent<AuthChannelMessage>) => listener(event.data);
-    getChannel();
+    ensureChannel();
     return () => subscription.close();
 }
 
@@ -185,7 +185,7 @@ export const subscribeAuthChannel = (listener: (message: AuthChannelMessage) => 
  * a call while this tab already waits for or holds the lock returns the same promise.
  */
 export const refreshTokens = (options: RefreshTokensOptions = {}): Promise<RefreshOutcome> => {
-    getChannel();
+    ensureChannel();
     if (queuedRefresh) {
         return queuedRefresh;
     }
@@ -217,7 +217,7 @@ const withRefreshLock = <T>(callback: () => Promise<T>): Promise<T> => {
 
 /** The owner loop: one key, attempts until 200 or 401, or until a logout stops it. */
 const runRefresh = async (): Promise<RefreshOutcome> => {
-    const { graceRetryDelayMs, retryBackoffMs } = AuthConfig.refresh;
+    const { graceRetryDelayMs, retryBackoffMs } = AuthClientConfig.refresh;
     // a tab that gets the lock while a key is pending takes it over: the previous owner is finished or gone
     let pending: PendingKey = handedOverKey
         ? { key: handedOverKey.key, attempt: handedOverKey.attempt + 1 }
@@ -278,7 +278,7 @@ type RefreshRequestResult = { status: number; code?: string };
  */
 const sendRefreshRequest = async ({ key, attempt }: PendingKey, stopSignal: AbortSignal): Promise<RefreshRequestResult> => {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), AuthConfig.refresh.requestTimeoutMs);
+    const timeout = setTimeout(() => controller.abort(), AuthClientConfig.refresh.requestTimeoutMs);
     // a logout aborts the running attempt as well (no AbortSignal.any: not available in older Safari / Firefox)
     const abortOnStop = () => controller.abort();
     stopSignal.addEventListener("abort", abortOnStop, { once: true });

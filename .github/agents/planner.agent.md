@@ -60,7 +60,7 @@ Use this format for each contract:
 ```
 interface_contracts:
   - name: <functionOrComponentName>
-    file: <intended file path, e.g. src/dal/auth/password/forcedChangePassword.ts>
+    file: <intended file path, e.g. src/dal/auth/workflows/password/forcedChangePassword.ts>
     action: create | update | delete
     layer: dal_function | global_function | zod_schema | component
     props:

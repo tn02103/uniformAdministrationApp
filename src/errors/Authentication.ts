@@ -1,7 +1,8 @@
-import { UserAgent } from "@/dal/auth/helper";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
+import { UserAgent } from "@/dal/auth/shared/request";
+import { LogDebugLevel } from "@/dal/auth/shared/LogDebugLevel.enum";
 
-export type ExceptionType = "AuthenticationFailed" | "User Blocked" | "UnknownError" | "TwoFactorRequired" | "TooManyRequests" | "RefreshTokenReuseDetected" | "NetworkRetry";
+/** Failure types an AuthenticationException carries; the login actions pass them on to the client as `exceptionType` */
+export type ExceptionType = "AuthenticationFailed" | "User Blocked" | "UnknownError" | "TooManyRequests";
 export type AuthenticationExceptionData = {
     ipAddress: string;
     userAgent: UserAgent;

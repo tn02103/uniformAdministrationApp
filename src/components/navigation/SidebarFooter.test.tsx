@@ -45,7 +45,7 @@ describe('SidebarFooter', () => {
         setSidebarFixed = vi.fn();
         mockLogout = vi.fn().mockResolvedValue(undefined);
         mockUseSidebarContext.mockReturnValue(defaultSidebarContext);
-        mockUseAuth.mockReturnValue({ logout: mockLogout, isAuthenticated: true, isRefreshing: false, refreshToken: vi.fn(), onLoginSuccess: vi.fn(), lastAccessTokenRefresh: { lastSuccess: null, lastTry: null, state: 'initial' } });
+        mockUseAuth.mockReturnValue({ logout: mockLogout, isAuthenticated: true, refreshToken: vi.fn(), onLoginSuccess: vi.fn() });
         mockUseSessionStorage.mockReturnValue([true, setSidebarFixed, vi.fn()]);
     });
 

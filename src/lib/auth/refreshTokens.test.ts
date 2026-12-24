@@ -1,7 +1,7 @@
 /**
  * Client refresh (#494): Web Lock, in-memory idempotency key with handover, AbortController, retries without give-up.
  */
-import { AuthConfig } from "@/dal/auth/config";
+import { AuthClientConfig } from "@/lib/auth/clientConfig";
 import {
     __resetRefreshStateForTests,
     announceLoginSuccess,
@@ -156,7 +156,7 @@ describe("refreshTokens", () => {
                 .mockResolvedValueOnce(respond(429))
                 .mockRejectedValueOnce(new TypeError("network down"))
                 .mockResolvedValueOnce(respond(200));
-            const { retryBackoffMs } = AuthConfig.refresh;
+            const { retryBackoffMs } = AuthClientConfig.refresh;
 
             const result = refreshTokens();
             await vi.advanceTimersByTimeAsync(0);
@@ -175,7 +175,7 @@ describe("refreshTokens", () => {
 
         it("keeps retrying at the last backoff step and never gives up", async () => {
             mockFetch.mockResolvedValue(respond(500));
-            const { retryBackoffMs } = AuthConfig.refresh;
+            const { retryBackoffMs } = AuthClientConfig.refresh;
 
             void refreshTokens();
             const total = retryBackoffMs.reduce((a, b) => a + b, 0) + 3 * retryBackoffMs.at(-1)!;
@@ -193,9 +193,9 @@ describe("refreshTokens", () => {
                 .mockResolvedValueOnce(respond(200));
 
             const result = refreshTokens();
-            await vi.advanceTimersByTimeAsync(AuthConfig.refresh.requestTimeoutMs);
+            await vi.advanceTimersByTimeAsync(AuthClientConfig.refresh.requestTimeoutMs);
             expect((fetchCalls()[0].init.signal as AbortSignal).aborted).toBe(true);
-            await vi.advanceTimersByTimeAsync(AuthConfig.refresh.retryBackoffMs[0]);
+            await vi.advanceTimersByTimeAsync(AuthClientConfig.refresh.retryBackoffMs[0]);
 
             await expect(result).resolves.toBe("refreshed");
             expect(fetchCalls().map(c => c.attempt)).toEqual([1, 2]);
@@ -208,7 +208,7 @@ describe("refreshTokens", () => {
                 .mockResolvedValueOnce(respond(200));
 
             const result = refreshTokens();
-            await vi.advanceTimersByTimeAsync(AuthConfig.refresh.graceRetryDelayMs - 1);
+            await vi.advanceTimersByTimeAsync(AuthClientConfig.refresh.graceRetryDelayMs - 1);
             expect(mockFetch).toHaveBeenCalledTimes(1);
             await vi.advanceTimersByTimeAsync(1);
 
@@ -233,7 +233,7 @@ describe("refreshTokens", () => {
             const key = fetchCalls()[0].key;
             const stored = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
             expect(stored).not.toContain(key);
-            await vi.advanceTimersByTimeAsync(AuthConfig.refresh.retryBackoffMs[0]);
+            await vi.advanceTimersByTimeAsync(AuthClientConfig.refresh.retryBackoffMs[0]);
             await result;
         });
     });
@@ -250,7 +250,7 @@ describe("refreshTokens", () => {
                 .mockResolvedValueOnce(respond(200));
 
             const result = refreshTokens();
-            await vi.advanceTimersByTimeAsync(AuthConfig.refresh.retryBackoffMs.at(-1)! * 3);
+            await vi.advanceTimersByTimeAsync(AuthClientConfig.refresh.retryBackoffMs.at(-1)! * 3);
             expect(mockFetch).toHaveBeenCalledTimes(1);
 
             setOnline(true);
@@ -266,7 +266,7 @@ describe("refreshTokens", () => {
             mockFetch.mockRejectedValueOnce(new TypeError("network down")).mockResolvedValueOnce(respond(200));
 
             const result = refreshTokens();
-            await vi.advanceTimersByTimeAsync(AuthConfig.refresh.retryBackoffMs[0] - 1);
+            await vi.advanceTimersByTimeAsync(AuthClientConfig.refresh.retryBackoffMs[0] - 1);
             expect(mockFetch).toHaveBeenCalledTimes(1);
             await vi.advanceTimersByTimeAsync(1);
 

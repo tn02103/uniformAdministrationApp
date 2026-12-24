@@ -3,7 +3,7 @@ import "server-only";
 import { getUniformSizelists } from "@/actions/controllers/UniformSizeController";
 import GlobalDataProvider from "@/components/globalDataProvider";
 import Sidebar from "@/components/navigation/Sidebar";
-import { getValidSessionUser } from "@/dal/auth/session/getValidSessionUser";
+import { getValidSessionUser } from "@/dal/auth/workflows/validateSession";
 import { getIronSession } from "@/lib/ironSession";
 import { redirect } from "next/navigation";
 import { ReactNode } from "react";
