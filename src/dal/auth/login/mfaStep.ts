@@ -1,5 +1,4 @@
 import { AuthenticationException, AuthenticationExceptionData } from "@/errors/Authentication";
-import { prisma } from "@/lib/db";
 import { sendPasswordCompromisedEmail } from "@/lib/email/passwordCompromisedEmail";
 import { LoginMfaFormSchema, LoginMfaFormType } from "@/zod/auth";
 import { AuthConfig } from "../config";
@@ -8,7 +7,7 @@ import { logSecurityAuditEntry } from "../audit";
 import { UserAgent } from "../request";
 import { LogDebugLevel } from "../LogDebugLevel.enum";
 import { __unsecuredVerifyLoginTotp } from "../mfa/verify";
-import { burnChallenges, ChallengeClosedException, deleteChallengeCookie, LoadedLoginChallenge, loadOpenChallenge, notClosedChallengeWhere, openChallengeWhere } from "./challenge";
+import { burnChallenges, ChallengeClosedException, consumeLoginChallenge, deleteChallengeCookie, LoadedLoginChallenge, loadOpenChallenge, reserveAttemptOnLoginChallenge } from "./challenge";
 import { resolveLoginContext } from "./device";
 import { handleSuccessfulLogin } from "./handleSuccessfulLogin";
 import { IpPenalty, isUserFailureLimitReached, loginIpLimit } from "./limits";
@@ -19,99 +18,6 @@ export type LoginMfaReturnType = { loginSuccessful: true } | ({ loginSuccessful:
 
 type VerifiedCode = { method: "email" } | { method: "totp"; appId: string; step: number };
 
-/**
- * MFA step of the login. The challenge is taken from the httpOnly challenge cookie; the password is not resent.
- * A correct code completes the login in one transaction: consume the challenge, store the TOTP step,
- * create device / session / refresh token. Cookies are set after the commit.
- */
-export const userLoginMfa = async (props: LoginMfaFormType): Promise<LoginMfaReturnType> => runLoginAction<LoginMfaReturnType>({
-    action: "LOGIN_MFA_VERIFY",
-    timingDelay: true,
-    toResult: (failure) => ({ loginSuccessful: false, ...failure }),
-}, async ({ cookieList, ipAddress, agent, logData }) => {
-    const parsed = LoginMfaFormSchema.safeParse(props);
-    if (!parsed.success) {
-        await loginIpLimit.consume(ipAddress, IpPenalty.invalidInput, agent);
-        throw new AuthenticationException("MFA props could not be passed via zod schema", "UnknownError", LogDebugLevel.CRITICAL, logData);
-    }
-    const { method, code } = parsed.data;
-
-    const challenge = await loadOpenChallenge(cookieList, logData).catch(async (e) => {
-        await loginIpLimit.consume(ipAddress, IpPenalty.failedAttempt, agent);
-        throw e;
-    });
-    const { user } = challenge;
-
-    if (await isUserFailureLimitReached(user.id)) {
-        throw new AuthenticationException("Too many failed attempts for this user", "TooManyRequests", LogDebugLevel.WARNING, logData);
-    }
-
-    // Reserve one attempt before the code is checked, so parallel guesses cannot exceed the attempt limit
-    const reserved = await prisma.loginChallenge.updateManyAndReturn({
-        where: { id: challenge.id, ...openChallengeWhere() },
-        data: { attempts: { increment: 1 } },
-        select: { attempts: true },
-    });
-    if (reserved.length !== 1) {
-        throw new ChallengeClosedException("Login challenge closed while the code was checked", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
-    }
-    const attempt = reserved[0].attempts;
-
-    const verified = await verifyCode(challenge, method, code, logData);
-    if (!verified) {
-        return handleWrongCode(challenge, attempt, logData, ipAddress, agent);
-    }
-
-    // ############# COMPLETE THE LOGIN #############
-    const userLoginData = await resolveLoginContext({
-        cookieList,
-        user,
-        organisation: challenge.organisation,
-        ipAddress,
-        agent,
-    });
-    await handleSuccessfulLogin({
-        userLoginData,
-        cookieList,
-        mfaMethod: verified.method,
-        inTransaction: async (client) => {
-            const consumed = await client.loginChallenge.updateMany({
-                where: {
-                    id: challenge.id,
-                    ...notClosedChallengeWhere,
-                    expiresAt: { gt: new Date() },
-                    // the attempt of this request is already counted
-                    attempts: { lte: AuthConfig.loginChallenge.maxAttempts },
-                },
-                data: { consumedAt: new Date(), codeHash: null },
-            });
-            if (consumed.count !== 1) {
-                throw new AuthenticationException("Lost the race to consume the login challenge (double submit)", "AuthenticationFailed", LogDebugLevel.INFO, logData);
-            }
-
-            if (verified.method === "totp") {
-                const stepStored = await client.twoFactorApp.updateMany({
-                    where: {
-                        id: verified.appId,
-                        userId: user.id,
-                        verifiedAt: { not: null },
-                        OR: [
-                            { lastUsedStep: null },
-                            { lastUsedStep: { lt: verified.step } },
-                        ],
-                    },
-                    data: { lastUsedStep: verified.step, lastUsedAt: new Date() },
-                });
-                if (stepStored.count !== 1) {
-                    throw new AuthenticationException("TOTP replay: the same code was used in parallel", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
-                }
-            }
-        },
-    });
-
-    deleteChallengeCookie(cookieList);
-    return { loginSuccessful: true };
-});
 
 /**
  * Checks the code against the challenge (email) or the TOTP app. Read-only.
@@ -184,3 +90,78 @@ const handleWrongCode = async (
     }
     throw new AuthenticationException(`Wrong MFA code (attempt ${attempt} of ${AuthConfig.loginChallenge.maxAttempts})`, "AuthenticationFailed", LogDebugLevel.INFO, logData);
 }
+
+
+/**
+ * MFA step of the login. The challenge is taken from the httpOnly challenge cookie; the password is not resent.
+ * A correct code completes the login in one transaction: consume the challenge, store the TOTP step,
+ * create device / session / refresh token. Cookies are set after the commit.
+ */
+export const userLoginMfa = async (props: LoginMfaFormType): Promise<LoginMfaReturnType> => runLoginAction<LoginMfaReturnType>({
+    action: "LOGIN_MFA_VERIFY",
+    timingDelay: true,
+    toResult: (failure) => ({ loginSuccessful: false, ...failure }),
+}, async ({ cookieList, ipAddress, agent, logData }) => {
+    const parsed = LoginMfaFormSchema.safeParse(props);
+    if (!parsed.success) {
+        await loginIpLimit.consume(ipAddress, IpPenalty.invalidInput, agent);
+        throw new AuthenticationException("MFA props could not be passed via zod schema", "UnknownError", LogDebugLevel.CRITICAL, logData);
+    }
+    const { method, code } = parsed.data;
+
+    const challenge = await loadOpenChallenge(cookieList, logData).catch(async (e) => {
+        await loginIpLimit.consume(ipAddress, IpPenalty.failedAttempt, agent);
+        throw e;
+    });
+    const { user } = challenge;
+
+    if (await isUserFailureLimitReached(user.id)) {
+        throw new AuthenticationException("Too many failed attempts for this user", "TooManyRequests", LogDebugLevel.WARNING, logData);
+    }
+
+    // Reserve one attempt before the code is checked, so parallel guesses cannot exceed the attempt limit
+    const attempt = await reserveAttemptOnLoginChallenge(challenge.id, logData);
+
+    const verified = await verifyCode(challenge, method, code, logData);
+    if (!verified) {
+        return handleWrongCode(challenge, attempt, logData, ipAddress, agent);
+    }
+
+    // ############# COMPLETE THE LOGIN #############
+    const userLoginData = await resolveLoginContext({
+        cookieList,
+        user,
+        organisation: challenge.organisation,
+        ipAddress,
+        agent,
+    });
+    await handleSuccessfulLogin({
+        userLoginData,
+        cookieList,
+        mfaMethod: verified.method,
+        inTransaction: async (client) => {
+            await consumeLoginChallenge(client, challenge.id, logData);
+
+            if (verified.method === "totp") {
+                const stepStored = await client.twoFactorApp.updateMany({
+                    where: {
+                        id: verified.appId,
+                        userId: user.id,
+                        verifiedAt: { not: null },
+                        OR: [
+                            { lastUsedStep: null },
+                            { lastUsedStep: { lt: verified.step } },
+                        ],
+                    },
+                    data: { lastUsedStep: verified.step, lastUsedAt: new Date() },
+                });
+                if (stepStored.count !== 1) {
+                    throw new AuthenticationException("TOTP replay: the same code was used in parallel", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
+                }
+            }
+        },
+    });
+
+    deleteChallengeCookie(cookieList);
+    return { loginSuccessful: true };
+});

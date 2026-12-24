@@ -1,6 +1,6 @@
 import { AuthenticationException, AuthenticationExceptionData } from "@/errors/Authentication";
 import dayjs from "@/lib/dayjs";
-import { DbUser, prisma } from "@/lib/db";
+import { DbTransactionClient, DbUser, prisma } from "@/lib/db";
 import { sendTokenViaEmail } from "@/lib/email/emailToken";
 import { Prisma } from "@/prisma/client";
 import { randomInt } from "crypto";
@@ -225,4 +225,42 @@ export const loadOpenChallenge = async (cookieList: ReadonlyRequestCookies, logD
         throw new ChallengeClosedException("User was locked or deactivated during the login challenge", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
     }
     return challenge;
+}
+
+// ########## ATTEMPT / CONSUME ##########
+/**
+ * Reserves one attempt before the code is checked, so parallel guesses cannot exceed the attempt limit.
+ * @returns the number of attempts including this one
+ * @throws ChallengeClosedException if the challenge was closed in the meantime
+ */
+export const reserveAttemptOnLoginChallenge = async (challengeId: string, logData: AuthenticationExceptionData): Promise<number> => {
+    const reserved = await prisma.loginChallenge.updateManyAndReturn({
+        where: { id: challengeId, ...openChallengeWhere() },
+        data: { attempts: { increment: 1 } },
+        select: { attempts: true },
+    });
+    if (reserved.length !== 1) {
+        throw new ChallengeClosedException("Login challenge closed while the code was checked", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
+    }
+    return reserved[0].attempts;
+}
+
+/**
+ * Consumes the challenge inside the login transaction. The attempt has to be reserved before.
+ * @throws AuthenticationException if the challenge was already closed (double submit), which rolls back the login
+ */
+export const consumeLoginChallenge = async (client: DbTransactionClient, challengeId: string, logData: AuthenticationExceptionData): Promise<void> => {
+    const consumed = await client.loginChallenge.updateMany({
+        where: {
+            id: challengeId,
+            ...notClosedChallengeWhere,
+            expiresAt: { gt: new Date() },
+            // the attempt of this request is already counted
+            attempts: { lte: AuthConfig.loginChallenge.maxAttempts },
+        },
+        data: { consumedAt: new Date(), codeHash: null },
+    });
+    if (consumed.count !== 1) {
+        throw new AuthenticationException("Lost the race to consume the login challenge (double submit)", "AuthenticationFailed", LogDebugLevel.INFO, logData);
+    }
 }
