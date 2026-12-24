@@ -5,7 +5,6 @@ import { headers } from "next/headers";
 import { userAgent } from "next/server";
 import { getMockUserAgent } from "../../__testHelpers__/mockData";
 import { logSecurityAuditEntry } from "../../shared/audit";
-import { getIPAddress } from "../../shared/request";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
 import { applyPasswordChange } from "./applyPasswordChange";
 import { userForcedChangePassword } from "./forcedChangePassword";
@@ -29,10 +28,6 @@ vi.mock("next/headers", () => ({
 vi.mock("next/server", () => ({
     userAgent: vi.fn(),
 }));
-vi.mock("../../shared/request", async (importActual) => ({
-    ...await importActual<typeof import("../../shared/request")>(),
-    getIPAddress: vi.fn(),
-}));
 vi.mock("../../shared/audit", () => ({
     logSecurityAuditEntry: vi.fn(),
 }));
@@ -44,7 +39,6 @@ const mockGenericSAValidator = vi.mocked(genericSAValidator);
 const mockGetIronSession = vi.mocked(getIronSession);
 const mockHeaders = vi.mocked(headers);
 const mockUserAgent = vi.mocked(userAgent);
-const mockGetIPAddress = vi.mocked(getIPAddress);
 const mockLogSecurityAuditEntry = vi.mocked(logSecurityAuditEntry);
 const mockApplyPasswordChange = vi.mocked(applyPasswordChange);
 
@@ -73,9 +67,8 @@ describe("forcedChangePassword", () => {
             baseProps,
         ] as any);
         mockGetIronSession.mockResolvedValue({ ...mockSession, save: vi.fn().mockResolvedValue(undefined) } as any);
-        mockHeaders.mockResolvedValue({} as any);
+        mockHeaders.mockResolvedValue({ get: () => mockIPAddress } as any);
         mockUserAgent.mockReturnValue(getMockUserAgent());
-        mockGetIPAddress.mockReturnValue(mockIPAddress);
         mockLogSecurityAuditEntry.mockResolvedValue(undefined);
         mockApplyPasswordChange.mockResolvedValue(undefined);
         mockRateLimiterInstance.get.mockResolvedValue(null);
@@ -161,7 +154,7 @@ describe("forcedChangePassword", () => {
             await userForcedChangePassword(baseProps);
 
             expect(mockApplyPasswordChange).toHaveBeenCalledWith(
-                mockUserId,
+                expect.objectContaining({ id: mockUserId, organisationId: "test-org-id" }),
                 baseProps.newPassword,
                 mockSessionId,
                 "FORCED_CHANGE_PASSWORD",

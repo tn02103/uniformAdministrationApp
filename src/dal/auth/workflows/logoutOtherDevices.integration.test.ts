@@ -5,7 +5,7 @@ import { getIronSession } from "@/lib/ironSession";
 import { RefreshTokenStatus } from "@/prisma/client";
 import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { runServerActionTest } from "../../_helper/testHelper";
-import { userLogoutOtherDevices } from "./logoutOtherDevices";
+import { userLogoutOtherDevices } from "./logout";
 
 vi.mock("next/headers", () => ({
     headers: vi.fn().mockResolvedValue({ get: vi.fn().mockReturnValue("127.0.0.1") }),

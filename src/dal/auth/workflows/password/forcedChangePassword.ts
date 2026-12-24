@@ -1,21 +1,13 @@
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
-import { getIronSession } from "@/lib/ironSession";
 import { ForcedChangePasswordDALSchema, ForcedChangePasswordDALType } from "@/zod/auth";
-import { headers } from "next/headers";
-import { userAgent } from "next/server";
+import { clearPasswordChangeFlag, readAccessToken } from "../../data/accessToken";
+import { isPasswordChangeRequired } from "../../data/user";
 import { logSecurityAuditEntry } from "../../shared/audit";
-import { getIPAddress } from "../../shared/request";
+import { consumeForcedChangePasswordLimit, isForcedChangePasswordLimitReached } from "../../shared/limits";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
-import { createRateLimiter, isLimitReached } from "../../shared/rateLimiter";
+import { getClientInfo } from "../../shared/request";
 import { applyPasswordChange } from "./applyPasswordChange";
-
-const userRateLimiter = createRateLimiter({
-    keyPrefix: "forced_change_password_user",
-    points: 5,
-    duration: 60 * 15, // 15 minutes
-});
 
 type ForcedChangePasswordError = { error: { tooManyRequests: true } };
 
@@ -43,25 +35,19 @@ export const userForcedChangePassword = async (data: ForcedChangePasswordDALType
         { allowWhenPasswordChangeRequired: true },
     );
 
-    const headerList = await headers();
-    const ipAddress = getIPAddress(headerList);
-    const agent = userAgent({ headers: headerList });
+    const { ipAddress, agent } = await getClientInfo();
 
-    if (await isLimitReached(userRateLimiter, user.id)) {
+    if (await isForcedChangePasswordLimitReached(user.id)) {
         return { error: { tooManyRequests: true } };
     }
-    await userRateLimiter.consume(user.id);
+    await consumeForcedChangePasswordLimit(user.id);
 
-    const dbUser = await prisma.user.findUnique({
-        where: { id: user.id },
-        select: { changePasswordOnLogin: true },
-    });
-
-    if (!dbUser) {
+    const changeRequired = await isPasswordChangeRequired(user.id);
+    if (changeRequired === null) {
         throw new Error("User not found");
     }
 
-    if (dbUser.changePasswordOnLogin !== true) {
+    if (!changeRequired) {
         await logSecurityAuditEntry({
             action: "FORCED_CHANGE_PASSWORD",
             debugLevel: LogDebugLevel.WARNING,
@@ -74,13 +60,7 @@ export const userForcedChangePassword = async (data: ForcedChangePasswordDALType
         throw new Error("Password change not required");
     }
 
-    const ironSession = await getIronSession();
-    const currentSessionId = ironSession.sessionId;
-
-    await applyPasswordChange(user.id, newPassword, currentSessionId, "FORCED_CHANGE_PASSWORD", ipAddress, agent);
-
-    if (ironSession.user) {
-        ironSession.user.changePasswordOnLogin = false;
-        await ironSession.save();
-    }
+    const { sessionId } = await readAccessToken();
+    await applyPasswordChange(user, newPassword, sessionId, "FORCED_CHANGE_PASSWORD", ipAddress, agent);
+    await clearPasswordChangeFlag();
 };

@@ -24,7 +24,7 @@ import { authMockData, getMockUserAgent, mockUserAgentVariants } from '../../__t
 import { AuthConfig } from '../../shared/config';
 import { sha256Hash } from '../../shared/crypto';
 import { LogDebugLevel } from '../../shared/LogDebugLevel.enum';
-import { __resetReuseAlertThrottleForTests } from './reuse';
+import { __resetReuseAlertThrottleForTests } from '../../shared/limits';
 import { refreshAccessToken } from './refreshAccessToken';
 import { verifyIssuanceGate } from './issuanceGate';
 

@@ -1,16 +1,15 @@
 import { userLogin } from './passwordStep';
 
-const { mockUserFindFirst, mockOrgFindFirst, mockDeviceFindUnique } = vi.hoisted(() => ({
+const { mockUserFindFirst, mockUserFindUnique, mockOrgFindFirst } = vi.hoisted(() => ({
     mockUserFindFirst: vi.fn(),
     mockOrgFindFirst: vi.fn(),
-    mockDeviceFindUnique: vi.fn(),
+    mockUserFindUnique: vi.fn(),
 }));
 
 vi.mock('@/lib/db', () => ({
     prisma: {
         organisation: { findFirst: mockOrgFindFirst },
-        user: { findFirst: mockUserFindFirst },
-        device: { findUnique: mockDeviceFindUnique },
+        user: { findFirst: mockUserFindFirst, findUnique: mockUserFindUnique },
         $transaction: vi.fn((arr: Promise<unknown>[]) => Promise.all(arr)),
     },
 }));
@@ -57,12 +56,12 @@ vi.mock('../../data/device', async (importActual) => ({
     getDeviceAccountFromCookies: vi.fn().mockReturnValue({ account: null, accountCookie: null }),
 }));
 
-vi.mock('./verifyUser', () => ({
-    verifyUser: vi.fn().mockResolvedValue(undefined),
+vi.mock('bcrypt', () => ({
+    compare: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock('./completeLogin', () => ({
-    handleSuccessfulLogin: vi.fn().mockResolvedValue(undefined),
+    completeLogin: vi.fn().mockResolvedValue(undefined),
 }));
 
 const TEST_ORG_ID = '7f81af2e-a2e7-49f4-8fd9-fabb02666e89';
@@ -104,7 +103,7 @@ describe('Login – identifier routing', () => {
     beforeEach(() => {
         mockOrgFindFirst.mockResolvedValue(mockOrganisation);
         mockUserFindFirst.mockResolvedValue(mockUser);
-        mockDeviceFindUnique.mockResolvedValue(null);
+        mockUserFindUnique.mockResolvedValue({ password: 'hashed-password' });
     });
 
     it('queries user by email when identifier contains @', async () => {

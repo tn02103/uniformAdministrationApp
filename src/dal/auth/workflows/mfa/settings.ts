@@ -1,17 +1,16 @@
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
 import {
     setDefaultMfaMethodSchema,
     SetDefaultMfaMethodInput,
     toggleUserMfaSchema,
     ToggleUserMfaInput,
 } from "@/zod/auth";
+import { findTwoFactorApp } from "../../data/twoFactorApp";
+import { getMfaPolicyOfUser, updateMfaSettings } from "../../data/user";
 import { logSecurityAuditEntry } from "../../shared/audit";
-import { getIPAddress } from "../../shared/request";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
-import { headers } from "next/headers";
-import { userAgent } from "next/server";
+import { getClientInfo } from "../../shared/request";
 
 /**
  * Sets the default MFA delivery method for the current user.
@@ -25,23 +24,17 @@ export const setDefaultMfaMethod = async (data: SetDefaultMfaMethodInput) =>
         data,
         setDefaultMfaMethodSchema,
     ).then(async ([user, { method }]) => {
-        const headerList = await headers();
-        const ipAddress = getIPAddress(headerList);
-        const agent = userAgent({ headers: headerList });
+        const { logData } = await getClientInfo();
 
         const logBase = {
             action: "SET_DEFAULT_2FA_METHOD" as const,
             userId: user.id,
             organisationId: user.organisationId,
-            ipAddress,
-            userAgent: agent,
+            ...logData,
         };
 
         if (method !== "email") {
-            const app = await prisma.twoFactorApp.findUnique({
-                where: { id: method, userId: user.id },
-                select: { id: true, userId: true, verifiedAt: true },
-            });
+            const app = await findTwoFactorApp(method);
 
             if (!app || app.verifiedAt === null || app.userId !== user.id) {
                 await logSecurityAuditEntry({ ...logBase, debugLevel: LogDebugLevel.WARNING, success: false, details: `Set default MFA method failed: invalid method ${method}` });
@@ -49,10 +42,7 @@ export const setDefaultMfaMethod = async (data: SetDefaultMfaMethodInput) =>
             }
         }
 
-        await prisma.user.update({
-            where: { id: user.id, organisationId: user.organisationId },
-            data: { default2FAMethod: method },
-        });
+        await updateMfaSettings(user.id, user.organisationId, { default2FAMethod: method });
 
         await logSecurityAuditEntry({ ...logBase, debugLevel: LogDebugLevel.SUCCESS, success: true, details: `Default MFA method set to ${method === "email" ? "email" : "TOTP app"}` });
     });
@@ -73,33 +63,17 @@ export const toggleUserMfa = async (data: ToggleUserMfaInput) =>
         data,
         toggleUserMfaSchema,
     ).then(async ([user, { enabled }]) => {
-        const headerList = await headers();
-        const ipAddress = getIPAddress(headerList);
-        const agent = userAgent({ headers: headerList });
+        const { logData } = await getClientInfo();
 
         const logBase = {
             action: "TOGGLE_2FA" as const,
             userId: user.id,
             organisationId: user.organisationId,
-            ipAddress,
-            userAgent: agent,
+            ...logData,
         };
 
         if (!enabled) {
-            const dbUser = await prisma.user.findUnique({
-                where: { id: user.id, organisationId: user.organisationId },
-                select: {
-                    role: true,
-                    organisation: {
-                        select: {
-                            organisationConfiguration: {
-                                select: { twoFactorAuthRule: true },
-                            },
-                        },
-                    },
-                },
-            });
-
+            const dbUser = await getMfaPolicyOfUser(user.id, user.organisationId);
             const rule = dbUser?.organisation?.organisationConfiguration?.twoFactorAuthRule;
 
             if (rule === "required") {
@@ -113,12 +87,9 @@ export const toggleUserMfa = async (data: ToggleUserMfaInput) =>
             }
         }
 
-        await prisma.user.update({
-            where: { id: user.id, organisationId: user.organisationId },
-            data: {
-                twoFAEnabled: enabled,
-                ...(enabled === false ? { default2FAMethod: null } : {}),
-            },
+        await updateMfaSettings(user.id, user.organisationId, {
+            twoFAEnabled: enabled,
+            ...(enabled === false ? { default2FAMethod: null } : {}),
         });
 
         await logSecurityAuditEntry({ ...logBase, debugLevel: LogDebugLevel.SUCCESS, success: true, details: `MFA ${enabled ? "enabled" : "disabled"} successfully` });

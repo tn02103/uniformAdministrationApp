@@ -1,6 +1,7 @@
 import dayjs from "@/lib/dayjs";
 import { AuthRole } from "@/lib/AuthRoles";
-import { calculateRefreshTokenEOL, calculateSessionAbsoluteEOL, getSessionIdleDays } from "./sessionLifetime";
+import { calculateRefreshTokenEOL, getSessionIdleDays } from "./refreshToken";
+import { calculateSessionAbsoluteEOL } from "./session";
 
 vi.mock('../shared/config', () => ({
     AuthConfig: {

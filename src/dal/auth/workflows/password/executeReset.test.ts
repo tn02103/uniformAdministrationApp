@@ -122,7 +122,7 @@ describe("executePasswordReset", () => {
     it("updates user password with the bcrypt hash", async () => {
         await executePasswordReset(validInput);
         expect(prismaMock.user.update).toHaveBeenCalledWith({
-            where: { id: "user-456" },
+            where: { id: "user-456", organisationId: "org-789" },
             data: { password: "$2b$12$mocked-bcrypt-hash" },
         });
     });
@@ -138,7 +138,7 @@ describe("executePasswordReset", () => {
     it("revokes all active refresh tokens for the user", async () => {
         await executePasswordReset(validInput);
         expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
-            where: { userId: "user-456", status: "active" },
+            where: { userId: "user-456", user: { organisationId: "org-789" }, status: "active" },
             data: { status: "revoked", revokedReason: "PASSWORD_RESET", revokedAt: expect.any(Date) },
         });
     });
@@ -146,7 +146,7 @@ describe("executePasswordReset", () => {
     it("invalidates all valid sessions for the user", async () => {
         await executePasswordReset(validInput);
         expect(prismaMock.session.updateMany).toHaveBeenCalledWith({
-            where: { userId: "user-456", valid: true },
+            where: { userId: "user-456", user: { organisationId: "org-789" }, valid: true },
             data: { valid: false },
         });
     });

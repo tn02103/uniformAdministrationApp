@@ -1,31 +1,41 @@
-import { DbTransactionClient, prisma } from "@/lib/db";
+import { prisma } from "@/lib/db";
 import { sendRefreshTokenReuseConfirmedEmail } from "@/lib/email/refreshTokenReuseConfirmed";
-import { RefreshTokenRevokedReason } from "@/prisma/client";
-import { AuthConfig } from "../../shared/config";
-import { revokedTokenData } from "../../data/revocation";
+import { lockTokenFamily, markFamilyReuseDetected, revokeActiveRefreshTokens, SuccessorState } from "../../data/refreshToken";
+import { endSessions } from "../../data/session";
+import { consumeReuseAlertBudget } from "../../shared/limits";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
-import { createRateLimiter, isLimitReached } from "../../shared/rateLimiter";
 import { RefreshContext, RefreshRefusal, unauthorized } from "./responses";
 
-export type SuccessorState = {
-    id: string;
-    status: "active" | "rotated" | "replaced" | "revoked";
-    usedAt: Date | null;
-    revokedReason: RefreshTokenRevokedReason | null;
-};
+/**
+ * Reuse is confirmed: revokes the whole token family (REUSE_DETECTED), ends the session and sends the developer email if the family was not flagged as REUSE_DETECTED before.
+ * The family rows are locked first, so parallel requests send at most one email.
+ * The email is also throttled per user and in total (`refresh.reuseAlertThrottle`), so an attacker who triggers
+ * many reuse detections cannot flood the developer inbox.
+ * @returns a note for the audit details: empty, or "developer email throttled" when the email was suppressed
+ */
+const confirmReuse = async (ctx: RefreshContext, trigger: "successorUsed" | "escalation"): Promise<string> => {
+    const { token, now } = ctx;
+    const newlyDetected = await prisma.$transaction(async (tx) => {
+        await lockTokenFamily(tx, token.tokenFamilyId);
+        const newlyDetected = await markFamilyReuseDetected(tx, token.tokenFamilyId, now);
+        await endSessions(tx, { sessionId: token.sessionId }, "REUSE_DETECTED", now);
+        return newlyDetected;
+    });
 
-const ALERT_WINDOW_SECONDS = 60 * 60;
-const userAlertLimiter = createRateLimiter({
-    keyPrefix: "reuse_alert_user",
-    points: AuthConfig.refresh.reuseAlertThrottle.perUserPerHour,
-    duration: ALERT_WINDOW_SECONDS,
-});
-const totalAlertLimiter = createRateLimiter({
-    keyPrefix: "reuse_alert_total",
-    points: AuthConfig.refresh.reuseAlertThrottle.totalPerHour,
-    duration: ALERT_WINDOW_SECONDS,
-});
-const TOTAL_ALERT_KEY = "all";
+    if (!newlyDetected) {
+        return "";
+    }
+    if (!await consumeReuseAlertBudget(token.userId)) {
+        return ". Developer email throttled";
+    }
+    void sendRefreshTokenReuseConfirmedEmail({
+        userId: token.userId,
+        tokenFamilyId: token.tokenFamilyId,
+        trigger,
+        detectedAt: now,
+    }).catch((error) => console.error("confirmReuse: failed to send the developer email", error));
+    return "";
+}
 
 type HandleRefreshTokenReuseProps = {
     ctx: RefreshContext;
@@ -48,7 +58,7 @@ type HandleRefreshTokenReuseProps = {
 export const handleRefreshTokenReuse = async ({ ctx, successor }: HandleRefreshTokenReuseProps): Promise<RefreshRefusal> => {
     const { token, now } = ctx;
     if (successor?.usedAt) {
-        const emailNote = await markFamilyReuseDetected(ctx, "successorUsed");
+        const emailNote = await confirmReuse(ctx, "successorUsed");
         return unauthorized(LogDebugLevel.CRITICAL,
             `Refresh token reuse confirmed: rotated token presented, its successor was already used for a refresh at ${successor.usedAt.toISOString()}. `
             + `Token family ${token.tokenFamilyId} and session revoked${emailNote}`
@@ -56,17 +66,11 @@ export const handleRefreshTokenReuse = async ({ ctx, successor }: HandleRefreshT
     }
 
     await prisma.$transaction(async (tx) => {
-        // Waits for a rotation of this family that is still running. The updateMany below then runs with a new snapshot
+        // Waits for a rotation of this family that is still running. The update below then runs with a new snapshot
         // (READ COMMITTED) and also revokes the successor that rotation inserted, so its holder escalates later.
-        await lockFamily(tx, token.tokenFamilyId);
-        await tx.refreshToken.updateMany({
-            where: { tokenFamilyId: token.tokenFamilyId, status: "active" },
-            data: revokedTokenData("REUSE_SUSPECTED", now),
-        });
-        await tx.session.updateMany({
-            where: { id: token.sessionId, valid: true },
-            data: { valid: false },
-        });
+        await lockTokenFamily(tx, token.tokenFamilyId);
+        await revokeActiveRefreshTokens(tx, { tokenFamilyId: token.tokenFamilyId }, "REUSE_SUSPECTED", now);
+        await endSessions(tx, { sessionId: token.sessionId }, "REUSE_SUSPECTED", now);
     });
     return unauthorized(LogDebugLevel.WARNING,
         `Refresh token reuse suspected: rotated token presented, its successor was not used yet (lost response, reload, crash or a racing thief). `
@@ -79,84 +83,9 @@ export const handleRefreshTokenReuse = async ({ ctx, successor }: HandleRefreshT
  * The family becomes REUSE_DETECTED, AUDIT CRITICAL, developer email once per family.
  */
 export const escalateSuspectedReuse = async (ctx: RefreshContext): Promise<RefreshRefusal> => {
-    const emailNote = await markFamilyReuseDetected(ctx, "escalation");
+    const emailNote = await confirmReuse(ctx, "escalation");
     return unauthorized(LogDebugLevel.CRITICAL,
         `Refresh token reuse confirmed (escalation): token of family ${ctx.token.tokenFamilyId} revoked as REUSE_SUSPECTED was presented. `
         + `Token family and session revoked${emailNote}`
     );
 }
-
-/**
- * Revokes every token of the family that is not revoked yet and upgrades REUSE_SUSPECTED to REUSE_DETECTED,
- * ends the session and sends the developer email if the family was not flagged as REUSE_DETECTED before.
- * The family rows are locked first, so parallel requests send at most one email.
- * The email is also throttled per user and in total (`refresh.reuseAlertThrottle`), so an attacker who triggers
- * many reuse detections cannot flood the developer inbox.
- * @returns a note for the audit details: empty, or "developer email throttled" when the email was suppressed
- */
-const markFamilyReuseDetected = async (ctx: RefreshContext, trigger: "successorUsed" | "escalation"): Promise<string> => {
-    const { token, now } = ctx;
-    const newlyDetected = await prisma.$transaction(async (tx) => {
-        await lockFamily(tx, token.tokenFamilyId);
-        const alreadyDetected = await tx.refreshToken.count({
-            where: { tokenFamilyId: token.tokenFamilyId, revokedReason: "REUSE_DETECTED" },
-        });
-        await tx.refreshToken.updateMany({
-            where: { tokenFamilyId: token.tokenFamilyId, revokedReason: "REUSE_SUSPECTED" },
-            data: { revokedReason: "REUSE_DETECTED" },
-        });
-        await tx.refreshToken.updateMany({
-            where: { tokenFamilyId: token.tokenFamilyId, status: { not: "revoked" } },
-            data: revokedTokenData("REUSE_DETECTED", now),
-        });
-        await tx.session.updateMany({
-            where: { id: token.sessionId, valid: true },
-            data: { valid: false },
-        });
-        return alreadyDetected === 0;
-    });
-
-    if (!newlyDetected) {
-        return "";
-    }
-    if (!await consumeAlertBudget(token.userId)) {
-        return ". Developer email throttled";
-    }
-    void sendRefreshTokenReuseConfirmedEmail({
-        userId: token.userId,
-        tokenFamilyId: token.tokenFamilyId,
-        trigger,
-        detectedAt: now,
-    }).catch((error) => console.error("markFamilyReuseDetected: failed to send the developer email", error));
-    return "";
-}
-
-/** True if both the user's and the total email budget have points left; then one point of each is consumed. */
-const consumeAlertBudget = async (userId: string): Promise<boolean> => {
-    const [userLimitReached, totalLimitReached] = await Promise.all([
-        isLimitReached(userAlertLimiter, userId),
-        isLimitReached(totalAlertLimiter, TOTAL_ALERT_KEY),
-    ]);
-    if (userLimitReached || totalLimitReached) {
-        return false;
-    }
-    // consumed only when the email is sent; a parallel detection may slip through between get and consume (at most one extra email)
-    await Promise.all([
-        userAlertLimiter.consume(userId).catch(() => undefined),
-        totalAlertLimiter.consume(TOTAL_ALERT_KEY).catch(() => undefined),
-    ]);
-    return true;
-}
-
-/** Revoke reasons that belong to the reuse detection itself; any other reason means the session ended normally */
-export const isReuseRevokedReason = (reason: RefreshTokenRevokedReason | null) =>
-    reason === "REUSE_SUSPECTED" || reason === "REUSE_DETECTED";
-
-const lockFamily = (tx: DbTransactionClient, tokenFamilyId: string) =>
-    tx.$queryRaw`SELECT id FROM "authentication"."refresh_token" WHERE "tokenFamilyId" = ${tokenFamilyId} FOR UPDATE`;
-
-/** Test only: resets the developer email budget of a user and the total budget. */
-export const __resetReuseAlertThrottleForTests = (userId: string) => Promise.all([
-    userAlertLimiter.delete(userId),
-    totalAlertLimiter.delete(TOTAL_ALERT_KEY),
-]);

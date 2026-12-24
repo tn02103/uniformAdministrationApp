@@ -1,25 +1,15 @@
-"use server";
-
-import { logSecurityAuditEntry } from "@/dal/auth/shared/audit";
-import { getIPAddress } from "@/dal/auth/shared/request";
-import { sha256Hash } from "@/dal/auth/shared/crypto";
-import { revokedTokenData } from "@/dal/auth/data/revocation";
-import { LogDebugLevel } from "@/dal/auth/shared/LogDebugLevel.enum";
+import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
 import { sendPasswordChangedEmail } from "@/lib/email/passwordChangedEmail";
 import { ResetPasswordDALSchema, ResetPasswordDALType } from "@/zod/auth";
-import { hash } from "bcrypt";
-import dayjs from "@/lib/dayjs";
-import { headers } from "next/headers";
-import { userAgent } from "next/server";
-import { createRateLimiter } from "@/dal/auth/shared/rateLimiter";
+import { consumePasswordResetToken, findPasswordResetToken } from "../../data/passwordResetToken";
+import { endSessions } from "../../data/session";
+import { hashPassword, setPassword } from "../../data/user";
+import { logSecurityAuditEntry } from "../../shared/audit";
+import { consumePasswordResetExecuteIpLimit } from "../../shared/limits";
+import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
+import { getClientInfo } from "../../shared/request";
 import { validatePasswordResetToken } from "./validateResetToken";
-
-const ipLimiter = createRateLimiter({
-    keyPrefix: "password_reset_execute_ip",
-    points: 10,
-    duration: 15 * 60, // 15 minutes
-});
 
 class ResetTokenError extends Error {
     constructor(public readonly code: "tokenInvalid" | "tokenExpired") {
@@ -27,14 +17,13 @@ class ResetTokenError extends Error {
     }
 }
 
+/** Sets a new password with the token of the reset email and ends all sessions of the user. */
 export const executePasswordReset = async (data: ResetPasswordDALType) => {
-    const headerList = await headers();
-    const ipAddress = getIPAddress(headerList);
-    const agent = userAgent({ headers: headerList });
+    const { ipAddress, agent } = await getClientInfo();
 
     // IP rate limiting — protects against brute-forcing tokens via the server action
     try {
-        await ipLimiter.consume(ipAddress, 1);
+        await consumePasswordResetExecuteIpLimit(ipAddress);
     } catch {
         console.warn("executePasswordReset: rate limit exceeded", { ipAddress });
         return { success: false, error: "tooManyRequests" };
@@ -62,11 +51,9 @@ export const executePasswordReset = async (data: ResetPasswordDALType) => {
         return { success: false, error: "tokenInvalid" };
     }
 
-    const tokenHash = sha256Hash(token);
-
     // Hash the password before opening the transaction to avoid holding a DB
     // connection during the CPU-intensive bcrypt operation.
-    const passwordHash = await hash(newPassword, 12);
+    const passwordHash = await hashPassword(newPassword);
 
     // Capture context from within the transaction for richer log entries
     let logUserId: string | undefined;
@@ -75,11 +62,8 @@ export const executePasswordReset = async (data: ResetPasswordDALType) => {
     let replayAttack = false;
 
     try {
-        await prisma.$transaction(async (client) => {
-            const resetRecord = await client.passwordResetToken.findFirst({
-                where: { tokenHash },
-            });
-
+        await prisma.$transaction(async (tx) => {
+            const resetRecord = await findPasswordResetToken(token, tx);
             if (!resetRecord) throw new ResetTokenError("tokenInvalid");
 
             logUserId = resetRecord.userId;
@@ -93,29 +77,12 @@ export const executePasswordReset = async (data: ResetPasswordDALType) => {
             }
 
             // Atomically mark as used — concurrent requests with the same token
-            // get count === 0 and are rejected even inside the same transaction.
-            const updated = await client.passwordResetToken.updateMany({
-                where: { id: resetRecord.id, usedAt: null },
-                data: { usedAt: new Date() },
-            });
-            if (updated.count !== 1) throw new ResetTokenError("tokenInvalid");
+            // are rejected even inside the same transaction.
+            if (!await consumePasswordResetToken(tx, resetRecord.id)) throw new ResetTokenError("tokenInvalid");
 
-            await client.user.update({
-                where: { id: resetRecord.userId },
-                data: { password: passwordHash },
-            });
-
-            // Revoke all active refresh tokens for this user
-            await client.refreshToken.updateMany({
-                where: { userId: resetRecord.userId, status: "active" },
-                data: revokedTokenData("PASSWORD_RESET"),
-            });
-
-            // Invalidate all valid sessions for this user
-            await client.session.updateMany({
-                where: { userId: resetRecord.userId, valid: true },
-                data: { valid: false },
-            });
+            const { userId, organisationId } = resetRecord;
+            await setPassword(tx, { userId, organisationId, passwordHash });
+            await endSessions(tx, { userId, organisationId }, "PASSWORD_RESET");
         });
     } catch (e) {
         if (e instanceof ResetTokenError) {

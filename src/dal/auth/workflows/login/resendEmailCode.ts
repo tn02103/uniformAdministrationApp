@@ -1,11 +1,9 @@
 import { AuthenticationException } from "@/errors/Authentication";
-import { prisma } from "@/lib/db";
-import { AuthConfig } from "../../shared/config";
+import { countResendOnLoginChallenge, setEmailCodeOnLoginChallenge } from "../../data/loginChallenge";
 import { logSecurityAuditEntry } from "../../shared/audit";
+import { loginIpLimit, LoginIpPenalty } from "../../shared/limits";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
-import { createAndSendEmailCode, loadOpenChallenge, openChallengeWhere } from "../../data/loginChallenge";
-import { IpPenalty, loginIpLimit } from "../../shared/limits";
-import { LoginFailure, runLoginAction } from "./loginHelpers";
+import { createAndSendEmailCode, loadOpenChallenge, LoginFailure, runLoginAction } from "./loginHelpers";
 
 export type ResendLoginEmailCodeReturnType = { success: true } | ({ success: false } & LoginFailure);
 
@@ -17,26 +15,15 @@ export type ResendLoginEmailCodeReturnType = { success: true } | ({ success: fal
 export const resendLoginEmailCode = async (): Promise<ResendLoginEmailCodeReturnType> => runLoginAction<ResendLoginEmailCodeReturnType>({
     action: "LOGIN_MFA_RESEND_CODE",
     toResult: (failure) => ({ success: false, ...failure }),
-}, async ({ cookieList, ipAddress, agent, logData }) => {
-    const challenge = await loadOpenChallenge(cookieList, logData).catch(async (e) => {
-        await loginIpLimit.consume(ipAddress, IpPenalty.failedAttempt, agent);
-        throw e;
-    });
+}, async (ctx) => {
+    const { ipAddress, agent, logData } = ctx;
+    const challenge = await loadOpenChallenge(ctx);
     if (!challenge.methods.includes("email")) {
         throw new AuthenticationException("Email is not an allowed method of this login challenge", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
     }
 
-    // Count the resend atomically on the challenge
-    const counted = await prisma.loginChallenge.updateMany({
-        where: {
-            id: challenge.id,
-            resendCount: { lt: AuthConfig.loginChallenge.maxResends },
-            ...openChallengeWhere(),
-        },
-        data: { resendCount: { increment: 1 } },
-    });
-    if (counted.count !== 1) {
-        await loginIpLimit.consume(ipAddress, IpPenalty.failedAttempt, agent);
+    if (!await countResendOnLoginChallenge(challenge.id)) {
+        await loginIpLimit.consume(ipAddress, LoginIpPenalty.failedAttempt, agent);
         await logSecurityAuditEntry({
             ...logData,
             success: false,
@@ -52,10 +39,7 @@ export const resendLoginEmailCode = async (): Promise<ResendLoginEmailCodeReturn
         // email-send limit of the user reached (logged once by createAndSendEmailCode)
         throw new AuthenticationException("Email-send limit of the user reached", "TooManyRequests", LogDebugLevel.WARNING, logData);
     }
-    await prisma.loginChallenge.updateMany({
-        where: { id: challenge.id, ...openChallengeWhere() },
-        data: { codeHash },
-    });
+    await setEmailCodeOnLoginChallenge(challenge.id, codeHash);
 
     await logSecurityAuditEntry({
         ...logData,

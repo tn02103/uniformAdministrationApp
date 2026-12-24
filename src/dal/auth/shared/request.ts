@@ -37,26 +37,26 @@ export const userAgentFamilyChanged = (stored: string | null | undefined, curren
 export type RequestHeaders = Awaited<ReturnType<typeof headers>>;
 export type RequestCookies = Awaited<ReturnType<typeof cookies>>;
 
-/** What every public auth endpoint reads from the request before it starts */
-export type RequestContext = {
+/** Who sent the request */
+export type ClientInfo = {
     headerList: RequestHeaders;
-    cookieList: RequestCookies;
     ipAddress: string;
     agent: UserAgent;
     /** Audit / exception data of this request. A flow adds organisationId, userId and deviceId once it knows them. */
     logData: AuthenticationExceptionData;
 };
 
-export const getRequestContext = async (): Promise<RequestContext> => {
+/** What every public auth endpoint reads from the request before it starts */
+export type RequestContext = ClientInfo & { cookieList: RequestCookies };
+
+export const getClientInfo = async (): Promise<ClientInfo> => {
     const headerList = await headers();
-    const cookieList = await cookies();
     const ipAddress = getIPAddress(headerList);
     const agent: UserAgent = userAgent({ headers: headerList });
-    return {
-        headerList,
-        cookieList,
-        ipAddress,
-        agent,
-        logData: { ipAddress, userAgent: agent },
-    };
+    return { headerList, ipAddress, agent, logData: { ipAddress, userAgent: agent } };
 }
+
+export const getRequestContext = async (): Promise<RequestContext> => ({
+    ...await getClientInfo(),
+    cookieList: await cookies(),
+});

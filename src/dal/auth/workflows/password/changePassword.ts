@@ -1,22 +1,14 @@
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
-import { getIronSession } from "@/lib/ironSession";
 import { SelfServiceChangePasswordDALSchema, SelfServiceChangePasswordDALType } from "@/zod/auth";
-import { compare as passwordCompare } from "bcrypt";
-import { headers } from "next/headers";
-import { userAgent } from "next/server";
+import { compare } from "bcrypt";
+import { readAccessToken } from "../../data/accessToken";
+import { getPasswordHash } from "../../data/user";
 import { logSecurityAuditEntry } from "../../shared/audit";
-import { getIPAddress } from "../../shared/request";
+import { consumeChangePasswordLimit, isChangePasswordLimitReached } from "../../shared/limits";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
-import { createRateLimiter, isLimitReached } from "../../shared/rateLimiter";
+import { getClientInfo } from "../../shared/request";
 import { applyPasswordChange } from "./applyPasswordChange";
-
-const userRateLimiter = createRateLimiter({
-    keyPrefix: "change_password_user",
-    points: 5,
-    duration: 60 * 15, // 15 minutes
-});
 
 type ChangePasswordError =
     | { error: { formElement: "currentPassword"; message: string } }
@@ -46,21 +38,15 @@ export const userChangePassword = async (data: SelfServiceChangePasswordDALType)
         SelfServiceChangePasswordDALSchema,
     );
 
-    const headerList = await headers();
-    const ipAddress = getIPAddress(headerList);
-    const agent = userAgent({ headers: headerList });
+    const { ipAddress, agent } = await getClientInfo();
 
-    if (await isLimitReached(userRateLimiter, user.id)) {
+    if (await isChangePasswordLimitReached(user.id)) {
         console.warn("Too many failed password change attempts for user", user.id);
         return { error: { tooManyRequests: true } };
     }
 
-    const dbUser = await prisma.user.findUnique({
-        where: { id: user.id },
-        select: { password: true },
-    });
-
-    if (!dbUser) {
+    const passwordHash = await getPasswordHash(user.id);
+    if (!passwordHash) {
         await logSecurityAuditEntry({
             action: "CHANGE_PASSWORD",
             debugLevel: LogDebugLevel.WARNING,
@@ -73,9 +59,9 @@ export const userChangePassword = async (data: SelfServiceChangePasswordDALType)
         throw new Error("User not found");
     }
 
-    const isValid = await passwordCompare(currentPassword, dbUser.password);
+    const isValid = await compare(currentPassword, passwordHash);
     if (!isValid) {
-        await userRateLimiter.consume(user.id);
+        await consumeChangePasswordLimit(user.id);
         await logSecurityAuditEntry({
             action: "CHANGE_PASSWORD",
             debugLevel: LogDebugLevel.INFO,
@@ -88,8 +74,6 @@ export const userChangePassword = async (data: SelfServiceChangePasswordDALType)
         return { error: { formElement: "currentPassword", message: "custom.auth.invalidCurrentPassword" } };
     }
 
-    const ironSession = await getIronSession();
-    const currentSessionId = ironSession.sessionId;
-
-    await applyPasswordChange(user.id, newPassword, currentSessionId, "CHANGE_PASSWORD", ipAddress, agent);
+    const { sessionId } = await readAccessToken();
+    await applyPasswordChange(user, newPassword, sessionId, "CHANGE_PASSWORD", ipAddress, agent);
 };

@@ -2,11 +2,11 @@ import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { removeMfaAppSchema, RemoveMfaAppInput } from "@/zod/auth";
+import { deleteTwoFactorApp, findLatestVerifiedAppId, findTwoFactorApp } from "../../data/twoFactorApp";
+import { getDefaultMfaMethod, updateMfaSettings } from "../../data/user";
 import { logSecurityAuditEntry } from "../../shared/audit";
-import { getIPAddress } from "../../shared/request";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
-import { headers } from "next/headers";
-import { userAgent } from "next/server";
+import { getClientInfo } from "../../shared/request";
 
 /**
  * Removes a TOTP app (verified or unverified) belonging to the current user.
@@ -25,23 +25,17 @@ export const removeMfaApp = async (data: RemoveMfaAppInput) =>
         data,
         removeMfaAppSchema,
     ).then(async ([user, { appId }]) => {
-        const headerList = await headers();
-        const ipAddress = getIPAddress(headerList);
-        const agent = userAgent({ headers: headerList });
+        const { logData } = await getClientInfo();
 
         const logBase = {
             action: "REMOVE_2FA_APP" as const,
             userId: user.id,
             organisationId: user.organisationId,
-            ipAddress,
-            userAgent: agent,
+            ...logData,
         };
 
         return prisma.$transaction(async (tx) => {
-            const app = await tx.twoFactorApp.findUnique({
-                where: { id: appId },
-                select: { id: true, userId: true, verifiedAt: true },
-            });
+            const app = await findTwoFactorApp(appId, tx);
 
             if (!app) {
                 await logSecurityAuditEntry({ ...logBase, debugLevel: LogDebugLevel.WARNING, success: false, details: `Remove 2FA app failed: app ${appId} not found` });
@@ -52,30 +46,13 @@ export const removeMfaApp = async (data: RemoveMfaAppInput) =>
                 throw new Error("Two-factor app does not belong to the current user");
             }
 
-            const dbUser = await tx.user.findUnique({
-                where: { id: user.id, organisationId: user.organisationId },
-                select: {
-                    default2FAMethod: true,
-                },
-            });
+            const defaultMethod = await getDefaultMfaMethod(tx, user.id, user.organisationId);
+            await deleteTwoFactorApp(tx, appId, user.id);
 
-            await tx.twoFactorApp.delete({ where: { id: appId, userId: user.id } });
-
-            // Only update defaultMethod if the deleted app was the current default
-            if (dbUser?.default2FAMethod === appId) {
-                // Find remaining verified apps ordered by verifiedAt desc → last used is first
-                const remainingApps = await tx.twoFactorApp.findMany({
-                    where: { userId: user.id, verifiedAt: { not: null } },
-                    orderBy: { verifiedAt: "desc" },
-                    select: { id: true },
-                });
-
-                const newDefault = remainingApps.length > 0 ? remainingApps[0].id : "email";
-
-                await tx.user.update({
-                    where: { id: user.id, organisationId: user.organisationId },
-                    data: { default2FAMethod: newDefault },
-                });
+            // Only update the default method if the deleted app was the current default
+            if (defaultMethod === appId) {
+                const default2FAMethod = await findLatestVerifiedAppId(tx, user.id) ?? "email";
+                await updateMfaSettings(user.id, user.organisationId, { default2FAMethod }, tx);
             }
 
             await logSecurityAuditEntry({ ...logBase, debugLevel: LogDebugLevel.SUCCESS, success: true, details: `2FA app ${appId} removed successfully` });

@@ -1,8 +1,7 @@
 import { DbTransactionClient } from "@/lib/db";
-import { sha256Hash } from "../../shared/crypto";
+import { calculateRefreshTokenEOL, createRefreshToken, markRefreshTokenRotated, recordRotationAttempt, replaceUnusedSuccessor } from "../../data/refreshToken";
+import { getSessionState } from "../../data/session";
 import { UserAgent } from "../../shared/request";
-import { calculateRefreshTokenEOL } from "../../data/sessionLifetime";
-import { generateRefreshToken } from "../../data/refreshToken";
 import { getDbNow, runSerializableTransaction } from "../../shared/transaction";
 
 export type IssuedRefreshToken = {
@@ -56,35 +55,26 @@ type TokenChainData = {
  * still commits and its new token stays `active` in an invalid session. That token is harmless: the issuance gate and
  * `genericSAValidator` both require Session.valid.
  */
-const createSuccessorToken = async (tx: DbTransactionClient, props: {
+const createSuccessor = async (tx: DbTransactionClient, props: {
     token: TokenChainData;
     rotatedFromTokenId: string;
     ipAddress: string;
     now: Date;
 }): Promise<IssuedRefreshToken> => {
     const { token, rotatedFromTokenId, ipAddress, now } = props;
-    const session = await tx.session.findUnique({
-        where: { id: token.sessionId },
-        select: { valid: true, mfaUsed: true, absoluteEOL: true },
-    });
+    const session = await getSessionState(tx, token.sessionId);
     if (!session?.valid) {
         throw new RotationRollback({ outcome: "sessionInvalid" });
     }
 
-    const refreshToken = generateRefreshToken();
     const endOfLife = calculateRefreshTokenEOL(session, now);
-    await tx.refreshToken.create({
-        data: {
-            userId: token.userId,
-            deviceId: token.deviceId,
-            sessionId: token.sessionId,
-            token: sha256Hash(refreshToken),
-            endOfLife,
-            issuerIpAddress: ipAddress,
-            tokenFamilyId: token.tokenFamilyId,
-            rotatedFromTokenId,
-            status: "active",
-        },
+    const refreshToken = await createRefreshToken(tx, {
+        userId: token.userId,
+        deviceId: token.deviceId,
+        sessionId: token.sessionId,
+        ipAddress,
+        endOfLife,
+        rotatedFrom: { tokenId: rotatedFromTokenId, tokenFamilyId: token.tokenFamilyId },
     });
     return { outcome: "issued", refreshToken, endOfLife, now };
 }
@@ -104,25 +94,15 @@ type RotateRefreshTokenProps = {
  * Sets no cookie: the caller sets the cookie and the access token after the commit.
  * Rethrows a serialization failure that is still failing after the retries.
  */
-export const __unsecuredRotateRefreshToken = (props: RotateRefreshTokenProps): Promise<RotationResult> => {
+export const rotateRefreshToken = (props: RotateRefreshTokenProps): Promise<RotationResult> => {
     const { token, keyHash, attempt, ipAddress, userAgent } = props;
     return runRotation(async (tx) => {
         const now = await getDbNow(tx);
-        const { count } = await tx.refreshToken.updateMany({
-            where: { id: token.id, status: "active", usedAt: null },
-            data: {
-                status: "rotated",
-                usedAt: now,
-                usedIpAddress: ipAddress,
-                usedUserAgent: JSON.stringify(userAgent),
-                rotationKeyHash: keyHash,
-                rotationAttempt: attempt,
-            },
-        });
-        if (count === 0) {
+        const rotated = await markRefreshTokenRotated(tx, token.id, { keyHash, attempt, ipAddress, userAgent, now });
+        if (!rotated) {
             throw new RotationRollback({ outcome: "notActive" });
         }
-        return createSuccessorToken(tx, { token, rotatedFromTokenId: token.id, ipAddress, now });
+        return createSuccessor(tx, { token, rotatedFromTokenId: token.id, ipAddress, now });
     });
 }
 
@@ -140,24 +120,16 @@ type ReissueRefreshTokenProps = {
  * (same family, rotated from the successor) is created.
  * Sets no cookie: the caller sets the cookie and the access token after the commit.
  */
-export const __unsecuredReissueRefreshToken = (props: ReissueRefreshTokenProps): Promise<RotationResult> => {
+export const reissueRefreshToken = (props: ReissueRefreshTokenProps): Promise<RotationResult> => {
     const { token, successorId, attempt, ipAddress } = props;
     return runRotation(async (tx) => {
         const now = await getDbNow(tx);
-        const replaced = await tx.refreshToken.updateMany({
-            where: { id: successorId, tokenFamilyId: token.tokenFamilyId, status: "active", usedAt: null },
-            data: { status: "replaced" },
-        });
-        if (replaced.count === 0) {
+        if (!await replaceUnusedSuccessor(tx, successorId, token.tokenFamilyId)) {
             throw new RotationRollback({ outcome: "successorChanged" });
         }
-        const bumped = await tx.refreshToken.updateMany({
-            where: { id: token.id, status: "rotated", rotationAttempt: { lt: attempt } },
-            data: { rotationAttempt: attempt },
-        });
-        if (bumped.count === 0) {
+        if (!await recordRotationAttempt(tx, token.id, attempt)) {
             throw new RotationRollback({ outcome: "superseded" });
         }
-        return createSuccessorToken(tx, { token, rotatedFromTokenId: successorId, ipAddress, now });
+        return createSuccessor(tx, { token, rotatedFromTokenId: successorId, ipAddress, now });
     });
 }

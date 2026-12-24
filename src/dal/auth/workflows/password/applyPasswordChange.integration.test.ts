@@ -73,7 +73,7 @@ describe("applyPasswordChange", () => {
 
     describe("password update", () => {
         it("replaces the user's password with a bcrypt hash of newPassword", async () => {
-            await applyPasswordChange(testUserId, "NewPass1!", testSessionId, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
+            await applyPasswordChange({ id: testUserId, organisationId: staticData.organisationId }, "NewPass1!", testSessionId, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
 
             const user = await prisma.user.findUnique({ where: { id: testUserId }, select: { password: true } });
             expect(user?.password).not.toBe("OldHashedPassword!");
@@ -84,7 +84,7 @@ describe("applyPasswordChange", () => {
         it("sets changePasswordOnLogin to false in the DB", async () => {
             await prisma.user.update({ where: { id: testUserId }, data: { changePasswordOnLogin: true } });
 
-            await applyPasswordChange(testUserId, "NewPass1!", testSessionId, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
+            await applyPasswordChange({ id: testUserId, organisationId: staticData.organisationId }, "NewPass1!", testSessionId, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
 
             const user = await prisma.user.findUnique({ where: { id: testUserId }, select: { changePasswordOnLogin: true } });
             expect(user?.changePasswordOnLogin).toBe(false);
@@ -93,7 +93,7 @@ describe("applyPasswordChange", () => {
 
     describe("session invalidation", () => {
         it("invalidates other sessions for the user (keeps current session alive)", async () => {
-            await applyPasswordChange(testUserId, "NewPass1!", testSessionId, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
+            await applyPasswordChange({ id: testUserId, organisationId: staticData.organisationId }, "NewPass1!", testSessionId, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
 
             const currentSession = await prisma.session.findUnique({ where: { id: testSessionId } });
             const otherSession = await prisma.session.findUnique({ where: { id: otherSessionId } });
@@ -105,7 +105,7 @@ describe("applyPasswordChange", () => {
         });
 
         it("invalidates all sessions when currentSessionId is undefined", async () => {
-            await applyPasswordChange(testUserId, "NewPass1!", undefined, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
+            await applyPasswordChange({ id: testUserId, organisationId: staticData.organisationId }, "NewPass1!", undefined, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
 
             const sessions = await prisma.session.findMany({
                 where: { userId: testUserId },
@@ -147,7 +147,7 @@ describe("applyPasswordChange", () => {
                 ],
             });
 
-            await applyPasswordChange(testUserId, "NewPass1!", testSessionId, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
+            await applyPasswordChange({ id: testUserId, organisationId: staticData.organisationId }, "NewPass1!", testSessionId, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
 
             expect(await prisma.refreshToken.findUnique({ where: { id: currentTokenId } })).toMatchObject({ status: "active", revokedReason: null });
             const other = await prisma.refreshToken.findUniqueOrThrow({ where: { id: otherTokenId } });
@@ -179,7 +179,7 @@ describe("applyPasswordChange", () => {
                 ],
             });
 
-            await applyPasswordChange(testUserId, "NewPass1!", undefined, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
+            await applyPasswordChange({ id: testUserId, organisationId: staticData.organisationId }, "NewPass1!", undefined, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
 
             const remaining = await prisma.refreshToken.findMany({ where: { userId: testUserId } });
             expect(remaining).toHaveLength(2);
@@ -190,7 +190,7 @@ describe("applyPasswordChange", () => {
     describe("audit action", () => {
         it("passes the auditAction to logSecurityAuditEntry — CHANGE_PASSWORD variant", async () => {
             await expect(
-                applyPasswordChange(testUserId, "NewPass1!", testSessionId, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent())
+                applyPasswordChange({ id: testUserId, organisationId: staticData.organisationId }, "NewPass1!", testSessionId, "CHANGE_PASSWORD", TEST_IP, getMockUserAgent())
             ).resolves.toBeUndefined();
 
             expect(logSecurityAuditEntry).toHaveBeenCalledWith(
@@ -208,7 +208,7 @@ describe("applyPasswordChange", () => {
 
         it("passes the auditAction to logSecurityAuditEntry — FORCED_CHANGE_PASSWORD variant", async () => {
             await prisma.user.update({ where: { id: testUserId }, data: { password: "OldHashedPassword!" } });
-            await applyPasswordChange(testUserId, "NewPass1!", testSessionId, "FORCED_CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
+            await applyPasswordChange({ id: testUserId, organisationId: staticData.organisationId }, "NewPass1!", testSessionId, "FORCED_CHANGE_PASSWORD", TEST_IP, getMockUserAgent());
             expect(logSecurityAuditEntry).toHaveBeenCalledWith(
                 expect.objectContaining({
                     action: "FORCED_CHANGE_PASSWORD",

@@ -1,8 +1,9 @@
 import "server-only";
 
-import { prisma } from "@/lib/db";
-import { getIronSession, IronSessionUser } from "@/lib/ironSession";
+import { IronSessionUser } from "@/lib/ironSession";
 import { Organisation } from "@/prisma/client";
+import { readAccessToken } from "../data/accessToken";
+import { findValidSession } from "../data/session";
 
 export type ValidSessionUser = {
     user: IronSessionUser;
@@ -25,28 +26,12 @@ export type ValidSessionUser = {
  * @returns the session user and the organisation, or null when the session is not valid
  */
 export const getValidSessionUser = async (): Promise<ValidSessionUser | null> => {
-    const { user, sessionId } = await getIronSession();
+    const { user, sessionId } = await readAccessToken();
     if (!user || !sessionId) {
         return null;
     }
 
-    const dbSession = await prisma.session.findFirst({
-        where: {
-            id: sessionId,
-            userId: user.id,
-            valid: true,
-            user: {
-                organisationId: user.organisationId,
-                active: true,
-            },
-        },
-        include: {
-            user: {
-                include: { organisation: true },
-            },
-        },
-    });
-
+    const dbSession = await findValidSession(sessionId, user.id, user.organisationId);
     const organisation = dbSession?.user.organisation;
     if (!organisation || organisation.acronym !== user.acronym) {
         return null;

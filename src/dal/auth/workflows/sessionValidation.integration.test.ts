@@ -19,8 +19,7 @@ import { prisma } from '@/lib/db';
 import { getIronSession } from '@/lib/ironSession';
 import { staticData } from '../../../../vitest/setup-dal-integration';
 import { getHeaderGetMockImplementation, getMockUserAgent } from '../__testHelpers__/mockData';
-import { userLogout } from './logout';
-import { userLogoutOtherDevices } from './logoutOtherDevices';
+import { userLogout, userLogoutOtherDevices } from './logout';
 import { userChangePassword } from './password/changePassword';
 import { userForcedChangePassword } from './password/forcedChangePassword';
 

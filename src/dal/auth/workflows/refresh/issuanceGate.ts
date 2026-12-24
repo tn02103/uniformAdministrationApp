@@ -1,12 +1,19 @@
 import dayjs from "@/lib/dayjs";
+import { prisma } from "@/lib/db";
 import { RefreshTokenRevokedReason } from "@/prisma/client";
 import { isValid } from "date-fns";
+import { DBRefreshToken } from "../../data/refreshToken";
+import { endSessions } from "../../data/session";
+import { LOCKOUT_THRESHOLD } from "../../data/user";
 import { AuthConfig } from "../../shared/config";
-import { UserAgent, userAgentFamilyChanged } from "../../shared/request";
-import { __unsecuredEndSession } from "../../data/revocation";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
-import { LOCKOUT_THRESHOLD } from "../login/registerFailedAttempt";
-import { DBRefreshToken, RefreshRefusal, unauthorized } from "./responses";
+import { UserAgent, userAgentFamilyChanged } from "../../shared/request";
+import { RefreshRefusal, unauthorized } from "./responses";
+
+const endSession = async (token: DBRefreshToken, reason: RefreshTokenRevokedReason, debugLevel: LogDebugLevel, details: string): Promise<RefreshRefusal> => {
+    await prisma.$transaction((tx) => endSessions(tx, { sessionId: token.sessionId }, reason));
+    return unauthorized(debugLevel, details);
+}
 
 type IssuanceGateProps = {
     token: DBRefreshToken;
@@ -74,9 +81,4 @@ export const verifyIssuanceGate = async ({ token, agent, now }: IssuanceGateProp
         );
     }
     return null;
-}
-
-const endSession = async (token: DBRefreshToken, reason: RefreshTokenRevokedReason, debugLevel: LogDebugLevel, details: string): Promise<RefreshRefusal> => {
-    await __unsecuredEndSession(token.sessionId, reason);
-    return unauthorized(debugLevel, details);
 }

@@ -1,6 +1,6 @@
 import { genericSANoDataValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
+import { findUserProfile } from "../data/user";
 
 /**
  * Returns the full profile data for the currently authenticated user.
@@ -12,53 +12,4 @@ import { prisma } from "@/lib/db";
  */
 export const getOwnProfileData = () =>
     genericSANoDataValidator(AuthRole.user)
-        .then(([user]) =>
-            prisma.user.findUnique({
-                where: {
-                    id: user.id,
-                    organisationId: user.organisationId,
-                },
-                select: {
-                    id: true,
-                    name: true,
-                    username: true,
-                    email: true,
-                    role: true,
-                    active: true,
-                    twoFAEnabled: true,
-                    default2FAMethod: true,
-                    organisation: {
-                        select: {
-                            name: true,
-                            organisationConfiguration: {
-                                select: {
-                                    twoFactorAuthRule: true,
-                                },
-                            },
-                        },
-                    },
-                    twoFactorApps: {
-                        where: {
-                            verifiedAt: { not: null },
-                        },
-                        orderBy: {
-                            verifiedAt: "asc",
-                        },
-                        select: {
-                            id: true,
-                            appName: true,
-                            verifiedAt: true,
-                        },
-                    },
-                    devices: {
-                        select: {
-                            id: true,
-                            name: true,
-                            createdAt: true,
-                            lastUsedAt: true,
-                            valid: true,
-                        },
-                    },
-                },
-            })
-        );
+        .then(([user]) => findUserProfile(user.id, user.organisationId));

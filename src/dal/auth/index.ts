@@ -3,8 +3,7 @@
 import { userLogin } from "./workflows/login/passwordStep";
 import { userLoginMfa } from "./workflows/login/mfaStep";
 import { resendLoginEmailCode } from "./workflows/login/resendEmailCode";
-import { userLogout } from "./workflows/logout";
-import { userLogoutOtherDevices } from "./workflows/logoutOtherDevices";
+import { userLogout, userLogoutOtherDevices } from "./workflows/logout";
 import { addTwoFactorApp, removeUnverifiedTwoFactorApp, verifyTwoFactorAuthApp } from "./workflows/mfa/addApp";
 import { removeMfaApp } from "./workflows/mfa/removeApp";
 import { setDefaultMfaMethod, toggleUserMfa } from "./workflows/mfa/settings";

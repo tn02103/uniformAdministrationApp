@@ -35,11 +35,8 @@ vi.mock("@/lib/siteUrl", () => ({
 
 vi.mock("crypto", async (importOriginal) => {
     const actual = await importOriginal<typeof import("crypto")>();
-    return {
-        ...actual,
-        randomBytes: vi.fn(),
-        default: { ...actual, randomBytes: vi.fn() },
-    };
+    const randomBytes = vi.fn();
+    return { ...actual, randomBytes, default: { ...actual, randomBytes } };
 });
 
 vi.mock("timers/promises", () => ({

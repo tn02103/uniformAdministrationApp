@@ -2,9 +2,8 @@ import { AuthenticationException } from "@/errors/Authentication";
 import { setTimeout } from "timers/promises";
 import { logSecurityAuditEntry } from "../../shared/audit";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
-import { ChallengeClosedException } from "../../data/loginChallenge";
 import { loginIpLimit } from "../../shared/limits";
-import { LoginFailure, runLoginAction } from "./loginHelpers";
+import { ChallengeClosedException, generateEmailCode, LoginFailure, runLoginAction } from "./loginHelpers";
 
 const { mockCookieDelete } = vi.hoisted(() => ({ mockCookieDelete: vi.fn() }));
 
@@ -100,5 +99,13 @@ describe("runLoginAction", () => {
         expect(mockAudit).not.toHaveBeenCalled();
         expect(consoleError).toHaveBeenCalled();
         consoleError.mockRestore();
+    });
+});
+
+describe("generateEmailCode", () => {
+    it("always creates 6 digits, including leading zeros", () => {
+        for (let i = 0; i < 500; i++) {
+            expect(generateEmailCode()).toMatch(/^\d{6}$/);
+        }
     });
 });

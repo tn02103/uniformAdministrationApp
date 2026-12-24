@@ -1,8 +1,9 @@
 import { AuthRole } from '@/lib/AuthRoles';
 import { Mock } from 'vitest';
-import { issueNewAccessToken } from './accessToken';
+import { getIronSession } from '@/lib/ironSession';
+import { issueAccessToken } from './accessToken';
 
-describe('issueNewAccessToken', () => {
+describe('issueAccessToken', () => {
     const mockSave = vi.fn();
     const mockIronSession: {
         user?: {
@@ -40,17 +41,17 @@ describe('issueNewAccessToken', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.mocked(getIronSession).mockResolvedValue(mockIronSession as never);
         mockIronSession.user = undefined;
         mockIronSession.sessionId = undefined;
         mockIronSession.deviceId = undefined;
     });
 
     it('should set ironSession.user with all required fields', async () => {
-        await issueNewAccessToken({
+        await issueAccessToken({
             user: mockUser as never,
             sessionId: 'session-789',
             deviceId: 'device-id-123',
-            ironSession: mockIronSession as never,
             organisation: mockOrganisation as never,
         });
 
@@ -66,11 +67,10 @@ describe('issueNewAccessToken', () => {
     });
 
     it('should set ironSession.sessionId', async () => {
-        await issueNewAccessToken({
+        await issueAccessToken({
             user: mockUser as never,
             sessionId: 'session-xyz-123',
             deviceId: 'device-id-123',
-            ironSession: mockIronSession as never,
             organisation: mockOrganisation as never,
         });
 
@@ -78,11 +78,10 @@ describe('issueNewAccessToken', () => {
     });
 
     it('should call ironSession.save()', async () => {
-        await issueNewAccessToken({
+        await issueAccessToken({
             user: mockUser as never,
             sessionId: 'session-789',
             deviceId: 'device-id-123',
-            ironSession: mockIronSession as never,
             organisation: mockOrganisation as never,
         });
 
@@ -95,11 +94,10 @@ describe('issueNewAccessToken', () => {
             acronym: 'TEST-ORG',
         };
 
-        await issueNewAccessToken({
+        await issueAccessToken({
             user: mockUser as never,
             sessionId: 'session-789',
             deviceId: 'device-id-123',
-            ironSession: mockIronSession as never,
             organisation: orgWithDifferentAcronym as never,
         });
 
@@ -112,11 +110,10 @@ describe('issueNewAccessToken', () => {
             role: AuthRole.inspector,
         };
 
-        await issueNewAccessToken({
+        await issueAccessToken({
             user: userWithRole as never,
             sessionId: 'session-789',
             deviceId: 'device-id-123',
-            ironSession: mockIronSession as never,
             organisation: mockOrganisation as never,
         });
 
@@ -130,11 +127,10 @@ describe('issueNewAccessToken', () => {
             saveCompleted = true;
         });
 
-        await issueNewAccessToken({
+        await issueAccessToken({
             user: mockUser as never,
             sessionId: 'session-789',
             deviceId: 'device-id-123',
-            ironSession: mockIronSession as never,
             organisation: mockOrganisation as never,
         });
 

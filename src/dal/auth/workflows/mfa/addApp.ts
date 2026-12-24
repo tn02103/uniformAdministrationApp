@@ -1,22 +1,15 @@
-import { genericSAValidator } from "@/actions/validations"
-import { AuthRole } from "@/lib/AuthRoles"
-import { prisma } from "@/lib/db";
-import { TOTP } from "otpauth";
-import z from "zod"
-import { logSecurityAuditEntry } from "../../shared/audit";
-import { getIPAddress } from "../../shared/request";
-import { getIronSession } from "@/lib/ironSession";
-import { headers } from "next/headers";
-import { userAgent } from "next/server";
-import { SAReturnType } from "@/dal/_helper/testHelper";
+import { genericSAValidator } from "@/actions/validations";
+import { AuthRole } from "@/lib/AuthRoles";
 import dayjs from "@/lib/dayjs";
+import { prisma } from "@/lib/db";
+import z from "zod"
+import { SAReturnType } from "@/dal/_helper/testHelper";
+import { readAccessToken } from "../../data/accessToken";
+import { createTwoFactorApp, deleteUnverifiedTwoFactorApp, deleteUnverifiedTwoFactorApps, findTwoFactorAppWithSecret, isTotpCodeValid, markTwoFactorAppVerified } from "../../data/twoFactorApp";
+import { findUserWithTwoFactorApps, updateMfaSettings } from "../../data/user";
+import { logSecurityAuditEntry } from "../../shared/audit";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
-
-const AppConfig = {
-    digits: 6,
-    period: 30,
-    window: 1,
-}
+import { getClientInfo } from "../../shared/request";
 
 const addPropSchema = z.object({
     userId: z.string().uuid().optional(),
@@ -32,34 +25,18 @@ export const addTwoFactorApp = async (props: AddPropType): AddAuthAppReturnType 
     props,
     addPropSchema,
     { userId: props.userId }
-).then(async ([{ organisationId, id }, data]) => prisma.$transaction(async (client) => {
+).then(async ([{ organisationId, id }, data]) => prisma.$transaction(async (tx) => {
     const userId = data.userId || id;
     // VALIDATE USER
-    const headerList = await headers();
-    const ipAddress = getIPAddress(headerList);
+    const { logData } = await getClientInfo();
     // deviceId of the current session: validated at login (deviceId, userId and device secret)
-    const { deviceId } = await getIronSession();
-    const agent = userAgent({ headers: headerList });
+    const { deviceId } = await readAccessToken();
     if (!deviceId) throw new Error('Device not recognized. Please login again.');
 
     // Remove unverified apps
-    await client.twoFactorApp.deleteMany({
-        where: {
-            userId: userId,
-            verifiedAt: null
-        }
-    });
+    await deleteUnverifiedTwoFactorApps(tx, userId);
 
-    const user = await client.user.findUnique({
-        where: {
-            id: userId,
-            organisationId: organisationId
-        },
-        include: {
-            organisation: true,
-            twoFactorApps: true
-        }
-    });
+    const user = await findUserWithTwoFactorApps(tx, userId, organisationId);
     if (!user) throw new Error('User not found');
 
     // Verify app name is unique for user
@@ -72,41 +49,24 @@ export const addTwoFactorApp = async (props: AddPropType): AddAuthAppReturnType 
             }
         }
     }
-    const useSecret = (
-        String(process.env.STAGE).toLowerCase() === "local"
-        || String(process.env.STAGE).toLowerCase() === "dev"
-    ) && process.env.TEST_2FA_APP_SECRET; // Allow fixed secret in local env for testing
-
-    // CREATE APP
-    const totp = new TOTP({
+    const app = await createTwoFactorApp(tx, {
+        userId: user.id,
+        appName: name,
         label: user.name!,
         issuer: 'Uniformadmin-' + user.organisation.acronym,
-        digits: AppConfig.digits,
-        period: AppConfig.period,
-        secret: useSecret ? process.env.TEST_2FA_APP_SECRET : undefined, // Allow fixed secret in local env for testing
-    });
-
-    const app = await client.twoFactorApp.create({
-        data: {
-            secret: totp.secret.base32,
-            userId: user.id!,
-            appName: name,
-            verifiedAt: null,
-        }
     });
     await logSecurityAuditEntry({
-        ipAddress,
+        ...logData,
         organisationId,
         userId: id,
         deviceId,
         action: "CREATE_2FA_APP",
         success: true,
         details: `Created new 2FA app for user ${user.username} (${user.id})`,
-        userAgent: agent,
         debugLevel: LogDebugLevel.INFO,
     });
 
-    return { url: totp.toString(), appId: app.id };
+    return app;
 }));
 
 
@@ -121,16 +81,7 @@ export const removeUnverifiedTwoFactorApp = async (props: RemovedUnverifiedAuthA
     props,
     RemovedUnverifiedAuthAppSchema,
     { userId: props.userId }
-).then(async ([{ id }, data]) => {
-
-    return prisma.twoFactorApp.delete({
-        where: {
-            id: data.appId,
-            userId: data.userId || id,
-            verifiedAt: null
-        }
-    });
-});
+).then(([{ id }, data]) => deleteUnverifiedTwoFactorApp(data.appId, data.userId || id));
 
 const verifyPropSchema = z.object({
     userId: z.string().uuid().optional(),
@@ -146,41 +97,26 @@ export const verifyTwoFactorAuthApp = async (props: VerifyPropType): VerifyRetur
     props,
     verifyPropSchema,
     { userId: props.userId }
-).then(async ([{ organisationId, id }, { token, appId, ...data }]) => prisma.$transaction(async (client) => {
+).then(async ([{ organisationId, id }, { token, appId, ...data }]) => prisma.$transaction(async (tx) => {
     const userId = data.userId || id;
     // VALIDATE USER
-    const headerList = await headers();
-    const ipAddress = getIPAddress(headerList);
+    const { logData } = await getClientInfo();
     // deviceId of the current session: validated at login (deviceId, userId and device secret)
-    const { deviceId } = await getIronSession();
-    const agent = userAgent({ headers: headerList });
+    const { deviceId } = await readAccessToken();
     if (!deviceId) throw new Error('Device not recognized. Please login again.');
 
     const logAudit = (success: boolean, details: string, debugLevel: LogDebugLevel) => logSecurityAuditEntry({
-        ipAddress,
+        ...logData,
         organisationId,
         userId: id,
         deviceId,
         action: "VERIFY_2FA_APP",
         success,
         details,
-        userAgent: agent,
         debugLevel,
     });
 
-    const dbApp = await client.twoFactorApp.findFirst({
-        where: {
-            id: appId,
-            user: {
-                id: userId,
-                organisationId: organisationId
-            }
-        },
-        include: {
-            user: true
-        },
-        omit: { secret: false },
-    });
+    const dbApp = await findTwoFactorAppWithSecret(tx, appId, userId, organisationId);
     if (!dbApp) {
         logAudit(false, `2FA app not found (${appId})`, LogDebugLevel.WARNING);
         return { success: false, error: 'Unknown 2FA app' };
@@ -194,33 +130,14 @@ export const verifyTwoFactorAuthApp = async (props: VerifyPropType): VerifyRetur
         return { success: false, error: 'App verification expired. Please create a new one.' };
     }
 
-    const totp = new TOTP({
-        secret: dbApp.secret,
-        digits: AppConfig.digits,
-        period: AppConfig.period,
-    });
-
-    const validateResult = totp.validate({
-        token,
-        window: AppConfig.window
-    });
-    if (!Number.isInteger(validateResult)) {
+    if (!isTotpCodeValid(dbApp.secret, token)) {
         await logAudit(false, 'Invalid TOTP token provided', LogDebugLevel.WARNING);
         return { success: false, error: 'Invalid token' };
     }
 
-    await client.twoFactorApp.update({
-        where: { id: dbApp.id },
-        data: { verifiedAt: new Date() }
-    });
+    await markTwoFactorAppVerified(tx, dbApp.id);
     if (dbApp.user.twoFAEnabled === false || dbApp.user.default2FAMethod === "email") {
-        await client.user.update({
-            where: { id: dbApp.user.id },
-            data: {
-                twoFAEnabled: true,
-                default2FAMethod: dbApp.id
-            }
-        });
+        await updateMfaSettings(dbApp.user.id, organisationId, { twoFAEnabled: true, default2FAMethod: dbApp.id }, tx);
     }
     await logAudit(true, `2FA app verified (${appId})`, LogDebugLevel.INFO);
     return { success: true };

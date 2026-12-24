@@ -1,26 +1,8 @@
 import { AuthenticationExceptionData } from "@/errors/Authentication";
-import { Prisma } from "@/prisma/client";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
-import { UserAgent } from "../../shared/request";
+import { DBRefreshToken } from "../../data/refreshToken";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
-
-export const dbRefreshTokenArgs = {
-    include: {
-        // the nested omit keeps the payload type in line with the global omit (GetPayload does not know it)
-        user: {
-            include: {
-                organisation: true
-            },
-            omit: { password: true },
-        },
-        // the device secret hash is needed to verify the refresh request
-        device: { omit: { secretHash: false } },
-        session: true,
-    },
-    // the token hash is only used in the where clause; explicit, so the payload type matches the global omit
-    omit: { token: true },
-} satisfies Prisma.RefreshTokenDefaultArgs;
-export type DBRefreshToken = Prisma.RefreshTokenGetPayload<typeof dbRefreshTokenArgs>;
+import { UserAgent } from "../../shared/request";
 
 /** Body code of a 409 response: RETRY = parallel refresh inside the grace window, SUPERSEDED = late request of an earlier attempt */
 export type RefreshResponseCode = "RETRY" | "SUPERSEDED";

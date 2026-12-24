@@ -7,7 +7,6 @@ import { headers } from "next/headers";
 import { userAgent } from "next/server";
 import { getMockUserAgent } from "../../__testHelpers__/mockData";
 import { logSecurityAuditEntry } from "../../shared/audit";
-import { getIPAddress } from "../../shared/request";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
 import { userChangePassword } from "./changePassword";
 
@@ -31,10 +30,6 @@ vi.mock("next/headers", () => ({
 vi.mock("next/server", () => ({
     userAgent: vi.fn(),
 }));
-vi.mock("../../shared/request", async (importActual) => ({
-    ...await importActual<typeof import("../../shared/request")>(),
-    getIPAddress: vi.fn(),
-}));
 vi.mock("../../shared/audit", () => ({
     logSecurityAuditEntry: vi.fn(),
 }));
@@ -48,7 +43,6 @@ const mockGenericSAValidator = vi.mocked(genericSAValidator);
 const mockGetIronSession = vi.mocked(getIronSession);
 const mockHeaders = vi.mocked(headers);
 const mockUserAgent = vi.mocked(userAgent);
-const mockGetIPAddress = vi.mocked(getIPAddress);
 const mockLogSecurityAuditEntry = vi.mocked(logSecurityAuditEntry);
 const mockSendPasswordChangedEmail = vi.mocked(sendPasswordChangedEmail);
 
@@ -72,12 +66,12 @@ describe("changePassword", () => {
             { id: mockUserId, organisationId: "test-org-id", name: "Test User", username: "testuser", role: 1, acronym: "TEST" },
             baseProps,
         ] as any);
+        prismaMock.session.updateMany.mockResolvedValue({ count: 0 });
         mockRateLimiterInstance.get.mockResolvedValue(null);
         mockRateLimiterInstance.consume.mockResolvedValue(undefined);
         mockGetIronSession.mockResolvedValue({ sessionId: mockSessionId } as any);
-        mockHeaders.mockResolvedValue({} as any);
+        mockHeaders.mockResolvedValue({ get: () => mockIPAddress } as any);
         mockUserAgent.mockReturnValue(getMockUserAgent());
-        mockGetIPAddress.mockReturnValue(mockIPAddress);
         mockLogSecurityAuditEntry.mockResolvedValue(undefined);
     });
 
@@ -179,7 +173,7 @@ describe("changePassword", () => {
 
             expect(prismaMock.user.update).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    where: { id: mockUserId },
+                    where: { id: mockUserId, organisationId: "test-org-id" },
                     data: expect.objectContaining({
                         password: "hashed-new-password",
                     }),
@@ -205,6 +199,7 @@ describe("changePassword", () => {
             expect(prismaMock.session.updateMany).toHaveBeenCalledWith({
                 where: {
                     userId: mockUserId,
+                    user: { organisationId: "test-org-id" },
                     valid: true,
                     NOT: { id: mockSessionId },
                 },
@@ -220,6 +215,7 @@ describe("changePassword", () => {
             expect(prismaMock.session.updateMany).toHaveBeenCalledWith({
                 where: {
                     userId: mockUserId,
+                    user: { organisationId: "test-org-id" },
                     valid: true,
                 },
                 data: { valid: false },
@@ -233,6 +229,7 @@ describe("changePassword", () => {
             expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
                 where: {
                     userId: mockUserId,
+                    user: { organisationId: "test-org-id" },
                     status: "active",
                     NOT: { sessionId: mockSessionId },
                 },
@@ -246,7 +243,7 @@ describe("changePassword", () => {
             await userChangePassword(baseProps);
 
             expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
-                where: { userId: mockUserId, status: "active" },
+                where: { userId: mockUserId, user: { organisationId: "test-org-id" }, status: "active" },
                 data: { status: "revoked", revokedReason: "PASSWORD_CHANGE", revokedAt: expect.any(Date) },
             });
         });

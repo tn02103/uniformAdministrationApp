@@ -1,12 +1,10 @@
 import { prisma } from "@/lib/db";
 import { sendPasswordChangedEmail } from "@/lib/email/passwordChangedEmail";
-import { hash } from "bcrypt";
-import { userAgent } from "next/server";
+import { endSessions } from "../../data/session";
+import { hashPassword, setPassword } from "../../data/user";
 import { logSecurityAuditEntry } from "../../shared/audit";
-import { revokedTokenData } from "../../data/revocation";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
-
-const SALT_ROUNDS = 12;
+import { UserAgent } from "../../shared/request";
 
 /**
  * Shared post-authorisation steps for password change flows.
@@ -18,7 +16,7 @@ const SALT_ROUNDS = 12;
  * - Writes a security audit log entry
  * - Sends a password-changed notification email (fire-and-forget)
  *
- * @param userId - The user whose password is being changed
+ * @param user - The user whose password is being changed
  * @param newPassword - The plaintext new password to hash and store
  * @param currentSessionId - The caller's current session ID (kept alive); pass undefined to invalidate all sessions
  * @param auditAction - The audit log action string (e.g. "CHANGE_PASSWORD", "FORCED_CHANGE_PASSWORD")
@@ -26,42 +24,18 @@ const SALT_ROUNDS = 12;
  * @param agent - The caller's user-agent for audit logging
  */
 export const applyPasswordChange = async (
-    userId: string,
+    { id: userId, organisationId }: { id: string; organisationId: string },
     newPassword: string,
     currentSessionId: string | undefined,
     auditAction: "CHANGE_PASSWORD" | "FORCED_CHANGE_PASSWORD",
     ipAddress: string,
-    agent: ReturnType<typeof userAgent>,
+    agent: UserAgent,
 ): Promise<void> => {
-    const hashedNewPassword = await hash(newPassword, SALT_ROUNDS);
+    const passwordHash = await hashPassword(newPassword);
 
     await prisma.$transaction(async (tx) => {
-        await tx.user.update({
-            where: { id: userId },
-            data: {
-                password: hashedNewPassword,
-                changePasswordOnLogin: false,
-            },
-        });
-
-        await tx.session.updateMany({
-            where: {
-                userId,
-                valid: true,
-                ...(currentSessionId ? { NOT: { id: currentSessionId } } : {}),
-            },
-            data: { valid: false },
-        });
-
-        // revoked, never deleted: the rows keep the history for reuse detection, deleting is the job of the cleanup (#760)
-        await tx.refreshToken.updateMany({
-            where: {
-                userId,
-                status: "active",
-                ...(currentSessionId ? { NOT: { sessionId: currentSessionId } } : {}),
-            },
-            data: revokedTokenData("PASSWORD_CHANGE"),
-        });
+        await setPassword(tx, { userId, organisationId, passwordHash, changePasswordOnLogin: false });
+        await endSessions(tx, { userId, organisationId, exceptSessionId: currentSessionId }, "PASSWORD_CHANGE");
     });
 
     await logSecurityAuditEntry({

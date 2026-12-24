@@ -21,8 +21,8 @@ import { getIronSession } from '@/lib/ironSession';
 import { minutesApart } from '../../../../../vitest/helpers/dateHelpers';
 import { staticData } from '../../../../../vitest/setup-dal-integration';
 import { getHeaderGetMockImplementation, getMockUserAgent } from '../../__testHelpers__/mockData';
-import { resolveLoginContext } from './device';
-import { handleSuccessfulLogin } from './completeLogin';
+import { completeLogin } from './completeLogin';
+import { resolveLoginContext } from './loginHelpers';
 import { userLogin } from './passwordStep';
 import { resetUserLoginLimits } from '../../shared/limits';
 import { cookies } from 'next/headers';
@@ -77,7 +77,7 @@ describe('Session lifetime fixed at login (#509)', () => {
         const userLoginData = await resolveLoginContext({
             cookieList, user, organisation, ipAddress: '10.75.3.250', agent: getMockUserAgent(),
         });
-        await handleSuccessfulLogin({ userLoginData, cookieList, mfaMethod: 'totp' });
+        await completeLogin({ userLoginData, cookieList, mfaMethod: 'totp' });
     };
 
     beforeAll(async () => {

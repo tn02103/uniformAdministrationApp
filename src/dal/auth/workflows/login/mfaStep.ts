@@ -1,23 +1,20 @@
 import { AuthenticationException, AuthenticationExceptionData } from "@/errors/Authentication";
 import { sendPasswordCompromisedEmail } from "@/lib/email/passwordCompromisedEmail";
 import { LoginMfaFormSchema, LoginMfaFormType } from "@/zod/auth";
+import { burnLoginChallenges, consumeLoginChallenge, deleteChallengeCookie, LoadedLoginChallenge, reserveAttemptOnLoginChallenge } from "../../data/loginChallenge";
+import { storeUsedTotpStep, verifyLoginTotp } from "../../data/twoFactorApp";
+import { logSecurityAuditEntry } from "../../shared/audit";
 import { AuthConfig } from "../../shared/config";
 import { sha256HashMatches } from "../../shared/crypto";
-import { logSecurityAuditEntry } from "../../shared/audit";
-import { UserAgent } from "../../shared/request";
+import { isUserFailureLimitReached, loginIpLimit, LoginIpPenalty } from "../../shared/limits";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
-import { __unsecuredVerifyLoginTotp } from "../../data/twoFactorApp";
-import { burnChallenges, ChallengeClosedException, consumeLoginChallenge, deleteChallengeCookie, LoadedLoginChallenge, loadOpenChallenge, reserveAttemptOnLoginChallenge } from "../../data/loginChallenge";
-import { resolveLoginContext } from "./device";
-import { handleSuccessfulLogin } from "./completeLogin";
-import { IpPenalty, isUserFailureLimitReached, loginIpLimit } from "../../shared/limits";
-import { registerFailedAttempt } from "./registerFailedAttempt";
-import { LoginFailure, runLoginAction } from "./loginHelpers";
+import { UserAgent } from "../../shared/request";
+import { completeLogin } from "./completeLogin";
+import { ChallengeClosedException, loadOpenChallenge, LoginFailure, registerFailedAttempt, resolveLoginContext, runLoginAction } from "./loginHelpers";
 
 export type LoginMfaReturnType = { loginSuccessful: true } | ({ loginSuccessful: false } & LoginFailure);
 
 type VerifiedCode = { method: "email" } | { method: "totp"; appId: string; step: number };
-
 
 /**
  * Checks the code against the challenge (email) or the TOTP app. Read-only.
@@ -42,7 +39,7 @@ const verifyCode = async (challenge: LoadedLoginChallenge, method: string, code:
         return { method: "email" };
     }
 
-    const result = await __unsecuredVerifyLoginTotp(challenge.organisationId, challenge.userId, method, code);
+    const result = await verifyLoginTotp(challenge.organisationId, challenge.userId, method, code);
     if (!result.valid) {
         if (result.reason !== "wrongCode") {
             await logSecurityAuditEntry({
@@ -71,15 +68,15 @@ const handleWrongCode = async (
     ipAddress: string,
     agent: UserAgent,
 ): Promise<never> => {
-    await loginIpLimit.consume(ipAddress, IpPenalty.failedAttempt, agent);
-    const { locked } = await registerFailedAttempt(challenge.userId, "mfa", logData);
+    await loginIpLimit.consume(ipAddress, LoginIpPenalty.failedAttempt, agent);
+    const { locked } = await registerFailedAttempt(challenge.user, "mfa", logData);
     if (locked) {
         // registerFailedAttempt burned all open challenges of the user
         throw new ChallengeClosedException("User is now blocked due to too many failed login attempts", "User Blocked", LogDebugLevel.WARNING, logData);
     }
 
     if (attempt >= AuthConfig.loginChallenge.maxAttempts) {
-        await burnChallenges([challenge.id]);
+        await burnLoginChallenges([challenge.id]);
         await sendPasswordCompromisedEmail(challenge.userId);
         throw new ChallengeClosedException(
             `Login challenge burned after ${AuthConfig.loginChallenge.maxAttempts} wrong codes`,
@@ -91,7 +88,6 @@ const handleWrongCode = async (
     throw new AuthenticationException(`Wrong MFA code (attempt ${attempt} of ${AuthConfig.loginChallenge.maxAttempts})`, "AuthenticationFailed", LogDebugLevel.INFO, logData);
 }
 
-
 /**
  * MFA step of the login. The challenge is taken from the httpOnly challenge cookie; the password is not resent.
  * A correct code completes the login in one transaction: consume the challenge, store the TOTP step,
@@ -101,18 +97,16 @@ export const userLoginMfa = async (props: LoginMfaFormType): Promise<LoginMfaRet
     action: "LOGIN_MFA_VERIFY",
     timingDelay: true,
     toResult: (failure) => ({ loginSuccessful: false, ...failure }),
-}, async ({ cookieList, ipAddress, agent, logData }) => {
+}, async (ctx) => {
+    const { cookieList, ipAddress, agent, logData } = ctx;
     const parsed = LoginMfaFormSchema.safeParse(props);
     if (!parsed.success) {
-        await loginIpLimit.consume(ipAddress, IpPenalty.invalidInput, agent);
+        await loginIpLimit.consume(ipAddress, LoginIpPenalty.invalidInput, agent);
         throw new AuthenticationException("MFA props could not be passed via zod schema", "UnknownError", LogDebugLevel.CRITICAL, logData);
     }
     const { method, code } = parsed.data;
 
-    const challenge = await loadOpenChallenge(cookieList, logData).catch(async (e) => {
-        await loginIpLimit.consume(ipAddress, IpPenalty.failedAttempt, agent);
-        throw e;
-    });
+    const challenge = await loadOpenChallenge(ctx);
     const { user } = challenge;
 
     if (await isUserFailureLimitReached(user.id)) {
@@ -120,7 +114,10 @@ export const userLoginMfa = async (props: LoginMfaFormType): Promise<LoginMfaRet
     }
 
     // Reserve one attempt before the code is checked, so parallel guesses cannot exceed the attempt limit
-    const attempt = await reserveAttemptOnLoginChallenge(challenge.id, logData);
+    const attempt = await reserveAttemptOnLoginChallenge(challenge.id);
+    if (attempt === null) {
+        throw new ChallengeClosedException("Login challenge closed while the code was checked", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
+    }
 
     const verified = await verifyCode(challenge, method, code, logData);
     if (!verified) {
@@ -135,29 +132,17 @@ export const userLoginMfa = async (props: LoginMfaFormType): Promise<LoginMfaRet
         ipAddress,
         agent,
     });
-    await handleSuccessfulLogin({
+    await completeLogin({
         userLoginData,
         cookieList,
         mfaMethod: verified.method,
-        inTransaction: async (client) => {
-            await consumeLoginChallenge(client, challenge.id, logData);
-
-            if (verified.method === "totp") {
-                const stepStored = await client.twoFactorApp.updateMany({
-                    where: {
-                        id: verified.appId,
-                        userId: user.id,
-                        verifiedAt: { not: null },
-                        OR: [
-                            { lastUsedStep: null },
-                            { lastUsedStep: { lt: verified.step } },
-                        ],
-                    },
-                    data: { lastUsedStep: verified.step, lastUsedAt: new Date() },
-                });
-                if (stepStored.count !== 1) {
-                    throw new AuthenticationException("TOTP replay: the same code was used in parallel", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
-                }
+        // throwing rolls back the whole login
+        inTransaction: async (tx) => {
+            if (!await consumeLoginChallenge(tx, challenge.id)) {
+                throw new AuthenticationException("Lost the race to consume the login challenge (double submit)", "AuthenticationFailed", LogDebugLevel.INFO, logData);
+            }
+            if (verified.method === "totp" && !await storeUsedTotpStep(tx, verified.appId, user.id, verified.step)) {
+                throw new AuthenticationException("TOTP replay: the same code was used in parallel", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
             }
         },
     });
