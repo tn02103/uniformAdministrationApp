@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import { refreshTokens } from "@/lib/auth/refreshTokens";
+import { refreshTokens } from "@/auth/client";
 import LoginForm from "./loginForm";
 
 const mockOnLoginSuccess = vi.fn();
@@ -7,10 +7,8 @@ const mockOnLoginSuccess = vi.fn();
 vi.mock("@/dal/auth", () => ({
     userLogin: vi.fn(),
 }));
-vi.mock("@/lib/auth/AuthProvider", () => ({
+vi.mock("@/auth/client", () => ({
     useAuth: () => ({ onLoginSuccess: mockOnLoginSuccess }),
-}));
-vi.mock("@/lib/auth/refreshTokens", () => ({
     refreshTokens: vi.fn(),
 }));
 const mockRefreshTokens = vi.mocked(refreshTokens);

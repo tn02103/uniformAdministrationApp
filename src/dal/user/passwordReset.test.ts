@@ -24,13 +24,14 @@ vi.mock("next/server", () => ({
     userAgent: vi.fn().mockReturnValue({ ua: "test-agent" }),
 }));
 
-vi.mock("@/dal/auth/shared/request", async (importActual) => ({
-    ...await importActual<typeof import("@/dal/auth/shared/request")>(),
-    getIPAddress: vi.fn().mockReturnValue("127.0.0.1"),
-}));
-vi.mock("@/dal/auth/shared/audit", () => ({
-    logSecurityAuditEntry: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock("@/auth", async (importActual) => {
+    const actual = await importActual<typeof import("@/auth")>();
+    return {
+        ...actual,
+        getClientInfo: vi.fn().mockResolvedValue({ logData: { ipAddress: "127.0.0.1", userAgent: { ua: "test-agent" } } }),
+        AuditLogs: { ...actual.AuditLogs, logSecurityEntry: vi.fn().mockResolvedValue(undefined) },
+    };
+});
 
 const mockBcryptHash = vi.mocked(hash);
 const validUserId = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";

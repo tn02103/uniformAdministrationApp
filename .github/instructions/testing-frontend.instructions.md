@@ -1,5 +1,5 @@
 ---
-applyTo: src/app/**/*.test.tsx, src/components/**/*.test.tsx, src/dataFetcher/**/*.test.ts
+applyTo: src/app/**/*.test.tsx, src/components/**/*.test.tsx, src/dataFetcher/**/*.test.ts, src/auth/client/**/*.test.ts, src/auth/client/**/*.test.tsx
 ---
 
 # Frontend / Component Testing

@@ -12,16 +12,18 @@ Every database query MUST be scoped to `organisationId`. Never query without an 
 
 ## Key Directories
 ```
-src/dal/          # ALL DB access goes here - never import prisma elsewhere
+src/dal/          # ALL DB access goes here - never import prisma elsewhere (only exception: src/auth/data/)
+src/auth/         # Authentication: data/ (may use prisma), workflows/, shared/, client/. Outside code imports only "@/auth" (server) or "@/auth/client" (browser); browser-called actions in src/dal/auth/index.ts
 src/app/          # Next.js App Router pages and page-specific components
 src/components/   # Global reusable components
 src/dataFetcher/  # SWR hooks (use* functions)
 src/zod/          # Shared Zod schemas (frontend + DAL)
 src/types/        # Complex Prisma type definitions
-src/lib/          # Singletons: db.ts (prisma), ironSession.ts, AuthRoles.ts
+src/lib/          # Singletons: db.ts (prisma), AuthRoles.ts (the iron session lives in src/auth, import getIronSession from "@/auth")
 src/actions/      # LEGACY - do not add new code here
 prisma/           # schema.prisma, migrations/, seed.ts
 tests/            # Playwright E2E tests and shared test data
+drawIO/           # Architecture diagrams - read/edit only via the drawio skill (.github/skills/drawio)
 ```
 
 ## Legacy Code (never create new)

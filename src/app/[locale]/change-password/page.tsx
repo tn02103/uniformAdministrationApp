@@ -1,7 +1,6 @@
 "use server";
 
-import { getValidSessionUser } from "@/dal/auth/workflows/validateSession";
-import { getIronSession } from "@/lib/ironSession";
+import { getValidSessionUser, getIronSession } from "@/auth";
 import { getScopedI18n } from "@/lib/locales/config";
 import { setStaticParamsLocale } from "next-international/server";
 import { redirect } from "next/navigation";

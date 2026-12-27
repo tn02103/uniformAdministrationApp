@@ -1,7 +1,7 @@
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
-import { IronSessionUser } from "@/lib/ironSession";
+import { IronSessionUser } from "@/auth";
 import { CreateDeficiencyInput, createDeficiencySchema } from "@/zod/deficiency";
 import { unsecuredGetActiveInspection } from "../state";
 import { __usecuredGetDeficiencyTypeList } from "./type/get";

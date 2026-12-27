@@ -1,5 +1,5 @@
 import { AuthRole } from "@/lib/AuthRoles";
-import { getIronSession } from "@/lib/ironSession";
+import { getIronSession } from "@/auth";
 import { getScopedI18n } from "@/lib/locales/config";
 import { ReactNode } from "react";
 

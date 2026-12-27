@@ -1,6 +1,6 @@
 import { fireEvent, getByRole, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useAuth } from '@/lib/auth';
+import { useAuth } from '@/auth/client';
 import { useSessionStorage } from 'usehooks-ts';
 import { useModal } from '../modals/modalProvider';
 import { useSidebarContext } from './Sidebar';
@@ -11,7 +11,7 @@ vi.mock('./Sidebar', () => ({
     useSidebarContext: vi.fn(),
 }));
 
-vi.mock('@/lib/auth', () => ({
+vi.mock('@/auth/client', () => ({
     useAuth: vi.fn(),
 }));
 

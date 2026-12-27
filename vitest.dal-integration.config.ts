@@ -20,6 +20,7 @@ export default defineProject({
 
         include: [
             'src/dal/**/*.integration.test.[jt]s?(x)',
+            'src/auth/**/*.integration.test.[jt]s?(x)',
         ],
 
         // Files run in parallel: every worker uses its own organisation (see setup-dal-integration.ts)

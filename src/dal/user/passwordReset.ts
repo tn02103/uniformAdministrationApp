@@ -1,9 +1,5 @@
 import { genericSAValidator } from "@/actions/validations";
-import { logSecurityAuditEntry } from "@/dal/auth/shared/audit";
-import { getClientInfo } from "@/dal/auth/shared/request";
-import { endSessions } from "@/dal/auth/data/session";
-import { hashPassword, setPassword } from "@/dal/auth/data/user";
-import { LogDebugLevel } from "@/dal/auth/shared/LogDebugLevel.enum";
+import { getClientInfo, LogDebugLevel, AuditLogs, Sessions, Users } from "@/auth";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { AdminTriggerPasswordResetInput, AdminTriggerPasswordResetSchema } from "@/zod/user";
@@ -42,21 +38,21 @@ export const adminTriggerPasswordReset = (data: AdminTriggerPasswordResetInput) 
             const { logData } = await getClientInfo();
 
             const tempPassword = generateTempPassword();
-            const passwordHash = await hashPassword(tempPassword);
+            const passwordHash = await Users.hashPassword(tempPassword);
 
             try {
                 await prisma.$transaction(async (tx) => {
-                    await setPassword(tx, {
+                    await Users.setPassword(tx, {
                         userId,
                         organisationId: user.organisationId,
                         passwordHash,
                         changePasswordOnLogin: true,
                         resetFailedLogins: true,
                     });
-                    await endSessions(tx, { userId, organisationId: user.organisationId }, "PASSWORD_RESET");
+                    await Sessions.end(tx, { userId, organisationId: user.organisationId }, "PASSWORD_RESET");
                 });
 
-                await logSecurityAuditEntry({
+                await AuditLogs.logSecurityEntry({
                     action: "ADMIN_PASSWORD_RESET",
                     success: true,
                     debugLevel: LogDebugLevel.SUCCESS,
@@ -68,7 +64,7 @@ export const adminTriggerPasswordReset = (data: AdminTriggerPasswordResetInput) 
 
                 return { success: true as const, tempPassword };
             } catch (error) {
-                await logSecurityAuditEntry({
+                await AuditLogs.logSecurityEntry({
                     action: "ADMIN_PASSWORD_RESET",
                     success: false,
                     debugLevel: LogDebugLevel.WARNING,

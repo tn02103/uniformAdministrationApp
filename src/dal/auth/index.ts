@@ -1,18 +1,25 @@
 "use server";
 
-import { userLogin } from "./workflows/login/passwordStep";
-import { userLoginMfa } from "./workflows/login/mfaStep";
-import { resendLoginEmailCode } from "./workflows/login/resendEmailCode";
-import { userLogout, userLogoutOtherDevices } from "./workflows/logout";
-import { addTwoFactorApp, removeUnverifiedTwoFactorApp, verifyTwoFactorAuthApp } from "./workflows/mfa/addApp";
-import { removeMfaApp } from "./workflows/mfa/removeApp";
-import { setDefaultMfaMethod, toggleUserMfa } from "./workflows/mfa/settings";
-import { userChangePassword } from "./workflows/password/changePassword";
-import { userForcedChangePassword } from "./workflows/password/forcedChangePassword";
-import { executePasswordReset } from "./workflows/password/executeReset";
-import { requestPasswordReset } from "./workflows/password/requestReset";
-import { validatePasswordResetToken } from "./workflows/password/validateResetToken";
-import { getOwnProfileData } from "./workflows/profile";
+// The auth server actions the browser calls. Every export here is a public endpoint:
+// add only what client components really call; server code imports from "@/auth" instead.
+import {
+    addTwoFactorApp,
+    executePasswordReset,
+    getOwnProfileData,
+    removeMfaApp,
+    removeUnverifiedTwoFactorApp,
+    requestPasswordReset,
+    resendLoginEmailCode,
+    setDefaultMfaMethod,
+    toggleUserMfa,
+    userChangePassword,
+    userForcedChangePassword,
+    userLogin,
+    userLoginMfa,
+    userLogout,
+    userLogoutOtherDevices,
+    verifyTwoFactorAuthApp,
+} from "@/auth";
 
 export {
     userLogin,
@@ -31,5 +38,4 @@ export {
     getOwnProfileData,
     requestPasswordReset,
     executePasswordReset,
-    validatePasswordResetToken,
 };

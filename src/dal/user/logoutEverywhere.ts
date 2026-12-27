@@ -1,8 +1,5 @@
 import { genericSAValidator } from "@/actions/validations";
-import { logSecurityAuditEntry } from "@/dal/auth/shared/audit";
-import { getClientInfo } from "@/dal/auth/shared/request";
-import { LogDebugLevel } from "@/dal/auth/shared/LogDebugLevel.enum";
-import { endSessions } from "@/dal/auth/data/session";
+import { getClientInfo, LogDebugLevel, AuditLogs, Sessions } from "@/auth";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { AdminLogoutUserEverywhereInput, AdminLogoutUserEverywhereSchema } from "@/zod/user";
@@ -28,9 +25,9 @@ export const adminLogoutUserEverywhere = (data: AdminLogoutUserEverywhereInput) 
             const { logData } = await getClientInfo();
 
             const { sessionCount, refreshTokenCount } = await prisma.$transaction((tx) =>
-                endSessions(tx, { userId, organisationId: admin.organisationId }, "ADMIN_LOGOUT_ALL"));
+                Sessions.end(tx, { userId, organisationId: admin.organisationId }, "ADMIN_LOGOUT_ALL"));
 
-            await logSecurityAuditEntry({
+            await AuditLogs.logSecurityEntry({
                 action: "ADMIN_LOGOUT_ALL_DEVICES",
                 debugLevel: LogDebugLevel.INFO,
                 userId,

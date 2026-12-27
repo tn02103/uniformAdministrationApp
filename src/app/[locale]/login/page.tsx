@@ -1,7 +1,6 @@
 "use server";
 
-import { getDeviceAccountFromCookies } from "@/dal/auth/data/device";
-import { getValidSessionUser } from "@/dal/auth/workflows/validateSession";
+import { getValidSessionUser, Devices } from "@/auth";
 import { prisma } from "@/lib/db";
 import { getI18n, getScopedI18n } from "@/lib/locales/config";
 import { Metadata } from "next";
@@ -34,7 +33,7 @@ const LoginPage = async ({ params }: { params: Promise<{ locale: string }> }) =>
         cookies()
     ]);
 
-    const { accountCookie } = getDeviceAccountFromCookies({ cookieList });
+    const { accountCookie } = Devices.getAccountFromCookies({ cookieList });
     const accountOrganisationId = accountCookie?.lastUsed?.organisationId;
     const lastUsedOrganisationId = (accountOrganisationId && organisations.find(o => o.id === accountOrganisationId))
         ? accountOrganisationId : undefined;

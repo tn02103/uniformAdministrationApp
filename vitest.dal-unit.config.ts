@@ -15,9 +15,11 @@ export default defineProject({
 
         include: [
             'src/dal/**/*.test.[jt]s?(x)',
+            'src/auth/**/*.test.[jt]s?(x)',
         ],
         exclude: [
             '**/*.integration.test.*',
+            'src/auth/client/**',
             'node_modules/**',
         ],
 

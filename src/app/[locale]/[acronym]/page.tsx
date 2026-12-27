@@ -1,5 +1,5 @@
 import { AuthRole } from "@/lib/AuthRoles";
-import { getIronSession } from "@/lib/ironSession";
+import { getIronSession } from "@/auth";
 import { getScopedI18n } from "@/lib/locales/config";
 import { faAddressCard, faBoxOpen, faCircle, faGear, faMitten, faPlus, faShirt, faUser, faUsers } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";

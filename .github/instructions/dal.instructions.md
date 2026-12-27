@@ -5,7 +5,7 @@ applyTo: "src/dal/**"
 # DAL (Data Access Layer) — Rules & Patterns
 
 ## Core Rule
-ALL database access MUST go through `src/dal/`. Never import `prisma` directly in components, pages, or route handlers. Never add new code to `src/actions/controllers/` or `src/actions/dbHandlers/` — those are deprecated.
+ALL database access MUST go through `src/dal/` (only exception: `src/auth/data/`). Never import `prisma` directly in components, pages, or route handlers. Never add new code to `src/actions/controllers/` or `src/actions/dbHandlers/` — those are deprecated.
 
 ## Directory Structure
 ```
@@ -21,21 +21,8 @@ src/dal/
         └── *.integration.test.ts  # integration tests
 ```
 
-### `src/dal/auth/` is structured differently
-```
-src/dal/auth/
-├── index.ts     # "use server": the public server actions, nothing else
-├── data/        # one file per object: every read and write of its table and its cookie
-├── workflows/   # login, refresh, password, mfa, logout, ...
-└── shared/      # technical tools without auth objects: audit, config, crypto, limits, request, transaction, ...
-```
-- Imports go one way: `workflows` → `data` → `shared`
-- Only `data/` accesses auth tables and cookies (exception: `shared/audit.ts` writes the audit log). A workflow may open the transaction and passes `tx` down
-- A data function changes its object and returns the result. Audit entries, emails, rate limits and login errors belong to the workflow
-- Data functions do not call each other. Only exception: `endSessions` also revokes the refresh tokens, because an ended session must never keep an active one. Always end sessions with it
-- A helper that only one workflow needs stays in the file of that workflow, above the exported function
-- `data/` has no `index.ts` (it would need `"use server"` and expose the helpers). Its functions are internal without the `__unsecured` prefix: the calling workflow validates the user
-- All rate limits are defined in `shared/limits.ts`
+### `src/dal/auth/` is the exception
+`src/dal/auth/index.ts` only re-exports the public auth server actions. The auth code itself lives in `src/auth/` (rules: `auth.instructions.md`).
 
 ## Server Actions & Exports
 - Every `index.ts` in `src/dal/` MUST have `"use server"` at the top
