@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { LogDebugLevel } from "../shared/LogDebugLevel.enum";
-import { UserAgent } from "../shared/request";
+import type { UserAgent } from "../shared/request";
 
 // ########## SECURITY ACTIONS ##########
 // Stored as plain strings in `AuditLog.action` (VarChar): a new action needs no migration, only an entry in its group.

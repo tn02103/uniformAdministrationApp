@@ -1,8 +1,9 @@
 import type { SecurityAction } from "../data/auditLog";
-import { UserAgent } from "./request";
+import type { UserAgent } from "./request";
 import { LogDebugLevel } from "./LogDebugLevel.enum";
 import { createRateLimiter, isLimitReached, RateLimiterRes } from "./rateLimiter";
-import { AuditLogs } from "../data";
+// the module itself, not the data index: limits must stay loadable without next/headers (E2E helpers in plain Node)
+import * as AuditLogs from "../data/auditLog";
 
 type IpLimitOptions<Reason extends string> = {
     /** Unique name of the limiter, see `createRateLimiter` */
