@@ -6,9 +6,10 @@
   "_files": "Function scopes: one colour per source file (stroke + title), the same on every page. Add new files here; spare colours: #825a2c, #647687.",
   "files": {
     "refreshAccessToken.ts": "#0e8088",
-    "verifyRefreshToken.ts": "#2d7600",
-    "handleReuse.ts": "#a50040",
-    "helper.tokens.ts": "#b46504",
+    "issuanceGate.ts": "#2d7600",
+    "reuse.ts": "#a50040",
+    "rotate.ts": "#b46504",
+    "data/*": "#b46504",
     "lib/email": "#555555",
     "refreshTokens.ts": "#6a00ff",
     "validations.ts": "#0050ef"
