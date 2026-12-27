@@ -30,6 +30,13 @@ DEV_ORIGINS=optional JSON array of extra origins allowed to access the dev serve
 ```
 Do not add `NEXT_PUBLIC_*` variables: they are inlined at build time. The only exception is `NEXT_PUBLIC_STAGE=TEST`, which `npm run build:test` sets for the E2E test build.
 
+## E2E tests with emails
+Emails go to [Mailpit](https://mailpit.axllent.org/), a local SMTP sink. Start it once:
+```bash
+docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
+```
+With `EMAIL_HOST=localhost` and `EMAIL_PORT=1025` in `.env`, every email the app sends lands in Mailpit (web UI: http://localhost:8025). E2E tests read them with `MailpitClient` (`tests/_playwrightConfig/helpers/mailpitClient.ts`; URL from `MAILPIT_URL`, default `http://localhost:8025`). All tests share one inbox and run in parallel, so a test gives its user a unique address with `assignUniqueEmail()` and waits for the email with `waitForMessage({ to })`. Never clear the inbox from a test. In CI, Mailpit runs as a service container of the E2E job.
+
 ## Database/ Prisma
 ### To initialize:
 - add DATABASE_URL to .env

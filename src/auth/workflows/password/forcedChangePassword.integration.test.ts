@@ -9,7 +9,7 @@
  *  - next/headers, next/server — no Next.js request context
  *  - @/auth/shared/ironSession — session is set via global.__* helpers from setup-dal-integration
  *  - @/lib/email/passwordChangedEmail — prevent real email sending
- *  - @/dal/auth/rateLimiter — bypass rate limiting so tests can repeat calls freely
+ *  - @/auth/shared/rateLimiter — bypass rate limiting so tests can repeat calls freely
  */
 
 import { prisma } from "@/lib/db";

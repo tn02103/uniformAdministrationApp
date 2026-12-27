@@ -101,6 +101,10 @@ jobs:
       IRON_SESSION_COOKIE_NAME: "iron-session-cookie"
       REFRESH_TOKEN_KEY: "refresh-token"
       CI: true
+      # All emails of the app go to Mailpit; E2E tests read them via its API
+      EMAIL_HOST: localhost
+      EMAIL_PORT: 1025
+      MAILPIT_URL: http://localhost:8025
     services:
       postgres:
         image: postgres:15
@@ -114,6 +118,16 @@ jobs:
           --health-retries 5
         ports:
           - 5432:5432
+      mailpit:
+        image: axllent/mailpit
+        options: >-
+          --health-cmd "/mailpit readyz"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 1025:1025
+          - 8025:8025
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
