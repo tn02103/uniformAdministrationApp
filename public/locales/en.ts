@@ -195,10 +195,10 @@ export default {
             user: {
                 username: {
                     pattern: "The username may not contain special or blank characters",
-                    duplicate: "The username is already used by a different user",
+                    duplication: "The username is already used by a different user",
                 },
                 email: {
-                    duplicate: "The email address is already used by a different user",
+                    duplication: "The email address is already used by a different user",
                 },
                 name: {
                     pattern: "The name may not contain special characters or numbers",

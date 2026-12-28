@@ -4,7 +4,8 @@ import { z } from "zod";
 // ####### BASE SCHEMAS #######
 const requiredString = z.string({ message: "string.required" }).trim().min(1, "string.required");
 
-export const emailSchema = z.string().min(1, "string.required").email("string.email");
+/** Trimmed and lowercased: emails are stored and looked up in this form */
+export const emailSchema = z.string().trim().toLowerCase().min(1, "string.required").email("string.email");
 
 const newPasswordSchema = requiredString.regex(passwordValidationPattern, "custom.auth.password.requirements");
 const passwordConfirmationRefine = (data: { newPassword: string; confirmPassword: string }, ctx: z.RefinementCtx) => {
@@ -30,7 +31,8 @@ export const twoFactorCodeSchema = z.string({ message: "string.required" })
 /** Password step of the login */
 export const LoginPasswordFormSchema = z.object({
     organisationId: requiredString.uuid(),
-    identifier: requiredString,
+    /** Username or email. Normalised here once (trim + lowercase): usernames and emails are stored lowercased */
+    identifier: requiredString.toLowerCase(),
     password: requiredString,
 });
 export type LoginPasswordFormType = z.infer<typeof LoginPasswordFormSchema>;
@@ -59,7 +61,7 @@ export type SelfServiceChangePasswordDALType = z.infer<typeof SelfServiceChangeP
 // FORGOT PASSWORD & RESET PASSWORD
 export const ForgotPasswordSchema = z.object({
     organisationId: requiredString.uuid(),
-    email: requiredString.email("string.emailValidation"),
+    email: requiredString.toLowerCase().email("string.emailValidation"),
 });
 export type ForgotPasswordType = z.infer<typeof ForgotPasswordSchema>;
 
