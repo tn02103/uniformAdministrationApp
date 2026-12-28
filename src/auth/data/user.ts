@@ -121,11 +121,15 @@ export const findProfile = (userId: string, organisationId: string) =>
                 },
             },
             devices: {
+                orderBy: {
+                    lastUsedAt: "desc",
+                },
                 select: {
                     id: true,
                     name: true,
                     createdAt: true,
                     lastUsedAt: true,
+                    lastIpAddress: true,
                     valid: true,
                 },
             },

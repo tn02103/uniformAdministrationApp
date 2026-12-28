@@ -112,6 +112,21 @@ export const toggleUserMfaSchema = z.object({
 });
 export type ToggleUserMfaInput = z.infer<typeof toggleUserMfaSchema>;
 
+// DEVICES
+export const deviceNameSchema = z.object({
+    name: requiredString.max(50, "string.maxLength;value:50"),
+});
+
+export const renameDeviceSchema = deviceNameSchema.extend({
+    deviceId: z.string().uuid(),
+});
+export type RenameDeviceInput = z.infer<typeof renameDeviceSchema>;
+
+export const removeDeviceSchema = z.object({
+    deviceId: z.string().uuid(),
+});
+export type RemoveDeviceInput = z.infer<typeof removeDeviceSchema>;
+
 // Refresh request (#494)
 /**
  * Headers of POST /api/auth/refresh. The idempotency key (a UUID kept in the memory of the owner tab) and the attempt
