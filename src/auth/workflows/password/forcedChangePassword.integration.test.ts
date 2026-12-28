@@ -9,7 +9,7 @@
  *  - next/headers, next/server — no Next.js request context
  *  - @/auth/shared/ironSession — session is set via global.__* helpers from setup-dal-integration
  *  - @/lib/email/passwordChangedEmail — prevent real email sending
- *  - @/auth/shared/rateLimiter — bypass rate limiting so tests can repeat calls freely
+ *  - @/auth/shared/limits — bypass rate limiting so tests can repeat calls freely
  */
 
 import { prisma } from "@/lib/db";
@@ -21,14 +21,10 @@ import { getMockUserAgent } from "../../__testHelpers__/mockData";
 import { userForcedChangePassword } from "./forcedChangePassword";
 
 // ===== RATE LIMITER — bypassed for integration tests =====
-vi.mock("@/auth/shared/rateLimiter", async (importActual) => {
-    const actual = await importActual<typeof import("@/auth/shared/rateLimiter")>();
-    const MockLimiter = class {
-        get = vi.fn().mockResolvedValue(null);
-        consume = vi.fn().mockResolvedValue(undefined);
-    };
-    return { ...actual, createRateLimiter: () => new MockLimiter() };
-});
+vi.mock("@/auth/shared/limits", async (importActual) => ({
+    ...await importActual<typeof import("@/auth/shared/limits")>(),
+    ForcedChangePassword: { isReached: async () => false, consume: async () => undefined },
+}));
 
 // ===== NEXT.JS MOCKS =====
 vi.mock("next/headers", () => ({

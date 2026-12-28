@@ -35,6 +35,8 @@ export default defineProject({
             // @/lib/email/emailToken gets resolved to src/lib/email/emailToken first
             // and the more specific stubs never match.
             { find: /^@\/lib\/email\/emailToken$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
+            // next-international loads the real `server-only`, which throws outside of Next.js
+            { find: /^@\/lib\/locales\/config$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/localeStubs.ts') },
             { find: /^@\/lib\/email\/refreshTokenReuseConfirmed$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/userBlockedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/passwordCompromisedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
