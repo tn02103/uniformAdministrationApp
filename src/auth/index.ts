@@ -10,6 +10,8 @@
 import "server-only";
 
 // ----- workflows -----
+export { removeDevice } from "./workflows/device/removeDevice";
+export { renameDevice } from "./workflows/device/renameDevice";
 export { userLogin } from "./workflows/login/passwordStep";
 export { userLoginMfa } from "./workflows/login/mfaStep";
 export { resendLoginEmailCode } from "./workflows/login/resendEmailCode";

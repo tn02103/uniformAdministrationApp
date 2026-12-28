@@ -31,6 +31,11 @@ export class ProfilePage {
         await this.page.goto(`/de/test${index}/profile`);
     }
 
+    /** List entry of a device in the devices section */
+    device(deviceId: string): Locator {
+        return this.div_devicesSection.getByTestId(`device_${deviceId}`);
+    }
+
     async openChangePasswordModal() {
         // Before the modal opens there is exactly one "Passwort ändern" button on the page
         await this.page.getByRole('button', { name: 'Passwort ändern' }).click();

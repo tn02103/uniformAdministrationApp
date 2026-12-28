@@ -1252,6 +1252,17 @@ export default {
             logoutOthersSuccess: "Logged out on all other devices",
             logoutOthersFailed: "The other devices could not be logged out. Please try again.",
             inactive: "Inactive",
+            currentDevice: "This device",
+            ipAddress: "Last IP address",
+            name: "Device name",
+            renameFailed: "The device could not be renamed. Please try again.",
+            removeConfirm: {
+                header: "Remove device",
+                message: "Are you sure? The device \"{name}\" will be logged out and has to log in again.",
+            },
+            remove: "Remove",
+            removeSuccess: "Device removed",
+            removeFailed: "The device could not be removed. Please try again.",
         },
         changePassword: {
             title: "Change Password",

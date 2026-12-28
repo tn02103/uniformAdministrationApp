@@ -18,6 +18,9 @@ const PASSWORD_ACTIONS = [
 const MFA_ACTIONS = [
     "CREATE_2FA_APP", "VERIFY_2FA_APP", "REMOVE_2FA_APP", "SET_DEFAULT_2FA_METHOD", "TOGGLE_2FA",
 ] as const;
+const DEVICE_ACTIONS = [
+    "REMOVE_DEVICE",
+] as const;
 const ADMIN_ACTIONS = [
     "ADMIN_PASSWORD_RESET", "ADMIN_LOGOUT_ALL_DEVICES",
 ] as const;
@@ -26,11 +29,12 @@ export type LoginAction = typeof LOGIN_ACTIONS[number];
 export type SessionAction = typeof SESSION_ACTIONS[number];
 export type PasswordAction = typeof PASSWORD_ACTIONS[number];
 export type MfaAction = typeof MFA_ACTIONS[number];
+export type DeviceAction = typeof DEVICE_ACTIONS[number];
 export type AdminAction = typeof ADMIN_ACTIONS[number];
 
 /** Every action of the security audit log, e.g. for a Zod schema (`z.enum(SECURITY_ACTIONS)`) or a filter */
 export const SECURITY_ACTIONS = [
-    ...LOGIN_ACTIONS, ...SESSION_ACTIONS, ...PASSWORD_ACTIONS, ...MFA_ACTIONS, ...ADMIN_ACTIONS,
+    ...LOGIN_ACTIONS, ...SESSION_ACTIONS, ...PASSWORD_ACTIONS, ...MFA_ACTIONS, ...DEVICE_ACTIONS, ...ADMIN_ACTIONS,
 ] as const;
 export type SecurityAction = typeof SECURITY_ACTIONS[number];
 

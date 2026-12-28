@@ -360,12 +360,12 @@ export function getStaticDataIds(index: number) {
             `${prefix}d1f277-408a-4408-834f-7941624517d3`
         ],
         deviceIds: [
-            `${prefix}a1b2c3-d4e5-f6a7-b8c9-d0e1f2a3b4c5`,
-            `${prefix}e6f7a8-b9c0-d1e2-f3a4-b5c6d7e8f9a0`,
-            `${prefix}b1c2d3-e4f5-a6b7-c8d9-e0f1a2b3c4d5`,
-            `${prefix}f6a7b8-c9d0-e1f2-a3b4-c5d6e7f8a9b0`,
-            `${prefix}c1d2e3-f4a5-b6c7-d8e9-f0a1b2c3d4e5`,
-            `${prefix}a7b8c9-d0e1-f2a3-b4c5-d6e7f8a9b0c1`
+            `${prefix}a1b2c3-d4e5-46a7-a8c9-d0e1f2a3b4c5`,
+            `${prefix}e6f7a8-b9c0-41e2-a3a4-b5c6d7e8f9a0`,
+            `${prefix}b1c2d3-e4f5-46b7-a8d9-e0f1a2b3c4d5`,
+            `${prefix}f6a7b8-c9d0-41f2-a3b4-c5d6e7f8a9b0`,
+            `${prefix}c1d2e3-f4a5-46c7-a8e9-f0a1b2c3d4e5`,
+            `${prefix}a7b8c9-d0e1-42a3-a4c5-d6e7f8a9b0c1`
         ],
         sessionIds: [
             `${prefix}ab12cd-34ef-56gh-78ij-90klmnopqrst`,

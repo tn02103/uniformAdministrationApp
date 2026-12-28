@@ -119,6 +119,7 @@ enum RefreshTokenRevokedReason {
   USER_LOCKED
   USER_DEACTIVATED
   SESSION_EXPIRED
+  DEVICE_REMOVED
 
   @@schema("authentication")
 }

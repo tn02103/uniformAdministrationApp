@@ -204,8 +204,35 @@ export const create = async (tx: DbTransactionClient, props: DeviceLoginProps): 
  */
 export const updateOnLogin = async (tx: DbTransactionClient, account: DeviceIdsCookieAccount, props: DeviceLoginProps): Promise<DeviceIdsCookieAccount> => {
     await tx.device.update({
-        where: { id: account.deviceId, userId: props.userId },
+        // valid: a device that was removed since `getValidated` must not get a new session
+        where: { id: account.deviceId, userId: props.userId, valid: true },
         data: deviceLoginData(props),
     });
     return { ...account, lastUsedAt: new Date().toISOString() };
+}
+
+type OwnedDevice = { deviceId: string; userId: string; organisationId: string };
+const ownedValidDevice = ({ deviceId, userId, organisationId }: OwnedDevice) =>
+    ({ id: deviceId, userId, user: { organisationId }, valid: true }) satisfies Prisma.DeviceWhereInput;
+
+/** @returns false if the user has no such valid device */
+export const rename = async (device: OwnedDevice, name: string): Promise<boolean> => {
+    const { count } = await prisma.device.updateMany({
+        where: ownedValidDevice(device),
+        data: { name, updatedAt: new Date() },
+    });
+    return count > 0;
+}
+
+/**
+ * Marks the device as removed: it is unknown to the next login and cannot refresh anymore.
+ * The caller has to end its sessions.
+ * @returns false if the user has no such valid device
+ */
+export const invalidate = async (tx: DbTransactionClient, device: OwnedDevice): Promise<boolean> => {
+    const { count } = await tx.device.updateMany({
+        where: ownedValidDevice(device),
+        data: { valid: false, updatedAt: new Date() },
+    });
+    return count > 0;
 }

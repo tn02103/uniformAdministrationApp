@@ -191,3 +191,50 @@ test.describe("Log out from all other devices", () => {
         }
     });
 });
+
+test.describe("Device management", () => {
+    test("shows the current device and renames a device", async ({ profilePage, page, staticData: { ids } }) => {
+        const device = profilePage.device(ids.deviceIds[1]);
+        await expect(device).toContainText("192.168.1.150");
+        await expect(device.getByText(german.profile.devices.currentDevice)).toBeHidden();
+        await expect(profilePage.div_devicesSection.getByText(german.profile.devices.currentDevice)).toHaveCount(1);
+
+        await device.getByTestId("btn_edit").click();
+        await device.getByRole("textbox").fill("Diensthandy");
+        await device.getByRole("button", { name: "save changes" }).click();
+        await expect(device).toContainText("Diensthandy");
+
+        await page.reload();
+        await expect(device).toContainText("Diensthandy");
+    });
+
+    test("removing a device logs it out and keeps this one logged in", async ({ profilePage, page, browser, baseURL, staticData: { ids, index, organisationId } }) => {
+        const otherDevice = await loginOnSecondDevice(browser, baseURL, "test4@test.com", organisationId);
+        try {
+            const { deviceId } = await prisma.session.findFirstOrThrow({
+                where: { userId: ids.userIds[0], valid: true },
+                orderBy: { lastLoginAt: "desc" },
+            });
+            const device = profilePage.device(deviceId);
+            await page.reload();
+
+            await device.getByRole("button", { name: german.common.actions.delete }).click();
+            await expect(profilePage.messageModal.div_popup).toBeVisible();
+            await profilePage.messageModal.btn_save.click();
+            await expect(page.getByText(german.profile.devices.removeSuccess)).toBeVisible();
+            await expect(device).toContainText(german.profile.devices.inactive);
+
+            // its access token has not expired yet: the session check has to log it out
+            const otherPage = await otherDevice.newPage();
+            await otherPage.goto(`${baseURL}/de/test${index}/profile`);
+            await expect(otherPage).toHaveURL(/\/login/);
+            expect(await refreshFromDevice(otherDevice, baseURL)).toBe(401);
+
+            await profilePage.goto(index);
+            await expect(page).toHaveURL(/\/profile$/);
+            expect(await refreshFromDevice(page.context(), baseURL)).toBe(200);
+        } finally {
+            await otherDevice.close();
+        }
+    });
+});
