@@ -195,10 +195,10 @@ export default {
             user: {
                 username: {
                     pattern: "Der Nutzername darf keine Sonder oder Leerzeichen beinhalten",
-                    duplicate: "Der Nutzername wird bereits von einem anderen Nutzer benutzt",
+                    duplication: "Der Nutzername wird bereits von einem anderen Nutzer benutzt",
                 },
                 email: {
-                    duplicate: "Die E-Mail Adresse wird bereits von einem anderen Nutzer benutzt",
+                    duplication: "Die E-Mail Adresse wird bereits von einem anderen Nutzer benutzt",
                 },
                 name: {
                     pattern: "Der Name darf keine Sonderzeichen oder Zahlen beinhalten",
