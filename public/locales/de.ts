@@ -604,6 +604,7 @@ export default {
     },
     sidebar: {
         logout: "Abmelden",
+        logoutFailed: "Die Abmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
         changeLanguage: "Sprache wechseln",
         "message.inspection.start": "Die Kontrolle wurde erfolgreich gestartet",
         "message.inspection.startError": "Die Kontrolle konnte nicht gestartet werden. Bitte versuchen Sie es später erneut.",

@@ -603,6 +603,7 @@ export default {
     },
     sidebar: {
         logout: "Logout",
+        logoutFailed: "The logout failed. Please try again.",
         changeLanguage: "Change language",
         "message.inspection.start": "The inspection was successfully started",
         "message.inspection.startError": "The inspection could not be started. Please try again later.",

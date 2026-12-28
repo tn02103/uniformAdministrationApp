@@ -2,8 +2,10 @@
 
 import { createContext, useContext, useEffect, useRef, useState, ReactNode, useCallback } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import { mutate } from "swr";
 import { userLogout } from "@/dal/auth";
+import { useI18n } from "@/lib/locales/client";
 import { AuthClientConfig } from "./clientConfig";
 import { announceLoginSuccess, announceLogout, refreshTokens, runWithRefreshStopped, subscribeAuthChannel } from "./refreshTokens";
 
@@ -24,6 +26,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const pathname = usePathname();
     const router = useRouter();
+    const t = useI18n();
     const params: { locale: string, acronym?: string } = useParams();
 
     // Auth functionality is only needed on /[locale]/[acronym]/... and /[locale]/login
@@ -109,8 +112,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             goToLogin();
         }).catch((error) => {
             console.error('Logout failed:', error);
+            toast.error(t('sidebar.logoutFailed'));
         });
-    }, [goToLogin]);
+    }, [goToLogin, t]);
 
     const onLoginSuccess = useCallback(() => {
         const redirectUrl = `/${navigationRef.current.locale}/app/cadet`;
