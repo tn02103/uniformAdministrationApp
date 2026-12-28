@@ -33,6 +33,11 @@ export class UserAdministrationPage {
     readonly oc_btn_resetPassword: Locator;
     readonly oc_btn_logoutEverywhere: Locator;
 
+    // Offcanvas MFA section
+    readonly oc_section_mfa: Locator;
+    readonly oc_badge_mfaState: Locator;
+    readonly oc_txt_defaultMfaMethod: Locator;
+
     // Offcanvas field-level error messages
     readonly oc_err_username: Locator;
     readonly oc_err_email: Locator;
@@ -60,6 +65,10 @@ export class UserAdministrationPage {
         this.oc_btn_resetPassword = this.offcanvas.getByRole('button', { name: t.admin.user.actions.resetPassword });
         this.oc_btn_logoutEverywhere = this.offcanvas.getByTestId('btn_logoutEverywhere');
 
+        this.oc_section_mfa = this.offcanvas.getByTestId('section_userMfa');
+        this.oc_badge_mfaState = this.oc_section_mfa.getByTestId('badge_mfaState');
+        this.oc_txt_defaultMfaMethod = this.oc_section_mfa.getByTestId('txt_defaultMfaMethod');
+
         this.oc_err_username = this.offcanvas.getByTestId('err_username');
         this.oc_err_email    = this.offcanvas.getByTestId('err_email');
     }
@@ -70,6 +79,14 @@ export class UserAdministrationPage {
 
     btn_openUser(username: string): Locator {
         return this.userRow(username).getByRole('button', { name: 'open' });
+    }
+
+    oc_div_mfaApp(appId: string): Locator {
+        return this.oc_section_mfa.getByTestId(`div_mfaApp_${appId}`);
+    }
+
+    oc_btn_removeMfaApp(appId: string): Locator {
+        return this.oc_div_mfaApp(appId).getByRole('button');
     }
 
     /** Locator for the offcanvas heading showing the current user's name (view/edit mode). */
