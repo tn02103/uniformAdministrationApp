@@ -192,41 +192,8 @@ ADD COLUMN     "rec_delete_user" VARCHAR(36),
 ADD COLUMN     "default_2fa_method" VARCHAR(36),
 ADD COLUMN     "two_fa_enabled" BOOLEAN NOT NULL DEFAULT false;
 
--- #761: username and email are login identifiers. The login looks them up trimmed and lowercased, so they have to be
--- stored that way. Fails with a list of the affected users if two users of one organisation would end up with the same
--- username (deactivated users count too). The whole migration is rolled back in that case. To resolve:
---   1. change the username of the listed users by hand
---   2. prisma migrate resolve --rolled-back 20261206000000_authentication_rework
---   3. prisma migrate deploy
-DO $$
-DECLARE
-    report TEXT;
-BEGIN
-    WITH duplicates AS (
-        SELECT
-            "organisation_id", lower(btrim("username")) AS "normalised",
-            string_agg(
-                format('    user %s: "%s" (%s)', "id", "username", CASE WHEN "active" THEN 'active' ELSE 'inactive' END),
-                E'\n' ORDER BY "id"
-            ) AS "users"
-        FROM "authentication"."user"
-        GROUP BY "organisation_id", lower(btrim("username"))
-        HAVING count(*) > 1
-    )
-    SELECT string_agg(
-        format(E'  organisation "%s" (%s), username "%s":\n%s', o."acronym", o."id", d."normalised", d."users"),
-        E'\n' ORDER BY o."acronym", d."normalised"
-    )
-    INTO report
-    FROM duplicates d
-    JOIN "authentication"."organisation" o ON o."id" = d."organisation_id";
-
-    IF report IS NOT NULL THEN
-        RAISE EXCEPTION USING MESSAGE =
-            E'Duplicate usernames (compared trimmed and lowercased). Change them by hand, then run the migration again:\n' || report;
-    END IF;
-END $$;
-
+-- #761: username and email are login identifiers, which the login looks up trimmed and lowercased. Fails on the unique
+-- index of the username (and rolls back) if two usernames of an organisation differ only in case: check before deploying.
 UPDATE "authentication"."user" SET "username" = lower(btrim("username")), "email" = lower(btrim("username"));
 
 ALTER TABLE "authentication"."user" ALTER COLUMN "email" SET NOT NULL;
