@@ -20,6 +20,7 @@ import { Button, Col, Offcanvas, OverlayTrigger, Row, Tooltip } from "react-boot
 import { useForm, UseFormReturn } from "react-hook-form";
 import { toast } from "react-toastify";
 import { KeyedMutator } from "swr";
+import { UserOffcanvasMfaSection } from "./UserOffcanvasMfaSection";
 
 export type Props = {
     user: User | null;
@@ -51,7 +52,9 @@ export type Props = {
  * - **Log out on all devices**: opens a `simpleWarningModal` to confirm the action, then calls
  *   `adminLogoutUserEverywhere`. Disabled with a tooltip for the admin's own user, who uses
  *   "Log out from all other devices" on the profile page instead.
- * - **Reset 2FA**: button is rendered but permanently disabled (not yet implemented).
+ *
+ * Below the actions, `UserOffcanvasMfaSection` shows the MFA configuration of the user and lets the admin remove
+ * TOTP apps. It is hidden for the admin's own user, who uses the profile page instead.
  *
  * Form behaviour:
  * - Uses react-hook-form with `UserFormSchema` as Zod resolver.
@@ -238,10 +241,6 @@ export const UserOffcanvas = ({
         });
     };
 
-    const reset2FATooltip = (
-        <Tooltip>{t('admin.user.actions.reset2FA.notAvailable')}</Tooltip>
-    );
-
     return (
         <Offcanvas
             show={true}
@@ -399,25 +398,12 @@ export const UserOffcanvas = ({
                                     </Button>
                                 )}
                             </Col>
-                            <Col xs="auto">
-                                <OverlayTrigger
-                                    placement="top"
-                                    overlay={reset2FATooltip}
-                                >
-                                    <span className="d-inline-block">
-                                        <Button
-                                            type="button"
-                                            variant="outline-secondary"
-                                            disabled
-                                        >
-                                            {t('admin.user.actions.reset2FA')}
-                                        </Button>
-                                    </span>
-                                </OverlayTrigger>
-                            </Col>
                         </Row>
                     )}
                 </Form>
+                {!editable && !isNewUser && user && !isOwnRecord && (
+                    <UserOffcanvasMfaSection key={user.id} userId={user.id} />
+                )}
             </Offcanvas.Body>
         </Offcanvas>
     );
