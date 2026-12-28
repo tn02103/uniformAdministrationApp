@@ -136,6 +136,13 @@ describe("requestPasswordReset", () => {
         });
     });
 
+    it("looks up the email trimmed and lowercased", async () => {
+        await requestPasswordReset({ ...validInput, email: " Test@Example.com " });
+        expect(prismaMock.user.findFirst).toHaveBeenCalledWith({
+            where: { email: "test@example.com", organisationId: validInput.organisationId, recDelete: null, active: true },
+        });
+    });
+
     it("returns { success: true } when user does not exist (enumeration prevention)", async () => {
         prismaMock.user.findFirst.mockResolvedValue(null);
         const result = await requestPasswordReset(validInput);
@@ -223,6 +230,16 @@ describe("requestPasswordReset", () => {
                 debugLevel: LogDebugLevel.WARNING,
                 organisationId: validInput.organisationId,
             }));
+        });
+
+        it("never logs the typed address of an unknown user or of a reached email limit", async () => {
+            prismaMock.user.findFirst.mockResolvedValue(null);
+            await requestPasswordReset(validInput);
+            emailLimiter().consume.mockRejectedValueOnce(limitExceeded(4));
+            await requestPasswordReset(validInput);
+
+            expect(mockLogAuditEntry).toHaveBeenCalledTimes(2);
+            expect(JSON.stringify(mockLogAuditEntry.mock.calls)).not.toContain(validInput.email);
         });
 
         it("logs SUCCESS after the reset email is sent", async () => {

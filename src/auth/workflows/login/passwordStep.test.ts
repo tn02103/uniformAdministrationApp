@@ -1,3 +1,6 @@
+import { compare } from 'bcrypt';
+import { AuditLogs, Users } from '../../data';
+import { LogDebugLevel } from '../../shared/LogDebugLevel.enum';
 import { userLogin } from './passwordStep';
 
 const { mockUserFindFirst, mockUserFindUnique, mockOrgFindFirst } = vi.hoisted(() => ({
@@ -144,5 +147,65 @@ describe('Login – identifier routing', () => {
         mockUserFindFirst.mockResolvedValue(null);
         const result = await userLogin({ ...baseFormData, identifier: 'nonexistent' });
         expect(result).toEqual({ loginSuccessful: false, exceptionType: 'AuthenticationFailed' });
+    });
+
+    it.each([
+        ['TestUser@Example.COM', { email: 'testuser@example.com' }],
+        ['  testuser@example.com ', { email: 'testuser@example.com' }],
+        ['TestUser', { username: 'testuser' }],
+        [' TESTUSER ', { username: 'testuser' }],
+    ])('looks up the identifier "%s" trimmed and lowercased', async (identifier, where) => {
+        const result = await userLogin({ ...baseFormData, identifier });
+
+        expect(result).toEqual({ loginSuccessful: true });
+        expect(mockUserFindFirst).toHaveBeenCalledWith({ where: { ...where, organisationId: TEST_ORG_ID } });
+    });
+});
+
+describe('Login – no user to check', () => {
+    beforeEach(() => {
+        mockOrgFindFirst.mockResolvedValue(mockOrganisation);
+        mockUserFindFirst.mockResolvedValue(null);
+    });
+
+    const expectOnlyDummyCompare = () => {
+        expect(compare).toHaveBeenCalledTimes(1);
+        expect(compare).toHaveBeenCalledWith(baseFormData.password, Users.DUMMY_PASSWORD_HASH);
+    };
+
+    // mocked compare returns true: a match with the dummy hash must never log anyone in
+    it('compares the password with the dummy hash for an unknown user', async () => {
+        const result = await userLogin({ ...baseFormData, identifier: 'nonexistent' });
+        expect(result).toEqual({ loginSuccessful: false, exceptionType: 'AuthenticationFailed' });
+        expectOnlyDummyCompare();
+    });
+
+    it('compares the password with the dummy hash for an unknown organisation', async () => {
+        mockOrgFindFirst.mockResolvedValue(null);
+        const result = await userLogin({ ...baseFormData, identifier: 'nonexistent' });
+        expect(result).toEqual({ loginSuccessful: false, exceptionType: 'AuthenticationFailed' });
+        expectOnlyDummyCompare();
+    });
+
+    it('compares the password with the dummy hash for a deleted user', async () => {
+        mockUserFindFirst.mockResolvedValue({ ...mockUser, recDelete: new Date() });
+        const result = await userLogin({ ...baseFormData, identifier: 'testuser' });
+        expect(result).toEqual({ loginSuccessful: false, exceptionType: 'AuthenticationFailed' });
+        expectOnlyDummyCompare();
+    });
+
+    it.each(['MyS3cretPassword', 'noone@example.com'])('does not write the typed identifier "%s" to the audit log', async (identifier) => {
+        await userLogin({ ...baseFormData, identifier });
+
+        expect(AuditLogs.logSecurityEntry).toHaveBeenCalledTimes(1);
+        expect(AuditLogs.logSecurityEntry).toHaveBeenCalledWith(expect.objectContaining({
+            action: 'LOGIN_ATTEMPT',
+            success: false,
+            debugLevel: LogDebugLevel.INFO,
+            ipAddress: '192.168.1.1',
+            organisationId: TEST_ORG_ID,
+        }));
+        const written = JSON.stringify(vi.mocked(AuditLogs.logSecurityEntry).mock.calls).toLowerCase();
+        expect(written).not.toContain(identifier.toLowerCase());
     });
 });
