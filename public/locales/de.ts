@@ -1253,6 +1253,17 @@ export default {
             logoutOthersSuccess: "Auf allen anderen Geräten abgemeldet",
             logoutOthersFailed: "Die anderen Geräte konnten nicht abgemeldet werden. Bitte versuchen Sie es erneut.",
             inactive: "Inaktiv",
+            currentDevice: "Dieses Gerät",
+            ipAddress: "Letzte IP-Adresse",
+            name: "Gerätename",
+            renameFailed: "Das Gerät konnte nicht umbenannt werden. Bitte versuchen Sie es erneut.",
+            removeConfirm: {
+                header: "Gerät entfernen",
+                message: "Sind Sie sicher? Das Gerät \"{name}\" wird abgemeldet und muss sich neu anmelden.",
+            },
+            remove: "Entfernen",
+            removeSuccess: "Gerät entfernt",
+            removeFailed: "Das Gerät konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
         },
         changePassword: {
             title: "Passwort ändern",

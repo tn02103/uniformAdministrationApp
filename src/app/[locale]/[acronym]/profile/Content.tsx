@@ -27,7 +27,7 @@ export const ProfileContent = ({ fallbackData }: ProfileContentProps) => {
                 <div className="col-12">
                     <AccountInfoSection profile={profile} />
                     <MfaSection profile={profile} mutate={mutate} />
-                    <DevicesSection devices={profile.devices} />
+                    <DevicesSection devices={profile.devices} mutate={mutate} />
                 </div>
             </div>
         </div>
