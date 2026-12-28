@@ -1,5 +1,5 @@
 ---
-applyTo: src/dal/**/*.test.ts, src/dal/**/*.integration.test.ts
+applyTo: src/dal/**/*.test.ts, src/dal/**/*.integration.test.ts, src/auth/**/*.test.ts, src/auth/**/*.integration.test.ts
 ---
 
 # DAL Testing — Unit & Integration

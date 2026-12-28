@@ -33,7 +33,7 @@ afterAll(async () => {
 });
 
 // Mock authentication for DAL integration tests
-vi.mock('@/lib/ironSession', () => ({
+vi.mock('@/auth/shared/ironSession', () => ({
     getIronSession: vi.fn(() => {
         const role = global.__ROLE__ ?? AuthRole.materialManager;
         const organisationId = global.__ORGANISATION__ ?? staticData.organisationId;

@@ -32,6 +32,20 @@ export default [
         }
     },
     {
+        // The auth module has two entry points: "@/auth" (server) and "@/auth/client" (browser).
+        // Code outside src/auth must not reach into it (tests/ is exempt, see .github/instructions/auth.instructions.md)
+        files: ["src/**/*"],
+        ignores: ["src/auth/**"],
+        rules: {
+            "no-restricted-imports": ["error", {
+                patterns: [{
+                    regex: "^@/auth/(?!client$).+|(^|/)auth/(data|workflows|shared|client/)",
+                    message: 'Import from "@/auth" (server) or "@/auth/client" (browser) only.',
+                }],
+            }],
+        },
+    },
+    {
         ...vitest.configs.recommended,
         files: ['src/**/*.test.*'],
         rules: {

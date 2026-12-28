@@ -1,4 +1,4 @@
-import { resetUserLoginLimits } from "@/dal/auth/login/limits";
+import * as Limits from "@/auth/shared/limits";
 import { prisma } from "@/lib/db";
 import { AnonymizationMode, Organisation, OrganisationConfiguration, Cadet, CadetStatus, DeficiencyType, Material, MaterialGroup, Prisma, ResignationChecklistItemTemplate, StorageUnit, Uniform, UniformGeneration, UniformSize, UniformSizelist, UniformType } from "@/prisma/client";
 import bcrypt from 'bcrypt';
@@ -250,7 +250,7 @@ class StaticDataCleanup {
      * Without Redis the server counts in its own memory and this has no effect.
      */
     async loginLimits() {
-        await Promise.all(this.data.userIds.map(id => resetUserLoginLimits(id)));
+        await Promise.all(this.data.userIds.map(id => Limits.resetUserLoginLimits(id)));
     }
     async cadet() {
         await prisma.$transaction([

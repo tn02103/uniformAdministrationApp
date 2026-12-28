@@ -1,13 +1,9 @@
 
-import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
+import { getClientInfo, LogDebugLevel, IronSessionUser, getIronSession, AuditLogs } from "@/auth";
 import { PasswordChangeRequiredException, UnauthorizedException } from "@/errors/CustomException";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
-import { IronSessionUser, getIronSession } from "@/lib/ironSession";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { userAgent } from "next/server";
 import { cache } from "react";
 import { z } from "zod";
 
@@ -147,7 +143,17 @@ export const genericSANoDataValidator = async (requiredRole: AuthRole, options?:
 
     const sessionState = sessionId ? await getSessionState(sessionId, user.id) : null;
     if (!sessionState) {
-        await logRevokedSessionRequest(user, deviceId, sessionId);
+        const { logData } = await getClientInfo();
+        await AuditLogs.logSecurityEntry({
+            ...logData,
+            action: "SESSION_VALIDATION",
+            debugLevel: LogDebugLevel.INFO,
+            userId: user.id,
+            organisationId: user.organisationId,
+            deviceId,
+            success: false,
+            details: `Request with a revoked session (sessionId: ${sessionId ?? "none"})`,
+        });
         return redirect('/api/auth/end-session');
     }
 
@@ -183,25 +189,6 @@ const getSessionState = cache(async (sessionId: string, userId: string) => {
     });
     return session ? { changePasswordOnLogin: session.user.changePasswordOnLogin } : null;
 });
-
-const logRevokedSessionRequest = async (user: IronSessionUser, deviceId?: string, sessionId?: string) => {
-    try {
-        const headerList = await headers();
-        await logSecurityAuditEntry({
-            action: "SESSION_VALIDATION",
-            debugLevel: LogDebugLevel.INFO,
-            userId: user.id,
-            organisationId: user.organisationId,
-            deviceId,
-            success: false,
-            ipAddress: getIPAddress(headerList),
-            userAgent: userAgent({ headers: headerList }),
-            details: `Request with a revoked session (sessionId: ${sessionId ?? "none"})`,
-        });
-    } catch (error) {
-        console.error("Failed to log request with a revoked session", error);
-    }
-}
 
 /**
  * 

@@ -5,7 +5,7 @@ applyTo: "src/dal/**"
 # DAL (Data Access Layer) — Rules & Patterns
 
 ## Core Rule
-ALL database access MUST go through `src/dal/`. Never import `prisma` directly in components, pages, or route handlers. Never add new code to `src/actions/controllers/` or `src/actions/dbHandlers/` — those are deprecated.
+ALL database access MUST go through `src/dal/` (only exception: `src/auth/data/`). Never import `prisma` directly in components, pages, or route handlers. Never add new code to `src/actions/controllers/` or `src/actions/dbHandlers/` — those are deprecated.
 
 ## Directory Structure
 ```
@@ -20,6 +20,9 @@ src/dal/
         ├── *.test.ts               # unit tests
         └── *.integration.test.ts  # integration tests
 ```
+
+### `src/dal/auth/` is the exception
+`src/dal/auth/index.ts` only re-exports the public auth server actions. The auth code itself lives in `src/auth/` (rules: `auth.instructions.md`).
 
 ## Server Actions & Exports
 - Every `index.ts` in `src/dal/` MUST have `"use server"` at the top

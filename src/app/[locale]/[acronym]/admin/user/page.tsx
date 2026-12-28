@@ -1,6 +1,6 @@
 import { getUserList } from "@/dal/user";
 import { getI18n, getScopedI18n } from "@/lib/locales/config";
-import { getIronSession } from "@/lib/ironSession";
+import { getIronSession } from "@/auth";
 import { Col, Row } from "react-bootstrap";
 import { UserTable } from "./_userTable/UserTable";
 

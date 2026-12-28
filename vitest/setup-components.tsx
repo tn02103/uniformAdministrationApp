@@ -1,5 +1,5 @@
 ﻿import React from "react";
-import { vi } from "vitest";
+import { afterAll, vi } from "vitest";
 import { AuthRole } from "@/lib/AuthRoles";
 import "@testing-library/jest-dom/vitest";
 
@@ -113,4 +113,13 @@ Object.defineProperty(window, "matchMedia", {
         addListener: vi.fn(), removeListener: vi.fn(),
         addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
     })),
+});
+
+// --- react-bootstrap transitions ---
+// Offcanvas / Modal emulate `transitionend` with a setTimeout (about 0 ms in jsdom, the CSS duration is empty).
+// When a test file ends right after a transition started, that timer fired after the jsdom teardown and failed the
+// run with "ReferenceError: document is not defined" (dom-helpers/triggerEvent). Let pending timers run first.
+afterAll(async () => {
+    vi.useRealTimers();
+    await new Promise((resolve) => setTimeout(resolve, 50));
 });

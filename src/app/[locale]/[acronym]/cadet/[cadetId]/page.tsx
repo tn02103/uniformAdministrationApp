@@ -4,7 +4,7 @@ import { getCadetUniformMap } from "@/dal/cadet/uniformMap";
 import { getResignationProcessConfig } from "@/dal";
 import { getMaterialConfiguration } from "@/dal/material/type/_index";
 import { AuthRole } from "@/lib/AuthRoles";
-import { getIronSession } from "@/lib/ironSession";
+import { getIronSession } from "@/auth";
 import { getScopedI18n } from "@/lib/locales/config";
 import { notFound } from "next/navigation";
 import { Col, Row } from "react-bootstrap";

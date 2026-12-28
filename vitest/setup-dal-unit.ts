@@ -215,7 +215,7 @@ vi.mock('@/lib/db', () => ({
 }));
 
 // Mock iron session for authentication in unit tests
-vi.mock('@/lib/ironSession', () => ({
+vi.mock('@/auth/shared/ironSession', () => ({
     getIronSession: vi.fn(() => ({
         user: {
             name: 'Test User',

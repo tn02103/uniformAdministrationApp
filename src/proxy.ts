@@ -1,6 +1,8 @@
 import { createI18nMiddleware } from "next-international/middleware";
 import { NextRequest, NextResponse } from "next/server";
-import { getIronSession } from "./lib/ironSession";
+// Exception to the auth entry points: the proxy runs on every request and must not load the whole auth module (prisma, redis, workflows)
+// eslint-disable-next-line no-restricted-imports
+import { getIronSession } from "./auth/shared/ironSession";
 
 const I18nMiddleware = createI18nMiddleware({
     locales: ['en', 'de'],

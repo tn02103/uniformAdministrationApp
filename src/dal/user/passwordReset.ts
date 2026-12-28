@@ -1,14 +1,9 @@
 import { genericSAValidator } from "@/actions/validations";
-import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
-import { revokedTokenData } from "@/dal/auth/helper.tokens";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
+import { getClientInfo, LogDebugLevel, AuditLogs, Sessions, Users } from "@/auth";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { AdminTriggerPasswordResetInput, AdminTriggerPasswordResetSchema } from "@/zod/user";
-import { hash } from "bcrypt";
 import { randomInt } from "crypto";
-import { headers } from "next/headers";
-import { userAgent } from "next/server";
 
 // Excludes visually ambiguous characters: 0, 1, O, I, l
 const TEMP_PASSWORD_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ';
@@ -40,50 +35,42 @@ export function generateTempPassword(): string {
 export const adminTriggerPasswordReset = (data: AdminTriggerPasswordResetInput) =>
     genericSAValidator(AuthRole.admin, data, AdminTriggerPasswordResetSchema, { userId: data.id })
         .then(async ([user, { id: userId }]) => {
-            const headerList = await headers();
-            const ipAddress = getIPAddress(headerList);
-            const agent = userAgent({ headers: headerList });
+            const { logData } = await getClientInfo();
 
             const tempPassword = generateTempPassword();
-            const hashedPassword = await hash(tempPassword, 12);
+            const passwordHash = await Users.hashPassword(tempPassword);
 
             try {
-                await prisma.$transaction([
-                    prisma.refreshToken.updateMany({
-                        where: { userId, status: "active" },
-                        data: revokedTokenData("PASSWORD_RESET"),
-                    }),
-                    prisma.session.updateMany({
-                        where: { userId, valid: true },
-                        data: { valid: false },
-                    }),
-                    prisma.user.update({
-                        where: { id: userId, organisationId: user.organisationId },
-                        data: { password: hashedPassword, changePasswordOnLogin: true, failedLoginCount: 0 },
-                    }),
-                ]);
+                await prisma.$transaction(async (tx) => {
+                    await Users.setPassword(tx, {
+                        userId,
+                        organisationId: user.organisationId,
+                        passwordHash,
+                        changePasswordOnLogin: true,
+                        resetFailedLogins: true,
+                    });
+                    await Sessions.end(tx, { userId, organisationId: user.organisationId }, "PASSWORD_RESET");
+                });
 
-                await logSecurityAuditEntry({
+                await AuditLogs.logSecurityEntry({
                     action: "ADMIN_PASSWORD_RESET",
                     success: true,
                     debugLevel: LogDebugLevel.SUCCESS,
                     userId,
                     organisationId: user.organisationId,
-                    ipAddress,
-                    userAgent: agent,
+                    ...logData,
                     details: `Admin ${user.id} triggered password reset: sessions revoked, temp password set`,
                 });
 
                 return { success: true as const, tempPassword };
             } catch (error) {
-                await logSecurityAuditEntry({
+                await AuditLogs.logSecurityEntry({
                     action: "ADMIN_PASSWORD_RESET",
                     success: false,
                     debugLevel: LogDebugLevel.WARNING,
                     userId,
                     organisationId: user.organisationId,
-                    ipAddress,
-                    userAgent: agent,
+                    ...logData,
                     details: `Admin ${user.id} triggered password reset: unexpected error`,
                 });
                 throw error;

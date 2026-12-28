@@ -1,11 +1,8 @@
 import { genericSAValidator } from "@/actions/validations";
-import { getIPAddress, logSecurityAuditEntry } from "@/dal/auth/helper";
-import { LogDebugLevel } from "@/dal/auth/LogDebugLevel.enum";
-import { __unsecuredRevokeAllSessions } from "@/dal/auth/revokeAllSessions";
+import { getClientInfo, LogDebugLevel, AuditLogs, Sessions } from "@/auth";
 import { AuthRole } from "@/lib/AuthRoles";
+import { prisma } from "@/lib/db";
 import { AdminLogoutUserEverywhereInput, AdminLogoutUserEverywhereSchema } from "@/zod/user";
-import { headers } from "next/headers";
-import { userAgent } from "next/server";
 
 /**
  * Admin action: logs a user of the admin's organisation out on all devices.
@@ -25,20 +22,18 @@ export const adminLogoutUserEverywhere = (data: AdminLogoutUserEverywhereInput) 
                 throw new Error("Admins cannot log out their own user with this action");
             }
 
-            const headerList = await headers();
-            const ipAddress = getIPAddress(headerList);
-            const agent = userAgent({ headers: headerList });
+            const { logData } = await getClientInfo();
 
-            const { sessionCount, refreshTokenCount } = await __unsecuredRevokeAllSessions(userId, admin.organisationId, "ADMIN_LOGOUT_ALL");
+            const { sessionCount, refreshTokenCount } = await prisma.$transaction((tx) =>
+                Sessions.end(tx, { userId, organisationId: admin.organisationId }, "ADMIN_LOGOUT_ALL"));
 
-            await logSecurityAuditEntry({
+            await AuditLogs.logSecurityEntry({
                 action: "ADMIN_LOGOUT_ALL_DEVICES",
                 debugLevel: LogDebugLevel.INFO,
                 userId,
                 organisationId: admin.organisationId,
                 success: true,
-                ipAddress,
-                userAgent: agent,
+                ...logData,
                 details: `Admin ${admin.username} logged the user out on all devices: ${sessionCount} sessions ended, ${refreshTokenCount} refresh tokens revoked`,
             });
         });

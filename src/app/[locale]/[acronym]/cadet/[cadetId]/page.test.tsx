@@ -7,7 +7,7 @@ import { getCadetMaterialMap } from "@/actions/controllers/CadetMaterialControll
 import { getCadetUniformMap } from "@/dal/cadet/uniformMap";
 import { getResignationProcessConfig } from "@/dal/organisation";
 import { getMaterialConfiguration } from "@/dal/material/type/_index";
-import { getIronSession } from "@/lib/ironSession";
+import { getIronSession } from "@/auth";
 
 vi.mock("@/actions/cadet/data", () => ({
     getCadetData: vi.fn(),
@@ -29,7 +29,7 @@ vi.mock("@/dal/material/type/_index", () => ({
     getMaterialConfiguration: vi.fn(),
 }));
 
-vi.mock("@/lib/ironSession", () => ({
+vi.mock("@/auth", () => ({
     getIronSession: vi.fn(),
 }));
 

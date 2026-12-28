@@ -1,6 +1,6 @@
 import { fireEvent, getByRole, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useAuth } from '@/lib/auth';
+import { useAuth } from '@/auth/client';
 import { useSessionStorage } from 'usehooks-ts';
 import { useModal } from '../modals/modalProvider';
 import { useSidebarContext } from './Sidebar';
@@ -11,7 +11,7 @@ vi.mock('./Sidebar', () => ({
     useSidebarContext: vi.fn(),
 }));
 
-vi.mock('@/lib/auth', () => ({
+vi.mock('@/auth/client', () => ({
     useAuth: vi.fn(),
 }));
 
@@ -45,7 +45,7 @@ describe('SidebarFooter', () => {
         setSidebarFixed = vi.fn();
         mockLogout = vi.fn().mockResolvedValue(undefined);
         mockUseSidebarContext.mockReturnValue(defaultSidebarContext);
-        mockUseAuth.mockReturnValue({ logout: mockLogout, isAuthenticated: true, isRefreshing: false, refreshToken: vi.fn(), onLoginSuccess: vi.fn(), lastAccessTokenRefresh: { lastSuccess: null, lastTry: null, state: 'initial' } });
+        mockUseAuth.mockReturnValue({ logout: mockLogout, isAuthenticated: true, refreshToken: vi.fn(), onLoginSuccess: vi.fn() });
         mockUseSessionStorage.mockReturnValue([true, setSidebarFixed, vi.fn()]);
     });
 
