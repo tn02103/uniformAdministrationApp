@@ -192,9 +192,47 @@ ADD COLUMN     "rec_delete_user" VARCHAR(36),
 ADD COLUMN     "default_2fa_method" VARCHAR(36),
 ADD COLUMN     "two_fa_enabled" BOOLEAN NOT NULL DEFAULT false;
 
-UPDATE "authentication"."user" SET "email" = "username";
+-- #761: username and email are login identifiers. The login looks them up trimmed and lowercased, so they have to be
+-- stored that way. Fails with a list of the affected users if two users of one organisation would end up with the same
+-- username (deactivated users count too). The whole migration is rolled back in that case. To resolve:
+--   1. change the username of the listed users by hand
+--   2. prisma migrate resolve --rolled-back 20261206000000_authentication_rework
+--   3. prisma migrate deploy
+DO $$
+DECLARE
+    report TEXT;
+BEGIN
+    WITH duplicates AS (
+        SELECT
+            "organisation_id", lower(btrim("username")) AS "normalised",
+            string_agg(
+                format('    user %s: "%s" (%s)', "id", "username", CASE WHEN "active" THEN 'active' ELSE 'inactive' END),
+                E'\n' ORDER BY "id"
+            ) AS "users"
+        FROM "authentication"."user"
+        GROUP BY "organisation_id", lower(btrim("username"))
+        HAVING count(*) > 1
+    )
+    SELECT string_agg(
+        format(E'  organisation "%s" (%s), username "%s":\n%s', o."acronym", o."id", d."normalised", d."users"),
+        E'\n' ORDER BY o."acronym", d."normalised"
+    )
+    INTO report
+    FROM duplicates d
+    JOIN "authentication"."organisation" o ON o."id" = d."organisation_id";
+
+    IF report IS NOT NULL THEN
+        RAISE EXCEPTION USING MESSAGE =
+            E'Duplicate usernames (compared trimmed and lowercased). Change them by hand, then run the migration again:\n' || report;
+    END IF;
+END $$;
+
+UPDATE "authentication"."user" SET "username" = lower(btrim("username")), "email" = lower(btrim("username"));
 
 ALTER TABLE "authentication"."user" ALTER COLUMN "email" SET NOT NULL;
+
+-- CreateIndex
+CREATE UNIQUE INDEX "user_email_organisation_id_key" ON "authentication"."user"("email", "organisation_id");
 
 -- CreateTable
 CREATE TABLE "authentication"."device" (
@@ -395,3 +433,29 @@ ALTER TABLE "authentication"."login_challenge" ADD CONSTRAINT "login_challenge_u
 
 -- AddForeignKey
 ALTER TABLE "authentication"."login_challenge" ADD CONSTRAINT "login_challenge_organisation_id_fkey" FOREIGN KEY ("organisation_id") REFERENCES "authentication"."organisation"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- CreateTable
+CREATE TABLE authentication.password_reset_token (
+    "id" CHAR(36) NOT NULL DEFAULT gen_random_uuid(),
+    "token_hash" CHAR(64) NOT NULL,
+    "user_id" CHAR(36) NOT NULL,
+    "organisation_id" CHAR(36) NOT NULL,
+    "end_of_live" TIMESTAMP(3) NOT NULL,
+    "used_at" TIMESTAMP(3),
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "ip_address" VARCHAR(45) NOT NULL,
+
+    CONSTRAINT "password_reset_token_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "password_reset_token_token_hash_key" ON authentication.password_reset_token("token_hash");
+
+-- CreateIndex
+CREATE INDEX "password_reset_token_user_id_idx" ON authentication.password_reset_token("user_id");
+
+-- AddForeignKey
+ALTER TABLE authentication.password_reset_token ADD CONSTRAINT "password_reset_token_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES authentication."user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE authentication.password_reset_token ADD CONSTRAINT "password_reset_token_organisation_id_fkey" FOREIGN KEY ("organisation_id") REFERENCES authentication."organisation"("id") ON DELETE CASCADE ON UPDATE CASCADE;
