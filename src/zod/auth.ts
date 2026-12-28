@@ -100,6 +100,17 @@ export const removeMfaAppSchema = z.object({
 });
 export type RemoveMfaAppInput = z.infer<typeof removeMfaAppSchema>;
 
+export const adminGetMfaAppsSchema = z.object({
+    userId: z.string().uuid(),
+});
+export type AdminGetMfaAppsInput = z.infer<typeof adminGetMfaAppsSchema>;
+
+export const adminRemoveMfaAppSchema = z.object({
+    userId: z.string().uuid(),
+    appId: z.string().uuid(),
+});
+export type AdminRemoveMfaAppInput = z.infer<typeof adminRemoveMfaAppSchema>;
+
 export const setDefaultMfaMethodSchema = z.object({
     method: mfaMethodSchema,
 });

@@ -31,6 +31,7 @@ type OrganisationValidationDataType = {
     storageUnitId?: string | string[],
     resignationProcessId?: string | string[],
     resignationProcessTemplateId?: string | string[],
+    twoFactorAppId?: string | string[],
 }
 
 function organisationValidator(organisationValidations: OrganisationValidationDataType, organisationId: string) {
@@ -96,6 +97,9 @@ function organisationValidator(organisationValidations: OrganisationValidationDa
     }
     if (organisationValidations.resignationProcessTemplateId) {
         validate(organisationValidations.resignationProcessTemplateId, validateResignationProcessTemplateOrganisation);
+    }
+    if (organisationValidations.twoFactorAppId) {
+        validate(organisationValidations.twoFactorAppId, validateTwoFactorAppOrganisation);
     }
     return Promise.all(validationPromises);
 }
@@ -304,4 +308,10 @@ export const validateResignationProcessOrganisation = async (id: string, organis
 export const validateResignationProcessTemplateOrganisation = async (id: string, organisationId: string) =>
     prisma.resignationProcessTemplate.findUniqueOrThrow({
         where: { id, organisationId, deletedAt: null }
+    });
+
+/** The app belongs to a user of the organisation. Whose app it is has to be checked by the action. */
+const validateTwoFactorAppOrganisation = async (id: string, organisationId: string) =>
+    prisma.twoFactorApp.findUniqueOrThrow({
+        where: { id, user: { organisationId } }
     });

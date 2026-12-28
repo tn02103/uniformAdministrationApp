@@ -73,7 +73,7 @@ Pass an object with any of these keys to have the validator confirm the IDs belo
 ```
 userId, cadetId, uniformId, uniformTypeId, uniformGenerationId,
 uniformSizelistId, uniformSizeId, materialId, materialGroupId,
-deficiencytypeId, deficiencyId, inspectionId, storageUnitId
+deficiencytypeId, deficiencyId, inspectionId, storageUnitId, twoFactorAppId
 ```
 
 ## Unsecured (internal) helpers

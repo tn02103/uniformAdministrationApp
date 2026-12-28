@@ -42,6 +42,7 @@ export default defineProject({
             { find: /^@\/lib\/email\/userBlockedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/passwordCompromisedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/newLoginEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
+            { find: /^@\/lib\/email\/mfaAppRemovedByAdminEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/inspectionReview$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/(.*)/, replacement: path.resolve(import.meta.dirname, 'src/$1') },
             { find: '@test-utils/prisma-mock', replacement: path.resolve(import.meta.dirname, 'vitest/setup-dal-unit') },

@@ -779,8 +779,6 @@ export default {
             actions: {
                 resetPassword: "Reset password",
                 resetPasswordConfirm: "Generate a temporary password for {user}? All active sessions will be terminated.",
-                reset2FA: "Reset 2FA",
-                "reset2FA.notAvailable": "Not yet available",
                 logoutEverywhere: "Log out on all devices",
                 "logoutEverywhere.ownUser": "Use \"Log out from all other devices\" on your profile page",
                 logoutEverywhereConfirm: "Log {user} out on all devices? All active sessions of this user will be ended.",
@@ -802,6 +800,31 @@ export default {
                 delete: "Deleting the user failed",
                 create: "Creating the user failed",
                 save: "Updating the user failed",
+            },
+            mfa: {
+                title: "Two-factor authentication",
+                active: "Active",
+                inactive: "Inactive",
+                defaultMethod: "Default method",
+                email: "Email",
+                apps: "TOTP apps",
+                noApps: "No TOTP apps configured",
+                verified: "Verified",
+                unverified: "Not verified",
+                lastUsed: "Last used: {date}",
+                neverUsed: "Not used yet",
+                removeApp: "Remove app {app}",
+                removeAppConfirm: {
+                    header: "Remove TOTP app",
+                    message: "Remove app {app}? The user will be logged out on all devices and notified by email.",
+                },
+                success: {
+                    appRemoved: "TOTP app removed",
+                },
+                error: {
+                    load: "The two-factor settings could not be loaded",
+                    removeApp: "Removing the TOTP app failed",
+                },
             },
             tempPassword: {
                 label: "The temporary password is:",
@@ -1168,6 +1191,17 @@ export default {
             unknown: "Unknown",
             ifNotYou: "If this was you, you can ignore this email.",
             securityNotice: "If this was not you, change your password immediately and log out on all other devices in your profile.",
+        },
+        mfaAppRemovedByAdmin: {
+            subject: "Change to your two-factor authentication",
+            heading: "TOTP app removed",
+            greeting: "Hello {name},",
+            body: "An administrator removed a TOTP app from your UniformAdmin account. It can no longer be used to log in.",
+            app: "App",
+            time: "Time",
+            admin: "Administrator",
+            sessionsEnded: "All your sessions were ended. Please log in again. You can receive the verification code by email.",
+            securityNotice: "If you did not expect this change, please contact your administrator immediately.",
         },
         passwordCompromised: {
             subject: "Security notice: failed login to your account",

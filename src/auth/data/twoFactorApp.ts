@@ -48,6 +48,13 @@ export const find = (appId: string, tx: DbTransactionClient = prisma) =>
         select: { id: true, userId: true, verifiedAt: true },
     });
 
+/** Id and name of the app if it belongs to this user of the organisation, or null. */
+export const findOfUser = (tx: DbTransactionClient, appId: string, userId: string, organisationId: string) =>
+    tx.twoFactorApp.findUnique({
+        where: { id: appId, userId, user: { organisationId } },
+        select: { id: true, appName: true },
+    });
+
 /** Id of the most recently verified app of the user, or null if there is none. */
 export const findLatestVerifiedId = async (tx: DbTransactionClient, userId: string): Promise<string | null> => {
     const app = await tx.twoFactorApp.findFirst({

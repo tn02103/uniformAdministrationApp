@@ -3,7 +3,8 @@ import { AuthRole } from "@/lib/AuthRoles";
 import { removeMfaAppSchema, RemoveMfaAppInput } from "@/zod/auth";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
 import { getClientInfo } from "../../shared/request";
-import { AuditLogs, Db, TwoFactorApps, Users } from "../../data";
+import { AuditLogs, Db, TwoFactorApps } from "../../data";
+import { removeAppAndReassignDefault } from "./removeAppAndReassignDefault";
 
 /**
  * Removes a TOTP app (verified or unverified) belonging to the current user.
@@ -43,14 +44,7 @@ export const removeMfaApp = async (data: RemoveMfaAppInput) =>
                 throw new Error("Two-factor app does not belong to the current user");
             }
 
-            const defaultMethod = await Users.getDefaultMfaMethod(tx, user.id, user.organisationId);
-            await TwoFactorApps.remove(tx, appId, user.id);
-
-            // Only update the default method if the deleted app was the current default
-            if (defaultMethod === appId) {
-                const default2FAMethod = await TwoFactorApps.findLatestVerifiedId(tx, user.id) ?? "email";
-                await Users.updateMfaSettings(user.id, user.organisationId, { default2FAMethod }, tx);
-            }
+            await removeAppAndReassignDefault(tx, { appId, userId: user.id, organisationId: user.organisationId });
 
             await AuditLogs.logSecurityEntry({ ...logBase, debugLevel: LogDebugLevel.SUCCESS, success: true, details: `2FA app ${appId} removed successfully` });
 

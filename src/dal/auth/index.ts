@@ -4,6 +4,8 @@
 // add only what client components really call; server code imports from "@/auth" instead.
 import {
     addTwoFactorApp,
+    adminGetMfaApps,
+    adminRemoveMfaApp,
     executePasswordReset,
     getOwnProfileData,
     removeMfaApp,
@@ -33,6 +35,8 @@ export {
     removeMfaApp,
     setDefaultMfaMethod,
     toggleUserMfa,
+    adminGetMfaApps,
+    adminRemoveMfaApp,
     userChangePassword,
     userForcedChangePassword,
     getOwnProfileData,
