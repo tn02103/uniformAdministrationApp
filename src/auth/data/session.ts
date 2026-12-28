@@ -60,10 +60,12 @@ type CreateSessionProps = {
     userAgent: UserAgent;
     ipAddress: string;
     now: Date;
+    /** set if the login itself counts as a step-up confirmation (#824) */
+    elevatedSessionTill: Date | null;
 }
 /** Creates the session of a login. Its lifetime is fixed at this point (#509). */
 export const create = (tx: DbTransactionClient, props: CreateSessionProps): Promise<Session> => {
-    const { userId, deviceId, mfaUsed, absoluteEOL, userAgent, ipAddress, now } = props;
+    const { userId, deviceId, mfaUsed, absoluteEOL, userAgent, ipAddress, now, elevatedSessionTill } = props;
     return tx.session.create({
         data: {
             deviceId,
@@ -75,8 +77,23 @@ export const create = (tx: DbTransactionClient, props: CreateSessionProps): Prom
             userAgent: JSON.stringify(userAgent),
             lastLoginAt: now,
             lastIpAddress: ipAddress,
+            elevatedSessionTill,
         }
     });
+}
+
+/**
+ * Stores a step-up confirmation (#824) for this session only. Does not touch its lifetime.
+ * @throws {Error} If the session was ended in the meantime.
+ */
+export const elevate = async (tx: DbTransactionClient, sessionId: string, userId: string, elevatedSessionTill: Date): Promise<void> => {
+    const { count } = await tx.session.updateMany({
+        where: { id: sessionId, userId, valid: true },
+        data: { elevatedSessionTill },
+    });
+    if (count !== 1) {
+        throw new Error("Session is no longer valid");
+    }
 }
 
 export const updateLastUsed = async (sessionId: string, lastUsedAt: Date): Promise<void> => {

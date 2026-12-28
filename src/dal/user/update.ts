@@ -8,7 +8,7 @@ import { conflictFromWriteError, findIdentifierConflict } from "./uniqueIdentifi
 /**
  * Updates an existing user's profile fields within the caller's organisation.
  *
- * - Requires `AuthRole.admin`.
+ * - Requires `AuthRole.admin` and a step-up confirmation (#824).
  * - Org-scopes the target user via `userId` validation — cross-org updates are rejected.
  * - Before updating, checks that the new `username` and `email` are not already taken by
  *   a *different* user in the same organisation (parallel transaction). Returns a form-level
@@ -24,7 +24,7 @@ import { conflictFromWriteError, findIdentifierConflict } from "./uniqueIdentifi
  * @throws {Error} If the record does not exist or does not belong to the caller's organisation.
  */
 export const updateUser = (data: UpdateUserDALInput) =>
-    genericSAValidator(AuthRole.admin, data, UpdateUserDALSchema, { userId: data.id })
+    genericSAValidator(AuthRole.admin, data, UpdateUserDALSchema, { userId: data.id }, { requireStepUp: true })
         .then(async ([{ organisationId, id: sessionUserId }, { id, username, email, name, role, active }]) => {
             if (sessionUserId === id) {
                 const currentUser = await prisma.user.findUnique({

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { expect } from "playwright/test";
 import { UserAdministrationPage } from "../../_playwrightConfig/pages/admin/user/userAdministration.page";
-import { adminTest, loginOnSecondDevice, managerTest, refreshFromDevice } from "../../_playwrightConfig/setup";
+import { adminTest, confirmStepUp, loginOnSecondDevice, managerTest, refreshFromDevice } from "../../_playwrightConfig/setup";
 import { compareSync } from "bcrypt";
 import german from "../../../public/locales/de";
 
@@ -13,7 +13,8 @@ const test = adminTest.extend<Fixture>({
     userPage: ({ page }, use) => use(new UserAdministrationPage(page)),
 });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, staticData }) => {
+    await confirmStepUp(staticData.ids.userIds[0]);
     await page.goto('/de/app/admin/user');
 });
 

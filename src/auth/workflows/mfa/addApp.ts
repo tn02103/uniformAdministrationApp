@@ -22,6 +22,8 @@ export const addTwoFactorApp = async (props: AddPropType): AddAuthAppReturnType 
     AuthRole.user,
     props,
     addPropSchema,
+    undefined,
+    { requireStepUp: true },
 ).then(async ([{ organisationId, id: userId }, data]) => Db.transaction(async (tx) => {
     const { logData } = await getClientInfo();
     // deviceId of the current session: validated at login (deviceId, userId and device secret)

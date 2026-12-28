@@ -6,6 +6,7 @@ import { updateMfaConfigSchema, UpdateMfaConfigInput } from "@/zod/organisation"
 /**
  * Updates the two-factor-authentication rule of the caller's organisation.
  * The rule is enforced on the next login of each user (see `isMfaRequired`).
+ * Needs a step-up confirmation (#824).
  * @returns The updated `twoFactorAuthRule`.
  */
 export const updateMfaConfig = async (data: UpdateMfaConfigInput) =>
@@ -13,7 +14,8 @@ export const updateMfaConfig = async (data: UpdateMfaConfigInput) =>
         AuthRole.admin,
         data,
         updateMfaConfigSchema,
-        {}
+        {},
+        { requireStepUp: true },
     ).then(([{ organisationId }, { twoFactorAuthRule }]) =>
         prisma.organisationConfiguration.update({
             where: { organisationId },

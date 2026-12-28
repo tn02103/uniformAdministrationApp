@@ -9,7 +9,7 @@ import { UserFormInput, UserFormSchema } from "@/zod/user";
 /**
  * Creates a new user within the caller's organisation.
  *
- * - Requires `AuthRole.admin`.
+ * - Requires `AuthRole.admin` and a step-up confirmation (#824).
  * - Before creating, checks for duplicate `username` and `email` within the organisation
  *   in a single parallel transaction. Returns a form-level error on conflict instead of throwing,
  *   also when a parallel request takes one of them before the write (unique constraints).
@@ -22,7 +22,7 @@ import { UserFormInput, UserFormSchema } from "@/zod/user";
  *   - `{ error: { formElement: "email"; message: "user.email.duplication" } }` — email already taken
  */
 export const createUser = (data: UserFormInput) =>
-    genericSAValidator(AuthRole.admin, data, UserFormSchema, {})
+    genericSAValidator(AuthRole.admin, data, UserFormSchema, {}, { requireStepUp: true })
         .then(async ([{ organisationId }, validatedData]) => {
             const identifiers = { organisationId, username: validatedData.username, email: validatedData.email };
             const conflict = await findIdentifierConflict(identifiers);

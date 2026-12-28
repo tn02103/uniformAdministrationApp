@@ -1,3 +1,4 @@
+import { StepUpProvider } from '@/components/authentication/StepUpProvider';
 import ModalProvider from '@/components/modals/modalProvider';
 import { I18nProviderClient } from '@/lib/locales/client';
 import { getStaticParams } from '@/lib/locales/config';
@@ -54,7 +55,9 @@ export default async function RootLayout({
                 <I18nProviderClient locale={locale}>
                     <AuthProvider>
                         <ModalProvider>
-                            {children}
+                            <StepUpProvider>
+                                {children}
+                            </StepUpProvider>
                         </ModalProvider>
                     </AuthProvider>
                 </I18nProviderClient>

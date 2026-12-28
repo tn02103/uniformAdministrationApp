@@ -50,6 +50,7 @@ export const setDefaultMfaMethod = async (data: SetDefaultMfaMethodInput) =>
  *
  * Disabling is blocked when the organisation rule is `"required"`, or when
  * it is `"administrators"` and the user holds an admin role or higher.
+ * Disabling needs a step-up confirmation (#824), enabling does not.
  * On disable, `default2FAMethod` is also reset to `null`.
  *
  * @param data - `{ enabled: boolean }` — `true` to enable, `false` to disable.
@@ -60,6 +61,8 @@ export const toggleUserMfa = async (data: ToggleUserMfaInput) =>
         AuthRole.user,
         data,
         toggleUserMfaSchema,
+        undefined,
+        { requireStepUp: ({ enabled }) => !enabled },
     ).then(async ([user, { enabled }]) => {
         const { logData } = await getClientInfo();
 

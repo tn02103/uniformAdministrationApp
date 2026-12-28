@@ -237,6 +237,11 @@ export default {
                 auth: {
                     "2fa.appNameNotUnique": "Der Name wird bereits von einer ihrer anderen 2FA Apps benutzt",
                     invalidCurrentPassword: "Das aktuelle Passwort ist falsch.",
+                    stepUp: {
+                        totpInvalid: "Der Code ist falsch oder wurde bereits verwendet.",
+                        passwordInvalid: "Das Passwort ist falsch.",
+                        tooManyRequests: "Zu viele Versuche. Bitte versuche es in 15 Minuten erneut.",
+                    },
                     password: {
                         mismatch: "Die Passwörter stimmen nicht überein",
                     },
@@ -1060,6 +1065,19 @@ export default {
         "admin.settings": "Einstellungen - Uniformadmin"
     },
     modals: {
+        stepUp: {
+            header: "Identität bestätigen",
+            confirm: "Bestätigen",
+            error: "Die Bestätigung ist fehlgeschlagen. Bitte versuche es erneut.",
+            totp: {
+                message: "Gib zur Bestätigung den aktuellen Code aus deiner Authenticator-App ein. Danach wirst du 15 Minuten lang nicht erneut gefragt.",
+                label: "Code",
+            },
+            password: {
+                message: "Gib zur Bestätigung dein Passwort ein. Danach wirst du 15 Minuten lang nicht erneut gefragt.",
+                label: "Passwort",
+            },
+        },
         ariaLabel: {
             message: "Nachricht",
             danger: "Gefahrenmeldung",

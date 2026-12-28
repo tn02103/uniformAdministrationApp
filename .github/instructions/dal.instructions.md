@@ -66,6 +66,12 @@ export const getUniformTypeList = () =>
 ### Session check and forced password change (#509)
 Both validators check the DB session behind the access token on every call (`Session.valid`, user active): a revoked session redirects to `/api/auth/end-session`.
 While `changePasswordOnLogin` is set, every action throws `PasswordChangeRequiredException` unless it opts in with the 5th argument `{ allowWhenPasswordChangeRequired: true }` (only the forced change-password action does).
+
+### Step-up for sensitive actions (#824)
+Actions that can take over an account or weaken its protection pass `{ requireStepUp: true }` (or a function of the validated data) as 5th argument to `genericSAValidator`. Without a confirmation in the last 15 minutes it throws `StepUpRequiredException`.
+In the browser call such an action with `useStepUp()`: `withStepUp(() => action(data))` shows the dialog and runs the action again.
+Seeded test sessions are already confirmed; reset `Session.elevatedSessionTill` to test the refusal.
+
 Integration tests: the mocked iron-session carries a valid seeded session of the mocked user; override it with `global.__SESSIONID__`.
 
 ### Org-scoping validation keys
