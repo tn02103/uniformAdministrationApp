@@ -2,7 +2,7 @@
 import { exportUniformCount } from "@/dal/charts/UniformCount.exports";
 import { useScopedI18n } from "@/lib/locales/client";
 import { UniformType } from "@/types/globalUniformTypes";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { FormSelect } from "react-bootstrap";
 import { toast } from "react-toastify";
@@ -11,7 +11,7 @@ import { toast } from "react-toastify";
 export const TypeSelect = (props: { initialValue: string, uniformTypeList: UniformType[], paramName: string }) => {
     const t = useScopedI18n("admin.dashboard");
     const router = useRouter();
-    const params = useParams();
+    const pathname = usePathname();
     const searchParams = useSearchParams();
     const [value, setValue] = useState<string>(props.initialValue);
 
@@ -20,7 +20,7 @@ export const TypeSelect = (props: { initialValue: string, uniformTypeList: Unifo
         setValue(selectedTypeId);
         const currentSearchParams = new URLSearchParams(searchParams.toString());
         currentSearchParams.set(props.paramName, selectedTypeId);
-        router.replace(`/${params.locale}/app/admin/dashboard?${currentSearchParams.toString()}`, { scroll: false });
+        router.replace(`${pathname}?${currentSearchParams.toString()}`, { scroll: false });
     }
     return (
         <div className="d-flex ms-5">
