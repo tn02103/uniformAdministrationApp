@@ -55,6 +55,11 @@ const _modals_mock = { useModal: vi.fn(() => _modals_inner) };
 vi.mock("@/components/modals/modalProvider", () => _modals_mock);
 _mockStore.set("@/components/modals/modalProvider", _modals_mock);
 
+// --- step-up dialog (#824): runs the action directly, as if the session was already confirmed ---
+vi.mock("@/components/authentication/StepUpProvider", () => ({
+    useStepUp: () => <T,>(action: () => Promise<T>) => action(),
+}));
+
 // --- globalDataProvider ---
 const _globalData_mock = {
     useGlobalData: vi.fn(() => ({ userRole: global.__ROLE__ ?? AuthRole.admin })),

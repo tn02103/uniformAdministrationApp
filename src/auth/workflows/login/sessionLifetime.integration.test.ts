@@ -70,14 +70,14 @@ describe('Session lifetime fixed at login (#509)', () => {
     const currentRefreshToken = () => prisma.refreshToken.findFirstOrThrow({ where: { sessionId: ironSession.sessionId, status: 'active' } });
 
     /** Login with a second factor: runs the final login step directly with mfaMethod 'totp' */
-    const loginWithMfa = async (userId: string) => {
+    const loginWithMfa = async (userId: string, mfaMethod: 'totp' | 'email' = 'totp') => {
         const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
         const organisation = await prisma.organisation.findUniqueOrThrow({ where: { id: organisationId } });
         const cookieList = await cookies();
         const userLoginData = await resolveLoginContext({
             cookieList, user, organisation, ipAddress: '10.75.3.250', agent: getMockUserAgent(),
         });
-        await completeLogin({ userLoginData, cookieList, mfaMethod: 'totp' });
+        await completeLogin({ userLoginData, cookieList, mfaMethod });
     };
 
     beforeAll(async () => {
@@ -158,6 +158,24 @@ describe('Session lifetime fixed at login (#509)', () => {
             expect(firstAfter.valid).toBe(false);
             const activeTokensOfFirst = await prisma.refreshToken.count({ where: { sessionId: first.id, status: 'active' } });
             expect(activeTokensOfFirst).toBe(0);
+        });
+    });
+
+    describe('login as step-up confirmation (#824)', () => {
+        it('a login with a TOTP app confirms the session for 15 minutes', async () => {
+            await loginWithMfa(manager.id, 'totp');
+            const { elevatedSessionTill } = await currentSession();
+            expect(minutesApart(elevatedSessionTill!, dayjs().add(15, 'minutes'))).toBeLessThanOrEqual(1);
+        });
+
+        it('a login with an email code does not', async () => {
+            await loginWithMfa(manager.id, 'email');
+            expect((await currentSession()).elevatedSessionTill).toBeNull();
+        });
+
+        it('a login with password only does not', async () => {
+            await login(manager.identifier);
+            expect((await currentSession()).elevatedSessionTill).toBeNull();
         });
     });
 

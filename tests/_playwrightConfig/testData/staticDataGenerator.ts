@@ -926,6 +926,8 @@ export default class StaticDataGenerator {
         ].map(session => ({
             ...session,
             lastUsedAt: session.lastLoginAt,
+            // seeded sessions are confirmed (#824), so tests can call sensitive actions directly. Step-up tests reset it
+            elevatedSessionTill: baseDate.add(1, 'hour').toDate(),
             // A session belongs to the user of its device
             userId: devices.find(d => d.id === session.deviceId)!.userId,
         })) satisfies Prisma.SessionCreateManyInput[];

@@ -141,6 +141,14 @@ export const ReuseAlert = {
     ]),
 };
 
+// ########## STEP-UP ##########
+/** Step-up attempts per user (#824). Every attempt counts, a successful one resets the counter. Independent of the lockout. */
+const stepUpLimiter = createRateLimiter({ keyPrefix: "step_up_user", points: 5, duration: 15 * MINUTE });
+export const StepUp = {
+    consume: (userId: string) => consumeAll([stepUpLimiter], userId),
+    reset: (userId: string) => stepUpLimiter.delete(userId),
+};
+
 // ########## PASSWORD ##########
 /** Wrong current passwords per user */
 const changePasswordLimiter = createRateLimiter({ keyPrefix: "change_password_user", points: 5, duration: 15 * MINUTE });

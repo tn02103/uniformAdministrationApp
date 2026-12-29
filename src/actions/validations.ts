@@ -1,6 +1,7 @@
 
-import { getClientInfo, LogDebugLevel, IronSessionUser, getIronSession, AuditLogs } from "@/auth";
+import { getClientInfo, getStepUpMethod, LogDebugLevel, IronSessionUser, getIronSession, AuditLogs } from "@/auth";
 import { PasswordChangeRequiredException, UnauthorizedException } from "@/errors/CustomException";
+import { StepUpRequiredException } from "@/errors/StepUpRequiredException";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
@@ -13,6 +14,13 @@ export type SAValidatorOptions = {
      * Only for the forced change-password action itself.
      */
     allowWhenPasswordChangeRequired?: boolean;
+    /**
+     * Sensitive action (#824): the user must have confirmed their identity in this session within the last
+     * `AuthConfig.stepUp.validMinutes`. Checked before the input is validated: a value derived from the input must
+     * require the step-up for everything except the known harmless value.
+     * Call the action in the browser with `useStepUp`, which shows the confirmation dialog.
+     */
+    requireStepUp?: boolean;
 }
 
 type OrganisationValidationDataType = {
@@ -101,6 +109,7 @@ function organisationValidator(organisationValidations: OrganisationValidationDa
 }
 
 
+/** For server actions with input: validates the caller (see validateCaller), the input and that all ids belong to the caller's organisation. */
 export const genericSAValidator = async <T>(
     requiredRole: AuthRole,
     data: T,
@@ -108,7 +117,7 @@ export const genericSAValidator = async <T>(
     organisationValidations?: OrganisationValidationDataType,
     options?: SAValidatorOptions,
 ): Promise<[IronSessionUser, T]> => {
-    const [user] = await genericSANoDataValidator(requiredRole, options);
+    const user = await validateCaller(requiredRole, options);
 
     if (typeof shema === "function") {
         shema = await shema(user);
@@ -125,6 +134,12 @@ export const genericSAValidator = async <T>(
     return [user, zodResult.data];
 }
 
+/** For server actions without input: validates the caller (see validateCaller). */
+export const genericSANoDataValidator = async (requiredRole: AuthRole, options?: SAValidatorOptions): Promise<[IronSessionUser]> => {
+    const user = await validateCaller(requiredRole, options);
+    return [user];
+}
+
 /**
  * Validates the caller of a server action:
  * - an access token (iron-session) with user and session id exists, otherwise redirect to /login
@@ -134,8 +149,9 @@ export const genericSAValidator = async <T>(
  * - `changePasswordOnLogin` (read from the DB, not the cookie) blocks every action that does not opt in
  *   with `allowWhenPasswordChangeRequired`: throws PasswordChangeRequiredException
  * - the user has the required role, otherwise throws UnauthorizedException
+ * - with `requireStepUp` the session has a valid step-up confirmation, otherwise throws StepUpRequiredException
  */
-export const genericSANoDataValidator = async (requiredRole: AuthRole, options?: SAValidatorOptions): Promise<[IronSessionUser]> => {
+const validateCaller = async (requiredRole: AuthRole, options?: SAValidatorOptions): Promise<IronSessionUser> => {
     const { user, sessionId, deviceId } = await getIronSession();
     if (!user) {
         return redirect('/login');
@@ -164,7 +180,12 @@ export const genericSANoDataValidator = async (requiredRole: AuthRole, options?:
         throw new UnauthorizedException(`user does not have required role ${requiredRole}`);
     }
 
-    return [user];
+    const { elevatedSessionTill } = sessionState;
+    if (options?.requireStepUp && !(elevatedSessionTill && elevatedSessionTill > new Date())) {
+        throw new StepUpRequiredException(await getStepUpMethod(user.id, user.organisationId));
+    }
+
+    return user;
 }
 
 /**
@@ -184,10 +205,13 @@ const getSessionState = cache(async (sessionId: string, userId: string) => {
             },
         },
         select: {
+            elevatedSessionTill: true,
             user: { select: { changePasswordOnLogin: true } },
         },
     });
-    return session ? { changePasswordOnLogin: session.user.changePasswordOnLogin } : null;
+    return session
+        ? { changePasswordOnLogin: session.user.changePasswordOnLogin, elevatedSessionTill: session.elevatedSessionTill }
+        : null;
 });
 
 /**

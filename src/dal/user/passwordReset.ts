@@ -22,7 +22,7 @@ export function generateTempPassword(): string {
 /**
  * Admin-triggered password reset for a target user within the caller's organisation.
  *
- * - Requires `AuthRole.admin`.
+ * - Requires `AuthRole.admin` and a step-up confirmation (#824).
  * - Org-scopes the target user via `userId` validation.
  * - Generates a temporary password, hashes it (bcrypt, 12 rounds), and stores it.
  * - Sets `changePasswordOnLogin: true` and resets `failedLoginCount` to 0.
@@ -33,7 +33,7 @@ export function generateTempPassword(): string {
  * @returns `{ success: true; tempPassword: string }` on success.
  */
 export const adminTriggerPasswordReset = (data: AdminTriggerPasswordResetInput) =>
-    genericSAValidator(AuthRole.admin, data, AdminTriggerPasswordResetSchema, { userId: data.id })
+    genericSAValidator(AuthRole.admin, data, AdminTriggerPasswordResetSchema, { userId: data.id }, { requireStepUp: true })
         .then(async ([user, { id: userId }]) => {
             const { logData } = await getClientInfo();
 

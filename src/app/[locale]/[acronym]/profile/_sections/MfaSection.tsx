@@ -11,6 +11,8 @@ import { toast } from "react-toastify";
 import type { OwnProfileData } from "@/dataFetcher/profile";
 import type { KeyedMutator } from "swr";
 import { useModal } from "@/components/modals/modalProvider";
+import { useStepUp } from "@/components/authentication/StepUpProvider";
+import { isStepUpCancelled } from "@/lib/stepUpCancelled";
 
 type MfaSectionProps = {
     profile: OwnProfileData;
@@ -33,6 +35,7 @@ export const MfaSection = ({ profile, mutate }: MfaSectionProps) => {
     const t = useScopedI18n("profile.twoFactor");
     const tActions = useScopedI18n("common.actions");
     const modal = useModal();
+    const withStepUp = useStepUp();
     const [toggleLoading, setToggleLoading] = useState(false);
     const [removingAppId, setRemovingAppId] = useState<string | null>(null);
     const [showAddModal, setShowAddModal] = useState(false);
@@ -50,10 +53,10 @@ export const MfaSection = ({ profile, mutate }: MfaSectionProps) => {
     const handleToggle2FA = async () => {
         setToggleLoading(true);
         try {
-            await toggleUserMfa({ enabled: !profile.twoFAEnabled });
+            await withStepUp(() => toggleUserMfa({ enabled: !profile.twoFAEnabled }));
             await mutate();
-        } catch {
-            toast.error(t("errors.toggleFailed"));
+        } catch (error) {
+            if (!isStepUpCancelled(error)) toast.error(t("errors.toggleFailed"));
         } finally {
             setToggleLoading(false);
         }
@@ -62,10 +65,10 @@ export const MfaSection = ({ profile, mutate }: MfaSectionProps) => {
     const handleRemoveApp = async (appId: string) => {
         setRemovingAppId(appId);
         try {
-            await removeMfaApp({ appId });
+            await withStepUp(() => removeMfaApp({ appId }));
             await mutate();
-        } catch {
-            toast.error(t("errors.removeFailed"));
+        } catch (error) {
+            if (!isStepUpCancelled(error)) toast.error(t("errors.removeFailed"));
         } finally {
             setRemovingAppId(null);
         }

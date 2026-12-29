@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/db";
 import { expect } from "playwright/test";
 import german from "../../../public/locales/de";
+import { SidebarPage } from "../../_playwrightConfig/pages/global/Sidebar.component";
 import { ProfilePage } from "../../_playwrightConfig/pages/profile/profile.page";
-import { adminTest, loginOnSecondDevice, refreshFromDevice } from "../../_playwrightConfig/setup";
+import { adminTest, confirmStepUp, loginOnSecondDevice, refreshFromDevice } from "../../_playwrightConfig/setup";
 
 type Fixture = { profilePage: ProfilePage };
 
@@ -10,7 +11,8 @@ const test = adminTest.extend<Fixture>({
     profilePage: ({ page }, use) => use(new ProfilePage(page)),
 });
 
-test.beforeEach(async ({ page, staticData: { index } }) => {
+test.beforeEach(async ({ page, staticData: { index, ids } }) => {
+    await confirmStepUp(ids.userIds[0]);
     await page.goto(`/de/test${index}/profile`);
 });
 
@@ -190,4 +192,18 @@ test.describe("Log out from all other devices", () => {
             await otherDevice.close();
         }
     });
+});
+
+// The server action was missing in the bundle of this page: the request failed and the session stayed valid
+test("logout from the profile page ends the session in the DB", async ({ page, staticData: { ids } }) => {
+    const { id } = await prisma.session.findFirstOrThrow({
+        where: { userId: ids.userIds[0], valid: true, id: { notIn: ids.sessionIds } },
+        orderBy: { lastLoginAt: "desc" },
+    });
+    const sidebar = new SidebarPage(page);
+    await sidebar.btn_userDropdown.click();
+    await sidebar.btn_logout.click();
+
+    await expect(page).toHaveURL(/\/login/);
+    await expect.poll(async () => (await prisma.session.findUniqueOrThrow({ where: { id } })).valid).toBe(false);
 });

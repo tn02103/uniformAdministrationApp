@@ -1,3 +1,4 @@
+import { useStepUp } from "@/components/authentication/StepUpProvider";
 import { Form } from "@/components/fields/Form";
 import { InputFormField } from "@/components/fields/InputFormField";
 import { addTwoFactorApp, removeUnverifiedTwoFactorApp, verifyTwoFactorAuthApp } from "@/dal/auth";
@@ -24,12 +25,13 @@ type Step0FormType = {
     appName: string;
 }
 export const AddTwoFactorAppModal = ({ onClose }: AddTwoFactorAppModalProps) => {
+    const withStepUp = useStepUp();
     const [step, setStep] = useState<0 | 1 | 2>(0);
     const [data, setData] = useState<AppInformation | null>(null);
 
     const submitStep0 = (data: { appName: string }, form: UseFormReturn<Step0FormType>) => {
         SAFormHandler(
-            addTwoFactorApp({ appName: data.appName }),
+            withStepUp(() => addTwoFactorApp({ appName: data.appName })),
             form.setError,
             (data) => {
                 setData(data);

@@ -60,7 +60,8 @@ if (process.env.NODE_ENV !== 'production') {
 
 const disconnectPrisma = async () => {
     await prisma.$disconnect();
-    process.exit(0);
+    // no fixed code: on 'beforeExit' an exit code that is already set (e.g. failed Vitest run) must be kept
+    process.exit();
 };
 
 // Only add process listeners if we're not in Edge Runtime (middleware)

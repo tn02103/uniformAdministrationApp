@@ -93,6 +93,16 @@ export const TwoFactorFormSchema = z.object({
 });
 export type TwoFactorFormType = z.infer<typeof TwoFactorFormSchema>;
 
+// STEP-UP RE-AUTHENTICATION (#824)
+/** The credential is a TOTP code or the password: the server decides which one applies to the user */
+export const StepUpSchema = z.object({
+    credential: requiredString,
+});
+export type StepUpInput = z.infer<typeof StepUpSchema>;
+export const StepUpTotpFormSchema = z.object({
+    credential: twoFactorCodeSchema,
+});
+
 // MFA DAL
 export const mfaMethodSchema = z.union([z.literal("email"), z.string().uuid()]);
 export type MfaMethod = z.infer<typeof mfaMethodSchema>;

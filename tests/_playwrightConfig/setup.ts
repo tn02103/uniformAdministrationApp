@@ -1,6 +1,7 @@
 import { Page, test as setup, APIRequestContext, Browser, BrowserContext } from 'playwright/test';
 import { StaticData } from './testData/staticDataLoader';
 import { LoginPasswordFormType } from "@/zod/auth";
+import { prisma } from "@/lib/db";
 import { randomInt } from 'crypto';
 
 setup.use({ storageState: { cookies: [], origins: [] } });
@@ -39,6 +40,17 @@ export async function loginOnSecondDevice(browser: Browser, baseURL: string | un
         password: process.env.TEST_USER_PASSWORD ?? "Test!234" as string,
     });
     return context;
+}
+
+/**
+ * Marks all sessions of a user as confirmed (#824), so a test can use sensitive actions without the step-up dialog.
+ * Call it after the login of the page fixture. The dialog itself is tested in `auth/stepUp.spec.ts`.
+ */
+export async function confirmStepUp(userId: string): Promise<void> {
+    await prisma.session.updateMany({
+        where: { userId, valid: true },
+        data: { elevatedSessionTill: new Date(Date.now() + 15 * 60 * 1000) },
+    });
 }
 
 /** Calls the refresh endpoint with the cookies of the given context and returns the HTTP status. */
