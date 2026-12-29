@@ -13,6 +13,9 @@ const nextConfig = {
         turbopackFileSystemCacheForDev: true,
     },
     reactCompiler: true,
+    // exceljs -> unzipper lazily requires the optional '@aws-sdk/client-s3', which is not
+    // installed and breaks bundling. exceljs is server-only, so load it from node_modules.
+    serverExternalPackages: ['exceljs'],
     allowedDevOrigins: JSON.parse(process.env.NEXT_PUBLIC_DEV_ORIGIN || "[]"),
 }
 
