@@ -93,7 +93,8 @@ export const getInspectionState = async (): Promise<InspectionStatus | null> => 
             _count: true,
             where: {
                 fk_assosiation: assosiation,
-                status: 'ACTIVE',
+                active: true,
+                recdelete: null,
             },
         }),
         prisma.deregistration.aggregate({
@@ -101,7 +102,8 @@ export const getInspectionState = async (): Promise<InspectionStatus | null> => 
             where: {
                 fk_inspection: inspection.id,
                 cadet: {
-                    status: 'ACTIVE',
+                    active: true,
+                    recdelete: null,
                 }
             }
         }),

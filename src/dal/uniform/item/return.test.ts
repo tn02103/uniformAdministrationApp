@@ -90,6 +90,7 @@ describe('<UniformItem> return', () => {
                     },
                     cadet: {
                         id: mockCadetId,
+                        recdelete: null,
                     },
                     dateReturned: null,
                 }
@@ -156,6 +157,7 @@ describe('<UniformItem> return', () => {
                     },
                     cadet: {
                         id: mockCadetId,
+                        recdelete: null,
                     },
                     dateReturned: null,
                 }

@@ -8,7 +8,6 @@ import { useSessionStorage } from 'usehooks-ts';
 import { useModal } from '../modals/modalProvider';
 import { useSidebarContext } from './Sidebar';
 import { SidebarFooter } from './SidebarFooter';
-import { LOCAL_AUTH_KEY } from '@/lib/storageTypes';
 
 // Mock all dependencies
 vi.mock('./Sidebar', () => ({
@@ -33,6 +32,8 @@ Object.defineProperty(window, 'localStorage', {
     value: mockLocalStorage,
 });
 
+// Mock environment variable
+process.env.NEXT_PUBLIC_LOCAL_AUTH_KEY = 'test-auth-key';
 
 const mockUseSidebarContext = useSidebarContext as MockedFunction<typeof useSidebarContext>;
 const mockUseModal = useModal as MockedFunction<typeof useModal>;
@@ -301,7 +302,7 @@ describe('SidebarFooter', () => {
 
             await waitFor(() => {
                 expect(mockLocalStorage.setItem).toHaveBeenCalledWith(
-                    LOCAL_AUTH_KEY,
+                    'test-auth-key',
                     JSON.stringify({ authToken: undefined, lastLogin: undefined })
                 );
             });

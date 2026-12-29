@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createContext, useContext, useMemo } from "react";
-import { FieldErrors, FieldValues, FormProvider, useForm, UseFormProps, UseFormReturn } from "react-hook-form";
-import { ZodType } from "zod";
+import { FieldErrors, FieldValues, FormProvider, useForm, UseFormProps } from "react-hook-form";
+import type { ZodType } from "zod";
+
 
 type FormContextType = {
     disabled: boolean;
@@ -13,14 +14,13 @@ export const FormContext = createContext<FormContextType | null>(null);
 export const useFormContext = () => useContext(FormContext);
 
 type FormProps<TFieldValue extends FieldValues> = {
-    onSubmit: (data: TFieldValue, form: UseFormReturn<TFieldValue>) => void;
-    onSubmitError?: (errors: FieldErrors<TFieldValue>, form: UseFormReturn<TFieldValue>) => void;
+    onSubmit: (data: TFieldValue) => void;
+    onSubmitError?: (errors: FieldErrors<TFieldValue>) => void;
     children: React.ReactNode;
     disabled?: boolean;
     plaintext?: boolean;
     formName?: string;
     zodSchema?: ZodType;
-    "aria-label"?: string;
 } & UseFormProps<TFieldValue>;
 
 export const Form = <TFieldValue extends FieldValues>({
@@ -31,7 +31,6 @@ export const Form = <TFieldValue extends FieldValues>({
     formName = 'unnamedForm',
     mode = 'onTouched',
     reValidateMode = 'onChange',
-    "aria-label": ariaLabel,
     children,
     ...props
 }: FormProps<TFieldValue>) => {
@@ -50,17 +49,7 @@ export const Form = <TFieldValue extends FieldValues>({
     }), [disabled, plaintext, formName]);
 
     return (
-        <form
-            noValidate
-            name={formName}
-            aria-label={ariaLabel}
-            autoComplete="off"
-            onSubmit={form.handleSubmit(
-                (d) => onSubmit(d, form),
-                onSubmitError ? (e) => onSubmitError?.(e, form) : undefined
-            )}
-            className="form"
-        >
+        <form noValidate autoComplete="off" onSubmit={form.handleSubmit(onSubmit, onSubmitError)} className="form">
             <FormContext.Provider value={formContextValue}>
                 <FormProvider {...form}>
                     {children}

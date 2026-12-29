@@ -1,6 +1,6 @@
 import dayjs from "@/lib/dayjs";
 import { InspectionReview } from "@/types/deficiencyTypes";
-import { Html } from "react-email";
+import { Html } from "@react-email/html";
 import { render } from "@react-email/render";
 import { generateInspectionReviewXLSX } from "../fileCreations/inspectionReview";
 import { getMailAgend } from "./mailagend";

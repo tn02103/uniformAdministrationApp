@@ -26,8 +26,9 @@ export const returnItem = async (props: PropType): Promise<CadetUniformMap> => g
                 id: uniformId,
                 recdelete: null,
             },
-            cadet: {
+            cadet:  {
                 id: cadetId,
+                recdelete: null,
             },
             dateReturned: null,
         }

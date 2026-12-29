@@ -32,7 +32,7 @@ const cadetDescriptionArgs = (config: {withDeleted: boolean}) => ({
         id: true,
         firstname: true,
         lastname: true,
-        deletedAt: config.withDeleted,
+        recdelete: config.withDeleted,
     }
 }) satisfies Prisma.CadetFindManyArgs;
 

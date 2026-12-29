@@ -51,7 +51,7 @@ const getRestrictedPersonnelList = (fk_assosiation: string, orderBy: "lastname" 
         },
         where: {
             fk_assosiation,
-            status: 'ACTIVE',
+            recdelete: null,
         },
         orderBy: (orderBy === "lastname")
             ? [{ lastname: asc }, { firstname: asc }]

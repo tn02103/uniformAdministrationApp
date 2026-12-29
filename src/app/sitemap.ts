@@ -1,4 +1,3 @@
-import { getSiteUrl } from '@/lib/siteUrl';
 import { MetadataRoute } from 'next';
 
 const locales = ['en', 'de'];
@@ -27,8 +26,8 @@ const docsPaths = [
     '/docs/admin/settings',
 ];
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-    const baseUrl = await getSiteUrl();
+export default function sitemap(): MetadataRoute.Sitemap {
+    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3020';
 
     return locales.flatMap((locale) =>
         docsPaths.map((path) => ({

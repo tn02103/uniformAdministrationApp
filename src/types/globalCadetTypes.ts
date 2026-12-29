@@ -7,7 +7,7 @@ export const cadetArgs = {
         id: true,
         firstname: true,
         lastname: true,
-        status: true,
+        active: true,
         comment: true
     }
 } satisfies Prisma.CadetFindManyArgs;

@@ -20,8 +20,6 @@ type AssosiationValidationDataType = {
     deficiencyId?: string | string[],
     inspectionId?: string | string[],
     storageUnitId?: string | string[],
-    resignationProcessId?: string | string[],
-    resignationProcessTemplateId?: string | string[],
 }
 
 function assosiationValidator(assosiationValidations: AssosiationValidationDataType, fk_assosiation: string) {
@@ -81,12 +79,6 @@ function assosiationValidator(assosiationValidations: AssosiationValidationDataT
     }
     if (assosiationValidations.storageUnitId) {
         validate(assosiationValidations.storageUnitId, validateStorageUnitAssosiation);
-    }
-    if (assosiationValidations.resignationProcessId) {
-        validate(assosiationValidations.resignationProcessId, validateResignationProcessAssosiation);
-    }
-    if (assosiationValidations.resignationProcessTemplateId) {
-        validate(assosiationValidations.resignationProcessTemplateId, validateResignationProcessTemplateAssosiation);
     }
     return Promise.all(validationPromises);
 }
@@ -166,11 +158,11 @@ export const genericSAValidatorV2 = async (
 export const validateUserAssosiation = async (id: string, fk_assosiation: string) => prisma.user.findUniqueOrThrow({
     where: { id, fk_assosiation }
 });
-export const validateCadetAssosiation = async (cadetId: string, assosiationId: string) => prisma.cadet.findFirstOrThrow({
+export const validateCadetAssosiation = async (cadetId: string, assosiationId: string) => prisma.cadet.findUniqueOrThrow({
     where: {
         id: cadetId,
         fk_assosiation: assosiationId,
-        status: { not: 'DELETED' },
+        recdelete: null,
     }
 });
 
@@ -242,14 +234,4 @@ const validateInspectionAssosiation = async (id: string, fk_assosiation: string)
 const validateStorageUnitAssosiation = async (id: string, assosiationId: string) =>
     prisma.storageUnit.findUniqueOrThrow({
         where: { id, assosiationId }
-    });
-
-export const validateResignationProcessAssosiation = async (id: string, assosiationId: string) =>
-    prisma.resignationProcess.findUniqueOrThrow({
-        where: { id, fk_assosiation: assosiationId }
-    });
-
-export const validateResignationProcessTemplateAssosiation = async (id: string, assosiationId: string) =>
-    prisma.resignationProcessTemplate.findUniqueOrThrow({
-        where: { id, fk_assosiation: assosiationId, deletedAt: null }
     });

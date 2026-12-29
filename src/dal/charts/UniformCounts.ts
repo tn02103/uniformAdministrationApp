@@ -155,7 +155,8 @@ export const getUniformCountByType = async (): Promise<UniformCountByTypeData[]>
         // Get all active cadets for missing calculation
         const activeCadets = await prisma.cadet.findMany({
             where: {
-                status: 'ACTIVE',
+                active: true,
+                recdelete: null,
                 fk_assosiation: assosiation
             },
             ...cadetLableArgs,

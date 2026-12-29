@@ -233,28 +233,27 @@ test('validate delete', async ({ page, materialListComponent, staticData: { data
         await expect(materialListComponent.div_material(material.id)).toBeHidden();
     });
 
+    const [dbIssued, dbMaterial] = await prisma.$transaction([
+        prisma.materialIssued.findFirst({
+            where: {
+                fk_cadet: ids.cadetIds[0],
+                fk_material: material.id,
+            }
+        }),
+        prisma.material.findUnique({
+            where: { id: material.id }
+        }),
+    ]);
+
     await test.step('validate DB: material returned', async () => {
-        await expect(async () => {
-            const dbIssued = await prisma.materialIssued.findFirst({
-                where: {
-                    fk_cadet: ids.cadetIds[0],
-                    fk_material: material.id,
-                }
-            });
-            expect(dbIssued).not.toBeNull();
-            expect(dbIssued?.dateReturned).not.toBeNull();
-        }).toPass();
+        expect(dbIssued).not.toBeNull();
+        expect(dbIssued?.dateReturned).not.toBeNull();
     });
 
     await test.step('validate DB: material deleted', async () => {
-        await expect(async () => {
-            const dbMaterial = await prisma.material.findUnique({
-                where: { id: material.id }
-            });
-            expect(dbMaterial).not.toBeNull();
-            expect(dbMaterial!.recdelete).not.toBeNull();
-            expect(dbMaterial!.recdeleteUser).toEqual('test4');
-        }).toPass();
+        expect(dbMaterial).not.toBeNull();
+        expect(dbMaterial!.recdelete).not.toBeNull();
+        expect(dbMaterial!.recdeleteUser).toEqual('test4');
     });
 
 });

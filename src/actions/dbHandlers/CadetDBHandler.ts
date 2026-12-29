@@ -40,7 +40,7 @@ export class CadetDBHandler {
             },
             where: {
                 fk_assosiation,
-                status: 'ACTIVE',
+                recdelete: null,
                 ...filter,
             },
             orderBy: (orderBy === "lastname")

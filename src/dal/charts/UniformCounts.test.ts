@@ -749,7 +749,8 @@ describe('UniformCounts DAL - Unit Tests', () => {
 
                 expect(prismaMock.cadet.findMany).toHaveBeenCalledWith({
                     where: {
-                        status: 'ACTIVE',
+                        active: true,
+                        recdelete: null,
                         fk_assosiation: 'test-assosiation-id'
                     },
                     select: {

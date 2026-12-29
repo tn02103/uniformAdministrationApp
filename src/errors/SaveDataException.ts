@@ -28,7 +28,7 @@ export class UniformIssuedException extends CustomException {
                 id: owner.id,
                 firstname: owner.firstname,
                 lastname: owner.lastname,
-                status: owner.status,
+                active: owner.active,
                 comment: owner.comment,
             },
         }

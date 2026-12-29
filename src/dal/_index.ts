@@ -6,6 +6,3 @@ export type SAErrorResponseType = {
         data?: unknown;
     }
 }
-
-export * from "./cadet";
-export * from "./assosiation";

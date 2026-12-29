@@ -1,5 +1,5 @@
 import { genericSAValidator } from "@/actions/validations"
-import { SAErrorResponseType } from "@/dal/index"
+import { SAErrorResponseType } from "@/dal/_index"
 import { __unsecuredGetCadetUniformMap } from "@/dal/cadet/uniformMap"
 import CustomException from "@/errors/CustomException"
 import { NullValueException } from "@/errors/LoadDataException"
@@ -105,7 +105,7 @@ export const issue = async (props: IssuePropType): Promise<CadetUniformMap | SAE
         const cadet = await client.cadet.findUniqueOrThrow({
             where: {
                 id: cadetId,
-                status: "ACTIVE",
+                recdelete: null,
             }
         });
 

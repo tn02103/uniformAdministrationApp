@@ -20,7 +20,7 @@ const defaultValue: Cadet = {
     id: "",
     lastname: "",
     firstname: "",
-    status: "ACTIVE",
+    active: true,
     comment: "",
 }
 
@@ -198,7 +198,12 @@ const CadetDataTableForm = ({ initialData }: PropType) => {
                             </Row>
                             <Row>
                                 <Col data-testid="div_active" className="pb-2">
-                                    {t(`common.cadet.statusValues.${watch("status") ?? "ACTIVE"}`)}
+                                    {editable
+                                        ? <Form.Check
+                                            type="switch"
+                                            label={t(`common.active.${watch("active") ? "true" : "false"}`)}
+                                            {...register("active")} />
+                                        : t(`common.active.${watch("active") ? "true" : "false"}`)}
                                 </Col >
                             </Row >
                         </Col >

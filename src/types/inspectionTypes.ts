@@ -11,7 +11,8 @@ export const plannedInspectionTypeArgs = {
         deregistrations: {
             where: {
                 cadet: {
-                    status: 'ACTIVE',
+                    recdelete: null,
+                    active: true,
                 },
             },
             include: {

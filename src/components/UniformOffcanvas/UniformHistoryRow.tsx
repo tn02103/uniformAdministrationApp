@@ -25,19 +25,13 @@ export function UniformHistoryRow({ uniformId }: UniformHistoryRowProps) {
                         <Col aria-label={'dateReturned'}>
                             {issueEntry.dateReturned ? format(issueEntry.dateReturned, "dd.MM.yyyy") : ""}
                         </Col>
-                        {issueEntry.cadet.deletedAt ? (
-                            <Col
-                                aria-label={'person'}
-                                className="text-secondary fst-italic"
-                                title={t('uniformOffcanvas.history.title.deleted')}
-                            >
-                                {t('uniformOffcanvas.history.label.deletedCadet')}
-                            </Col>
-                        ) : (
-                            <Col aria-label={'person'}>
-                                {issueEntry.cadet.firstname} {issueEntry.cadet.lastname}
-                            </Col>
-                        )}
+                        <Col
+                            aria-label={'person'}
+                            className={issueEntry.cadet.recdelete ? "text-decoration-line-through text-danger" : ""}
+                            title={issueEntry.cadet.recdelete ? t('uniformOffcanvas.history.title.deleted') : ""}
+                        >
+                            {issueEntry.cadet.firstname} {issueEntry.cadet.lastname}
+                        </Col>
                     </Row>
                 ))}
                 {history?.length === 0 && (
