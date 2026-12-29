@@ -1,7 +1,7 @@
 {
     "name": "uniform-administration",
     "type": "module",
-    "version": "2.7.6",
+    "version": "2.8.1",
     "private": true,
     "engines": {
         "node": "^24"
@@ -35,7 +35,7 @@
         "@prisma/adapter-pg": "7.10.1",
         "@prisma/client": "7.10.1",
         "@react-email/html": "0.0.12",
-        "@react-email/render": "2.1.1",
+        "@react-email/render": "2.3.2",
         "@swc/core": "1.16.20",
         "@types/react-dnd": "3.0.2",
         "babel-plugin-react-compiler": "1.0.0",
@@ -58,7 +58,7 @@
         "react-dnd": "16.0.1",
         "react-dnd-html5-backend": "16.0.1",
         "react-dom": "19.3.1",
-        "react-email": "6.11.16",
+        "react-email": "6.11.23",
         "react-error-boundary": "6.1.6",
         "react-fontawesome": "1.7.1",
         "react-hook-form": "7.90.0",
@@ -112,10 +112,15 @@
     },
     "overrides": {
         "exceljs": {
-            "uuid": ">=14.0.1"
+            "uuid": ">=14.0.1",
+            "unzipper": "0.12.5"
         },
         "prisma": {
-           "effect": "3.22.5"
+            "effect": "3.22.5",
+            "mysql2": "3.27.0"
+        },
+        "html-to-text": {
+            "htmlparser2": "12.0.0"
         }
     }
 }
