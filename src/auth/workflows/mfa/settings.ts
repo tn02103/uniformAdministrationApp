@@ -62,7 +62,8 @@ export const toggleUserMfa = async (data: ToggleUserMfaInput) =>
         data,
         toggleUserMfaSchema,
         undefined,
-        { requireStepUp: ({ enabled }) => !enabled },
+        // data is not validated yet: everything except an explicit `true` needs the confirmation
+        { requireStepUp: data.enabled !== true },
     ).then(async ([user, { enabled }]) => {
         const { logData } = await getClientInfo();
 

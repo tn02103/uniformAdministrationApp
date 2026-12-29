@@ -68,7 +68,7 @@ Both validators check the DB session behind the access token on every call (`Ses
 While `changePasswordOnLogin` is set, every action throws `PasswordChangeRequiredException` unless it opts in with the 5th argument `{ allowWhenPasswordChangeRequired: true }` (only the forced change-password action does).
 
 ### Step-up for sensitive actions (#824)
-Actions that can take over an account or weaken its protection pass `{ requireStepUp: true }` (or a function of the validated data) as 5th argument to `genericSAValidator`. Without a confirmation in the last 15 minutes it throws `StepUpRequiredException`.
+Actions that can take over an account or weaken its protection pass `{ requireStepUp: true }` in the options (last argument) of `genericSAValidator` or `genericSANoDataValidator`. It is checked after the role and before the input is validated: if it depends on the input, require it for everything except the known harmless value (see `toggleUserMfa`). Without a confirmation in the last 15 minutes it throws `StepUpRequiredException`.
 In the browser call such an action with `useStepUp()`: `withStepUp(() => action(data))` shows the dialog and runs the action again.
 Seeded test sessions are already confirmed; reset `Session.elevatedSessionTill` to test the refusal.
 

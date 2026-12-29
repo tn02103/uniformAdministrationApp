@@ -15,7 +15,7 @@ type PendingStepUp = {
 const StepUpContext = createContext<WithStepUp | null>(null);
 
 /**
- * Hook for calling sensitive server actions (`requireStepUp` in genericSAValidator, #824).
+ * Hook for calling sensitive server actions (`requireStepUp` in the generic SA validators, #824).
  *
  * @returns `withStepUp(action)`: runs the action. If the server asks for a confirmation, it shows the dialog and runs
  *   the action again afterwards. Rejects with `StepUpCancelledError` if the user cancels: `SAFormHandler` ignores it,

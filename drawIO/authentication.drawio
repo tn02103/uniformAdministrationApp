@@ -2948,8 +2948,8 @@
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
-                <mxCell id="plan-validator-fs-nodata" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#0050ef;strokeWidth=2;align=right;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#0050ef;fontSize=11;spacingRight=8;" value="ƒ genericSANoDataValidator() · validations.ts&lt;br&gt;&lt;span style=&#39;font-weight:normal&#39;&gt;access token, DB session, password change, role&lt;/span&gt;" vertex="1">
-                    <mxGeometry height="760" width="1160" x="580" y="90" as="geometry"/>
+                <mxCell id="plan-validator-fs-nodata" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#0050ef;strokeWidth=2;align=right;verticalAlign=top;spacingLeft=8;fontStyle=1;fontColor=#0050ef;fontSize=11;spacingRight=8;" value="ƒ validateCaller() · validations.ts&lt;br&gt;&lt;span style='font-weight:normal'&gt;access token, DB session, password change, role, step-up&lt;/span&gt;" vertex="1">
+                    <mxGeometry height="960" width="1190" x="550" y="90" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-validator-1" parent="1" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" value="Server actions | genericSAValidator for every server action (target design, function scopes, status 2026-12-22)" vertex="1">
                     <mxGeometry height="40" width="1300" x="40" y="-90" as="geometry"/>
@@ -3027,16 +3027,16 @@
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-validator-26" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="requireStepUp?&lt;br&gt;(MFA, user administration)&lt;br&gt;[#824]" vertex="1">
-                    <mxGeometry height="100" width="210" x="610" y="1080" as="geometry"/>
+                    <mxGeometry height="100" width="210" x="610" y="890" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-validator-27" edge="1" parent="1" source="plan-validator-19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontSize=11;" target="plan-validator-32" value="yes">
+                <mxCell id="plan-validator-27" edge="1" parent="1" source="plan-validator-19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontSize=11;" target="plan-validator-26" value="yes">
                     <mxGeometry relative="1" x="0.4" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-validator-28" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="elevatedSessionTill&lt;br&gt;&amp;gt; now?" vertex="1">
-                    <mxGeometry height="90" width="190" x="1070" y="1090" as="geometry"/>
+                    <mxGeometry height="90" width="190" x="1070" y="900" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-validator-29" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;fillColor=#f8cecc;strokeColor=#b85450;" value="StepUpRequired → dialog: TOTP code&lt;br&gt;or password (valid 15 min) [#824]" vertex="1">
-                    <mxGeometry height="56" width="240" x="1460" y="1110" as="geometry"/>
+                    <mxGeometry height="56" width="240" x="1460" y="920" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-validator-30" edge="1" parent="1" source="plan-validator-26" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontSize=11;" target="plan-validator-28" value="yes">
                     <mxGeometry relative="1" as="geometry"/>
@@ -3045,22 +3045,22 @@
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-validator-32" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;font style=&quot;font-size:10px&quot; color=&quot;#0050ef&quot;&gt;&lt;b&gt;ƒ organisationValidator()&lt;/b&gt; · validations.ts&lt;/font&gt;&lt;br&gt;all ids belong to&lt;br&gt;session.organisationId?" vertex="1">
-                    <mxGeometry height="100" width="210" x="610" y="890" as="geometry"/>
+                    <mxGeometry height="100" width="210" x="610" y="1090" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-validator-33" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;fillColor=#f8cecc;strokeColor=#b85450;" value="403 / NotFound" vertex="1">
-                    <mxGeometry height="56" width="230" x="1050" y="910" as="geometry"/>
+                    <mxGeometry height="56" width="230" x="1050" y="1110" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-validator-34" edge="1" parent="1" source="plan-validator-26" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontSize=11;" target="plan-validator-39" value="no">
+                <mxCell id="plan-validator-34" edge="1" parent="1" source="plan-validator-26" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontSize=11;" target="plan-validator-32" value="no">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-validator-35" edge="1" parent="1" source="plan-validator-28" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;labelBackgroundColor=#ffffff;fontSize=11;" target="plan-validator-39" value="yes">
+                <mxCell id="plan-validator-35" edge="1" parent="1" source="plan-validator-28" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.75;entryY=0.25;entryDx=0;entryDy=0;entryPerimeter=0;labelBackgroundColor=#ffffff;fontSize=11;" target="plan-validator-32" value="yes">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-validator-36" edge="1" parent="1" source="plan-validator-32" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#b85450;labelBackgroundColor=#ffffff;fontSize=11;" target="plan-validator-33" value="no">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-validator-37" parent="1" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.2;fontSize=10;align=left;spacingLeft=4;fillColor=#ffe6cc;strokeColor=#d79b00;" value="&lt;b&gt;AUDIT WARNING&lt;/b&gt; id from another organisation (tampering)" vertex="1">
-                    <mxGeometry height="34" width="250" x="1370" y="920" as="geometry"/>
+                    <mxGeometry height="34" width="250" x="1370" y="1120" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-validator-38" edge="1" parent="1" source="plan-validator-33" style="endArrow=none;html=1;dashed=1;dashPattern=2 2;strokeColor=#999999;" target="plan-validator-37">
                     <mxGeometry relative="1" as="geometry"/>
@@ -3068,10 +3068,10 @@
                 <mxCell id="plan-validator-39" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;fillColor=#d5e8d4;strokeColor=#82b366;" value="execute DAL function" vertex="1">
                     <mxGeometry height="56" width="230" x="600" y="1280" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-validator-40" edge="1" parent="1" source="plan-validator-32" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontSize=11;" target="plan-validator-26" value="yes">
+                <mxCell id="plan-validator-40" edge="1" parent="1" source="plan-validator-32" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontSize=11;" target="plan-validator-39" value="yes">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-validator-41" parent="1" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=14;fillColor=#fffbe6;strokeColor=#999999;align=left;spacingLeft=6;spacingRight=6;verticalAlign=top;fontSize=11;" value="Session.valid makes logout, logout-all (#505), device removal (#511) and lockout effective immediately instead of after up to 15 min. Step-up (#824) is the last check: only an otherwise allowed request asks for a confirmation." vertex="1">
+                <mxCell id="plan-validator-41" parent="1" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=14;fillColor=#fffbe6;strokeColor=#999999;align=left;spacingLeft=6;spacingRight=6;verticalAlign=top;fontSize=11;" value="Session.valid makes logout, logout-all (#505), device removal (#511) and lockout effective immediately instead of after up to 15 min. Step-up (#824) comes after the role check: nobody is asked to confirm an action they are not allowed to use." vertex="1">
                     <mxGeometry height="100" width="260" x="110" y="340" as="geometry"/>
                 </mxCell>
                 <mxCell id="plan-validator-42" parent="1" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;fontSize=14;" value="Legend" vertex="1">
@@ -3119,7 +3119,7 @@
                 <mxCell id="plan-validator-fs-legend-0" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 3;fillColor=none;strokeColor=#0050ef;strokeWidth=2;align=center;verticalAlign=middle;spacingLeft=0;fontStyle=1;fontColor=#0050ef;fontSize=11;" value="ƒ function() · validations.ts" vertex="1">
                     <mxGeometry height="30" width="300" x="2060" y="800" as="geometry"/>
                 </mxCell>
-                <mxCell id="plan-validator-fs-legend-t" parent="1" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=top;" value="&lt;b&gt;Dotted frame&lt;/b&gt; = the steps written in that function's body.&lt;br&gt;&lt;b&gt;ƒ name()&lt;/b&gt; line in a shape = this step is one call into that function; colour = file (src/actions/validations.ts).&lt;br&gt;genericSAValidator() = the steps of genericSANoDataValidator() + zod parse of the props + organisationValidator() + step-up." vertex="1">
+                <mxCell id="plan-validator-fs-legend-t" parent="1" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=top;" value="&lt;b&gt;Dotted frame&lt;/b&gt; = the steps written in that function's body.&lt;br&gt;&lt;b&gt;ƒ name()&lt;/b&gt; line in a shape = this step is one call into that function; colour = file (src/actions/validations.ts).&lt;br&gt;genericSANoDataValidator() = validateCaller().&lt;br&gt;genericSAValidator() = validateCaller() + zod parse of the props + organisationValidator()." vertex="1">
                     <mxGeometry height="120" width="300" x="2060" y="840" as="geometry"/>
                 </mxCell>
             </root>

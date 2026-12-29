@@ -14,15 +14,13 @@ export type SAValidatorOptions = {
      * Only for the forced change-password action itself.
      */
     allowWhenPasswordChangeRequired?: boolean;
-}
-
-export type SADataValidatorOptions<T> = SAValidatorOptions & {
     /**
      * Sensitive action (#824): the user must have confirmed their identity in this session within the last
-     * `AuthConfig.stepUp.validMinutes`. A function decides it from the validated input.
+     * `AuthConfig.stepUp.validMinutes`. Checked before the input is validated: a value derived from the input must
+     * require the step-up for everything except the known harmless value.
      * Call the action in the browser with `useStepUp`, which shows the confirmation dialog.
      */
-    requireStepUp?: boolean | ((data: T) => boolean);
+    requireStepUp?: boolean;
 }
 
 type OrganisationValidationDataType = {
@@ -111,19 +109,15 @@ function organisationValidator(organisationValidations: OrganisationValidationDa
 }
 
 
-/**
- * Validates the caller (see genericSANoDataValidator), the input and that all ids belong to the caller's organisation.
- * With `requireStepUp` it throws StepUpRequiredException unless the session has a valid step-up confirmation. This is
- * the last check, so the user is only asked to confirm a request that is otherwise allowed.
- */
+/** For server actions with input: validates the caller (see validateCaller), the input and that all ids belong to the caller's organisation. */
 export const genericSAValidator = async <T>(
     requiredRole: AuthRole,
     data: T,
     shema: z.ZodType<T> | ((user: IronSessionUser) => Promise<z.ZodType<T>>),
     organisationValidations?: OrganisationValidationDataType,
-    options?: SADataValidatorOptions<T>,
+    options?: SAValidatorOptions,
 ): Promise<[IronSessionUser, T]> => {
-    const { user, elevatedSessionTill } = await validateCaller(requiredRole, options);
+    const user = await validateCaller(requiredRole, options);
 
     if (typeof shema === "function") {
         shema = await shema(user);
@@ -137,13 +131,13 @@ export const genericSAValidator = async <T>(
         await organisationValidator(organisationValidations, user.organisationId);
     }
 
-    const { requireStepUp } = options ?? {};
-    const needsStepUp = typeof requireStepUp === "function" ? requireStepUp(zodResult.data) : requireStepUp;
-    if (needsStepUp && !(elevatedSessionTill && elevatedSessionTill > new Date())) {
-        throw new StepUpRequiredException(await getStepUpMethod(user.id, user.organisationId));
-    }
-
     return [user, zodResult.data];
+}
+
+/** For server actions without input: validates the caller (see validateCaller). */
+export const genericSANoDataValidator = async (requiredRole: AuthRole, options?: SAValidatorOptions): Promise<[IronSessionUser]> => {
+    const user = await validateCaller(requiredRole, options);
+    return [user];
 }
 
 /**
@@ -155,14 +149,9 @@ export const genericSAValidator = async <T>(
  * - `changePasswordOnLogin` (read from the DB, not the cookie) blocks every action that does not opt in
  *   with `allowWhenPasswordChangeRequired`: throws PasswordChangeRequiredException
  * - the user has the required role, otherwise throws UnauthorizedException
+ * - with `requireStepUp` the session has a valid step-up confirmation, otherwise throws StepUpRequiredException
  */
-export const genericSANoDataValidator = async (requiredRole: AuthRole, options?: SAValidatorOptions): Promise<[IronSessionUser]> => {
-    const { user } = await validateCaller(requiredRole, options);
-    return [user];
-}
-
-/** The checks of genericSANoDataValidator. Also returns until when the session has a step-up confirmation. */
-const validateCaller = async (requiredRole: AuthRole, options?: SAValidatorOptions): Promise<{ user: IronSessionUser; elevatedSessionTill: Date | null }> => {
+const validateCaller = async (requiredRole: AuthRole, options?: SAValidatorOptions): Promise<IronSessionUser> => {
     const { user, sessionId, deviceId } = await getIronSession();
     if (!user) {
         return redirect('/login');
@@ -191,7 +180,12 @@ const validateCaller = async (requiredRole: AuthRole, options?: SAValidatorOptio
         throw new UnauthorizedException(`user does not have required role ${requiredRole}`);
     }
 
-    return { user, elevatedSessionTill: sessionState.elevatedSessionTill };
+    const { elevatedSessionTill } = sessionState;
+    if (options?.requireStepUp && !(elevatedSessionTill && elevatedSessionTill > new Date())) {
+        throw new StepUpRequiredException(await getStepUpMethod(user.id, user.organisationId));
+    }
+
+    return user;
 }
 
 /**

@@ -1,7 +1,8 @@
 /**
- * Integration tests of the step-up re-authentication (#824): the check in genericSAValidator, the confirmation with
+ * Integration tests of the step-up re-authentication (#824): the check in the generic SA validators, the confirmation with
  * TOTP code or password, its scope and duration, the attempt limit and the audit entries.
  */
+import { genericSANoDataValidator } from '@/actions/validations';
 import { updateOrganisationMfaConfig } from '@/dal/organisation';
 import { adminLogoutUserEverywhere, adminTriggerPasswordReset, createUser, deleteUser, getUserList, updateUser } from '@/dal/user';
 import { getRequiredStepUpMethod } from '@/errors/StepUpRequiredException';
@@ -105,6 +106,18 @@ describe('step-up re-authentication (#824)', () => {
             ['getUserList', () => getUserList()],
         ])('%s does not ask for a confirmation', async (_name, action) => {
             expect(await requestedMethod(action)).toBeNull();
+        });
+
+        it('toggleUserMfa asks for a confirmation when the input is not a valid "enable"', async () => {
+            expect(await requestedMethod(() => toggleUserMfa({ enabled: 'false' as unknown as boolean }))).toBe('password');
+        });
+
+        it('genericSANoDataValidator supports requireStepUp too', async () => {
+            const validate = () => genericSANoDataValidator(AuthRole.user, { requireStepUp: true });
+            expect(await requestedMethod(validate)).toBe('password');
+
+            await prisma.session.updateMany({ where: { userId }, data: { elevatedSessionTill: new Date(Date.now() + 60_000) } });
+            expect(await requestedMethod(validate)).toBeNull();
         });
 
         it('does not ask a user without the required role to confirm', async () => {
