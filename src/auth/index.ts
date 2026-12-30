@@ -13,7 +13,7 @@ import "server-only";
 export { userLogin } from "./workflows/login/passwordStep";
 export { userLoginMfa } from "./workflows/login/mfaStep";
 export { resendLoginEmailCode } from "./workflows/login/resendEmailCode";
-export { userLogout, userLogoutOtherDevices } from "./workflows/logout";
+export { clearStaleAuthCookies, userLogout, userLogoutOtherDevices } from "./workflows/logout";
 export { addTwoFactorApp, removeUnverifiedTwoFactorApp, verifyTwoFactorAuthApp } from "./workflows/mfa/addApp";
 export { adminGetMfaApps } from "./workflows/mfa/adminGetMfaApps";
 export { adminRemoveMfaApp } from "./workflows/mfa/adminRemoveMfaApp";

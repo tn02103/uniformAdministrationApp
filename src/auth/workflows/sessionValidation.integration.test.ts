@@ -73,8 +73,8 @@ describe('genericSAValidator session validation (#509)', () => {
         return ironSession;
     };
 
-    const expectEndSessionRedirect = (promise: Promise<unknown>) =>
-        expect(promise).rejects.toMatchObject({ digest: expect.stringContaining('/api/auth/end-session') });
+    const expectLoginRedirect = (promise: Promise<unknown>) =>
+        expect(promise).rejects.toMatchObject({ digest: expect.stringContaining(';/de/login;') });
 
     beforeEach(async () => {
         await staticData.resetData();
@@ -96,7 +96,7 @@ describe('genericSAValidator session validation (#509)', () => {
 
             // the access token is still there (mocked destroy), the DB session is not
             useAccessToken(sessionA);
-            await expectEndSessionRedirect(genericSANoDataValidator(AuthRole.user));
+            await expectLoginRedirect(genericSANoDataValidator(AuthRole.user));
         });
 
         it('logout of other devices on B: the next action on A fails immediately', async () => {
@@ -104,7 +104,7 @@ describe('genericSAValidator session validation (#509)', () => {
             await userLogoutOtherDevices();
 
             useAccessToken(sessionA);
-            await expectEndSessionRedirect(genericSANoDataValidator(AuthRole.user));
+            await expectLoginRedirect(genericSANoDataValidator(AuthRole.user));
 
             // B keeps working
             useAccessToken(sessionB, staticData.ids.deviceIds[3]);
@@ -115,7 +115,7 @@ describe('genericSAValidator session validation (#509)', () => {
             await prisma.session.update({ where: { id: sessionA }, data: { valid: false } });
             useAccessToken(sessionA);
 
-            await expectEndSessionRedirect(genericSANoDataValidator(AuthRole.user));
+            await expectLoginRedirect(genericSANoDataValidator(AuthRole.user));
 
             const entry = await prisma.auditLog.findFirst({
                 where: { userId: user.id, action: 'SESSION_VALIDATION' },
@@ -125,23 +125,42 @@ describe('genericSAValidator session validation (#509)', () => {
             expect(entry?.details).toContain('revoked session');
         });
 
+        // Bug: the action redirected to /api/auth/end-session, the browser showed that URL and kept the cookies
+        it('deletes the access token of a revoked session', async () => {
+            await prisma.session.update({ where: { id: sessionA }, data: { valid: false } });
+            const ironSession = useAccessToken(sessionA);
+
+            await expectLoginRedirect(genericSANoDataValidator(AuthRole.user));
+            expect(ironSession.destroy).toHaveBeenCalledOnce();
+        });
+
+        it('redirects to the end-session route when the cookies are read-only (Server Component render)', async () => {
+            await prisma.session.update({ where: { id: sessionA }, data: { valid: false } });
+            const ironSession = useAccessToken(sessionA);
+            ironSession.destroy.mockImplementation(() => { throw new Error('Cookies can only be modified in a Server Action or Route Handler'); });
+
+            await expect(genericSANoDataValidator(AuthRole.user)).rejects.toMatchObject({
+                digest: expect.stringContaining(';/api/auth/end-session?locale=de;'),
+            });
+        });
+
         it('rejects an access token without a sessionId', async () => {
             const ironSession = useAccessToken(sessionA);
             ironSession.sessionId = undefined as unknown as string;
 
-            await expectEndSessionRedirect(genericSANoDataValidator(AuthRole.user));
+            await expectLoginRedirect(genericSANoDataValidator(AuthRole.user));
         });
 
         it('rejects a session of another user', async () => {
             useAccessToken(staticData.ids.sessionIds[0]); // session of userIds[0]
-            await expectEndSessionRedirect(genericSANoDataValidator(AuthRole.user));
+            await expectLoginRedirect(genericSANoDataValidator(AuthRole.user));
         });
 
         it('rejects requests of a deactivated user (lockout)', async () => {
             await prisma.user.update({ where: { id: user.id }, data: { active: false } });
             useAccessToken(sessionA);
 
-            await expectEndSessionRedirect(genericSANoDataValidator(AuthRole.user));
+            await expectLoginRedirect(genericSANoDataValidator(AuthRole.user));
         });
     });
 

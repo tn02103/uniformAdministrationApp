@@ -42,6 +42,24 @@ export const userLogout = async () => {
 };
 
 /**
+ * Deletes the auth cookies of a session that has already ended (stale cookie), so the server action that noticed it can
+ * redirect straight to the login page.
+ *
+ * @returns false if the cookies cannot be changed: only server actions and route handlers can do that, not the rendering
+ *   of a Server Component. The caller then redirects to `/api/auth/end-session`.
+ */
+export const clearStaleAuthCookies = async (): Promise<boolean> => {
+    try {
+        await AccessTokens.destroy();
+        const { cookieList } = await getRequestContext();
+        RefreshTokens.clearCookie(cookieList);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+/**
  * Logs the current user out on all other devices.
  *
  * Ends every session of the user except the current one and revokes their

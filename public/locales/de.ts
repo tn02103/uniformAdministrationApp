@@ -235,7 +235,13 @@ export default {
                     },
                 },
                 auth: {
-                    "2fa.appNameNotUnique": "Der Name wird bereits von einer ihrer anderen 2FA Apps benutzt",
+                    "2fa": {
+                        appNameNotUnique: "Der Name wird bereits von einer ihrer anderen 2FA Apps benutzt",
+                        appNotFound: "Diese TOTP-App wurde nicht gefunden. Bitte fügen Sie sie erneut hinzu.",
+                        appAlreadyVerified: "Diese TOTP-App wurde bereits bestätigt.",
+                        verificationExpired: "Die Einrichtung ist abgelaufen. Bitte fügen Sie die TOTP-App erneut hinzu.",
+                        codeInvalid: "Der Code ist falsch.",
+                    },
                     invalidCurrentPassword: "Das aktuelle Passwort ist falsch.",
                     stepUp: {
                         totpInvalid: "Der Code ist falsch oder wurde bereits verwendet.",
@@ -1282,6 +1288,22 @@ export default {
                 noApps: "Keine TOTP-Apps konfiguriert",
                 addNew: "TOTP-App hinzufügen",
             },
+            addApp: {
+                header: "TOTP-App hinzufügen",
+                success: "TOTP-App erfolgreich hinzugefügt",
+                name: {
+                    message: "Geben Sie einen Namen ein, an dem Sie die App erkennen:",
+                    label: "Name der App",
+                },
+                scan: {
+                    message: "Scannen Sie den QR-Code mit Ihrer Authenticator-App (z.B. Google Authenticator, Authy):",
+                },
+                verify: {
+                    message: "Geben Sie zur Bestätigung den Code ein, den Ihre Authenticator-App anzeigt:",
+                    label: "Code",
+                    confirm: "Bestätigen",
+                },
+            },
             defaultMethod: {
                 title: "Standardmethode",
                 email: "E-Mail",
@@ -1290,6 +1312,8 @@ export default {
             errors: {
                 toggleFailed: "Zwei-Faktor-Authentifizierung konnte nicht aktualisiert werden",
                 removeFailed: "TOTP-App konnte nicht entfernt werden",
+                addFailed: "TOTP-App konnte nicht hinzugefügt werden. Bitte versuchen Sie es erneut.",
+                cancelFailed: "Die unbestätigte TOTP-App konnte nicht entfernt werden. Bitte prüfen Sie Ihre TOTP-Apps.",
                 defaultMethodFailed: "Standardmethode konnte nicht aktualisiert werden",
             },
         },

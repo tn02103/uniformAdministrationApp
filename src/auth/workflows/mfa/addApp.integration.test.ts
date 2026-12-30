@@ -66,7 +66,7 @@ describe("add a TOTP app", () => {
     it("rejects a wrong code and changes nothing", async () => {
         const { appId } = await addApp("Phone");
         const wrong = (await currentCode(appId)).replace(/./g, d => String((Number(d) + 5) % 10));
-        await expect(verifyTwoFactorAuthApp({ appId, token: wrong })).resolves.toEqual({ success: false, error: "Invalid token" });
+        await expect(verifyTwoFactorAuthApp({ appId, token: wrong })).resolves.toEqual({ success: false, error: "custom.auth.2fa.codeInvalid" });
         expect((await loadApp(appId))!.verifiedAt).toBeNull();
         await expect(prisma.user.findUnique({ where: { id: userId } })).resolves.toMatchObject({ twoFAEnabled: false });
     });
@@ -75,9 +75,9 @@ describe("add a TOTP app", () => {
         const { appId } = await addApp("Phone");
         const token = await currentCode(appId);
         await prisma.twoFactorApp.update({ where: { id: appId }, data: { createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) } });
-        await expect(verifyTwoFactorAuthApp({ appId, token })).resolves.toMatchObject({ success: false, error: expect.stringContaining("expired") });
+        await expect(verifyTwoFactorAuthApp({ appId, token })).resolves.toEqual({ success: false, error: "custom.auth.2fa.verificationExpired" });
         await prisma.twoFactorApp.update({ where: { id: appId }, data: { verifiedAt: new Date() } });
-        await expect(verifyTwoFactorAuthApp({ appId, token })).resolves.toEqual({ success: false, error: "App already verified" });
+        await expect(verifyTwoFactorAuthApp({ appId, token })).resolves.toEqual({ success: false, error: "custom.auth.2fa.appAlreadyVerified" });
     });
 
     it("removes only an unverified app", async () => {

@@ -5,6 +5,7 @@ import { randomUUID } from "crypto";
 import { sealData } from "iron-session";
 import { BrowserContext, expect, Page } from "playwright/test";
 import { LoginPage } from "../../_playwrightConfig/pages/login.page";
+import { MfaSectionComponent } from "../../_playwrightConfig/pages/profile/MfaSection.component";
 import { adminTest, dataFixture as unauthenticatedTest } from "../../_playwrightConfig/setup";
 
 const COOKIE_NAME = process.env.IRON_SESSION_COOKIE_NAME as string;
@@ -81,5 +82,26 @@ adminTest.describe("Invalidated DB session (#767)", () => {
 
         await page.goto("/de/app/cadet");
         await expectSessionEndedOnLoginPage(page);
+    });
+
+    // Bug: the server action redirected the open page to /api/auth/end-session and the cookies stayed in the browser
+    adminTest("an open page ends on the login page with its next server action", async ({ page, staticData }) => {
+        await page.goto("/de/app/profile");
+        const mfaSection = new MfaSectionComponent(page);
+        await mfaSection.btn_addApp.click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("textbox").fill("Revoked");
+
+        const visitedUrls: string[] = [];
+        page.on("framenavigated", (frame) => visitedUrls.push(frame.url()));
+        // same as the logout by an admin: all sessions ended, all refresh tokens revoked
+        const where = { user: { organisationId: staticData.organisationId } };
+        await prisma.refreshToken.updateMany({ where, data: { status: "revoked" } });
+        await prisma.session.updateMany({ where, data: { valid: false } });
+        // a background request of the page may notice the ended session first: then the dialog is already gone
+        await dialog.locator("button[type=submit]").click({ timeout: 5000 }).catch(() => undefined);
+
+        await expectSessionEndedOnLoginPage(page);
+        expect(visitedUrls.filter(url => url.includes("/api/auth/end-session"))).toEqual([]);
     });
 });

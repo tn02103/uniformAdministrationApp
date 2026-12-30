@@ -1,9 +1,10 @@
 
-import { getClientInfo, getStepUpMethod, LogDebugLevel, IronSessionUser, getIronSession, AuditLogs } from "@/auth";
+import { clearStaleAuthCookies, getClientInfo, getStepUpMethod, LogDebugLevel, IronSessionUser, getIronSession, AuditLogs } from "@/auth";
 import { PasswordChangeRequiredException, UnauthorizedException } from "@/errors/CustomException";
 import { StepUpRequiredException } from "@/errors/StepUpRequiredException";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
+import { getCurrentLocale } from "@/lib/locales/config";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
@@ -148,8 +149,8 @@ export const genericSANoDataValidator = async (requiredRole: AuthRole, options?:
  * Validates the caller of a server action:
  * - an access token (iron-session) with user and session id exists, otherwise redirect to /login
  * - the DB session is still valid and the user active (#509): logout, logout-all, device removal and lockout
- *   take effect immediately instead of when the access token expires. Otherwise: INFO audit entry and
- *   redirect to /api/auth/end-session (clears the cookies, then /login)
+ *   take effect immediately instead of when the access token expires. Otherwise: INFO audit entry, the cookies are
+ *   deleted and the user is redirected to /login (see redirectEndedSession)
  * - `changePasswordOnLogin` (read from the DB, not the cookie) blocks every action that does not opt in
  *   with `allowWhenPasswordChangeRequired`: throws PasswordChangeRequiredException
  * - the user has the required role, otherwise throws UnauthorizedException
@@ -158,7 +159,7 @@ export const genericSANoDataValidator = async (requiredRole: AuthRole, options?:
 const validateCaller = async (requiredRole: AuthRole, options?: SAValidatorOptions): Promise<IronSessionUser> => {
     const { user, sessionId, deviceId } = await getIronSession();
     if (!user) {
-        return redirect('/login');
+        return redirect(`/${await getRequestLocale()}/login`);
     }
 
     const sessionState = sessionId ? await getSessionState(sessionId, user.id) : null;
@@ -174,7 +175,7 @@ const validateCaller = async (requiredRole: AuthRole, options?: SAValidatorOptio
             success: false,
             details: `Request with a revoked session (sessionId: ${sessionId ?? "none"})`,
         });
-        return redirect('/api/auth/end-session');
+        return redirectEndedSession();
     }
 
     if (sessionState.changePasswordOnLogin && !options?.allowWhenPasswordChangeRequired) {
@@ -190,6 +191,33 @@ const validateCaller = async (requiredRole: AuthRole, options?: SAValidatorOptio
     }
 
     return user;
+}
+
+/**
+ * Sends the user of an ended session to the login page.
+ *
+ * A server action deletes the cookies itself. It must not redirect to /api/auth/end-session: Next.js fetches the target
+ * of an action redirect on the server, so the browser would show that URL and never receive the deleted cookies.
+ * While a Server Component renders, cookies are read-only: there the browser follows the redirect of the route.
+ */
+const redirectEndedSession = async (): Promise<never> => {
+    const locale = await getRequestLocale();
+    if (await clearStaleAuthCookies()) {
+        return redirect(`/${locale}/login`);
+    }
+    return redirect(`/api/auth/end-session?locale=${locale}`);
+}
+
+/**
+ * Locale for redirects. An action redirect needs the full path: the browser shows it unchanged, even if the proxy adds
+ * the locale on the server. Requests without a locale (API routes) use the default.
+ */
+const getRequestLocale = async (): Promise<string> => {
+    try {
+        return await getCurrentLocale();
+    } catch {
+        return "de";
+    }
 }
 
 /**
