@@ -110,20 +110,20 @@ export const verifyTwoFactorAuthApp = async (props: VerifyPropType): VerifyRetur
     const dbApp = await TwoFactorApps.findWithSecret(tx, appId, userId, organisationId);
     if (!dbApp) {
         void logAudit(false, `2FA app not found (${appId})`, LogDebugLevel.WARNING);
-        return { success: false, error: 'Unknown 2FA app' };
+        return { success: false, error: "custom.auth.2fa.appNotFound" };
     }
     if (dbApp.verifiedAt) {
         void logAudit(false, `2FA app already verified (${appId})`, LogDebugLevel.INFO);
-        return { success: false, error: 'App already verified' };
+        return { success: false, error: "custom.auth.2fa.appAlreadyVerified" };
     }
     if (dayjs(dbApp.createdAt).isBefore(dayjs().subtract(1, 'hour'))) {
         void logAudit(false, `2FA app verification expired (${appId})`, LogDebugLevel.INFO);
-        return { success: false, error: 'App verification expired. Please create a new one.' };
+        return { success: false, error: "custom.auth.2fa.verificationExpired" };
     }
 
     if (!TwoFactorApps.isTotpCodeValid(dbApp.secret, token)) {
         void logAudit(false, 'Invalid TOTP token provided', LogDebugLevel.WARNING);
-        return { success: false, error: 'Invalid token' };
+        return { success: false, error: "custom.auth.2fa.codeInvalid" };
     }
 
     await TwoFactorApps.markVerified(tx, dbApp.id);

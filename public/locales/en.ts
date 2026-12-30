@@ -237,6 +237,10 @@ export default {
                 auth: {
                     "2fa": {
                         appNameNotUnique: "The name is already used by one of your other 2FA apps",
+                        appNotFound: "This TOTP app was not found. Please add it again.",
+                        appAlreadyVerified: "This TOTP app is already verified.",
+                        verificationExpired: "The setup has expired. Please add the TOTP app again.",
+                        codeInvalid: "The code is incorrect.",
                     },
                     invalidCurrentPassword: "The current password is incorrect.",
                     stepUp: {
@@ -1283,6 +1287,22 @@ export default {
                 noApps: "No TOTP apps configured",
                 addNew: "Add TOTP App",
             },
+            addApp: {
+                header: "Add TOTP App",
+                success: "TOTP app added successfully",
+                name: {
+                    message: "Enter a name to identify the app:",
+                    label: "App name",
+                },
+                scan: {
+                    message: "Scan the QR code with your authenticator app (e.g. Google Authenticator, Authy):",
+                },
+                verify: {
+                    message: "Enter the code shown by your authenticator app to verify the setup:",
+                    label: "Code",
+                    confirm: "Verify",
+                },
+            },
             defaultMethod: {
                 title: "Default method",
                 email: "E-Mail",
@@ -1291,6 +1311,8 @@ export default {
             errors: {
                 toggleFailed: "Failed to update two-factor authentication",
                 removeFailed: "Failed to remove TOTP app",
+                addFailed: "Failed to add TOTP app. Please try again.",
+                cancelFailed: "Failed to remove the unverified TOTP app. Please check your TOTP apps.",
                 defaultMethodFailed: "Failed to update default method",
             },
         },

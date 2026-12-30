@@ -21,7 +21,7 @@ describe("AddTwoFactorAppModal", () => {
     });
 
     // Bug: before the app was created, cancelling did nothing and the dialog could not be closed
-    it.each(["Cancel", "Close"])("closes in the name step with '%s' without calling the server", async (button) => {
+    it.each(["common.actions.cancel", "Close"])("closes in the name step with '%s' without calling the server", async (button) => {
         render(<AddTwoFactorAppModal onClose={onClose} />);
 
         await user.click(screen.getByRole("button", { name: button }));
@@ -33,10 +33,10 @@ describe("AddTwoFactorAppModal", () => {
     it("removes the unverified app when cancelling after the name step", async () => {
         render(<AddTwoFactorAppModal onClose={onClose} />);
         await user.type(screen.getByRole("textbox"), "My App");
-        await user.click(screen.getByRole("button", { name: "Next" }));
-        await screen.findByText(/Scan the QR code/);
+        await user.click(screen.getByRole("button", { name: "common.actions.nextStep" }));
+        await screen.findByText("profile.twoFactor.addApp.scan.message");
 
-        await user.click(screen.getByRole("button", { name: "Cancel" }));
+        await user.click(screen.getByRole("button", { name: "common.actions.cancel" }));
 
         await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
         expect(removeUnverifiedTwoFactorApp).toHaveBeenCalledWith({ appId: "app-1" });
