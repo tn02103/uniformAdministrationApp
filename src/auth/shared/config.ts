@@ -67,4 +67,8 @@ export const AuthConfig = {
             minRemainingMinutes: 120,
         },
     },
+    /** Step-up re-authentication before sensitive actions (#824): how long one confirmation is valid */
+    stepUp: {
+        validMinutes: 15,
+    },
 };

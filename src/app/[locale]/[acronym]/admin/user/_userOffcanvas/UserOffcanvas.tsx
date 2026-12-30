@@ -1,5 +1,6 @@
 "use client"
 
+import { useStepUp } from "@/components/authentication/StepUpProvider";
 import { LabelIconButton } from "@/components/Buttons/LabelIconButton";
 import { Form } from "@/components/fields/Form";
 import { InputFormField } from "@/components/fields/InputFormField";
@@ -10,6 +11,7 @@ import { adminLogoutUserEverywhere, adminTriggerPasswordReset, createUser, delet
 import { AuthRole } from "@/lib/AuthRoles";
 import { useI18n } from "@/lib/locales/client";
 import { SAFormHandler } from "@/lib/SAFormHandler";
+import { isStepUpCancelled } from "@/lib/stepUpCancelled";
 import { User } from "@/types/userTypes";
 import { UserFormInput, UserFormSchema } from "@/zod/user";
 import { faCopy } from "@fortawesome/free-solid-svg-icons";
@@ -81,6 +83,7 @@ export const UserOffcanvas = ({
 }: Props) => {
     const t = useI18n();
     const modal = useModal();
+    const withStepUp = useStepUp();
     const isNewUser = user === null;
     const form = useForm<UserFormInput>({
         resolver: zodResolver(UserFormSchema),
@@ -112,7 +115,7 @@ export const UserOffcanvas = ({
         }
 
         await SAFormHandler(
-            updateUser({ ...data, id: user!.id }),
+            withStepUp(() => updateUser({ ...data, id: user!.id })),
             form.setError,
             (data) => {
                 setEditable(false);
@@ -125,7 +128,7 @@ export const UserOffcanvas = ({
 
     const handleCreate = async (data: UserFormInput, form: UseFormReturn<UserFormInput>) => {
         await SAFormHandler(
-            createUser(data),
+            withStepUp(() => createUser(data)),
             form.setError,
             (result) => {
                 setEditable(false);
@@ -183,9 +186,10 @@ export const UserOffcanvas = ({
             primaryOption: t('common.actions.reset'),
             primaryFunction: async () => {
                 try {
-                    const result = await adminTriggerPasswordReset({ id: user.id });
+                    const result = await withStepUp(() => adminTriggerPasswordReset({ id: user.id }));
                     showTempPasswordModal(result.tempPassword);
-                } catch {
+                } catch (error) {
+                    if (isStepUpCancelled(error)) return;
                     modal?.simpleErrorModal({
                         header: t('admin.user.error.passwordReset'),
                         message: t('admin.user.error.passwordReset'),
@@ -193,7 +197,7 @@ export const UserOffcanvas = ({
                 }
             },
         });
-    }, [isNewUser, user, modal, t, showTempPasswordModal]);
+    }, [isNewUser, user, modal, t, showTempPasswordModal, withStepUp]);
 
     const handleLogoutEverywhere = useCallback(() => {
         if (isNewUser || !user) return;
@@ -227,7 +231,7 @@ export const UserOffcanvas = ({
                 option: t('common.actions.delete'),
                 function: async () => {
                     await SAFormHandler(
-                        deleteUser({ id: user.id }),
+                        withStepUp(() => deleteUser({ id: user.id })),
                         null,
                         () => {
                             setSelectedUserId(null);

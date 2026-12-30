@@ -2,6 +2,7 @@ import type { DbTransactionClient } from "@/lib/db";
 import { sendNewLoginEmail } from "@/lib/email/newLoginEmail";
 import { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { LogDebugLevel } from "../../shared/LogDebugLevel.enum";
+import { calculateElevatedTill } from "../stepUp";
 import { toLogData, UserLoginData } from "./loginHelpers";
 import { AccessTokens, AuditLogs, Db, Devices, RefreshTokens, Sessions, Users } from "../../data";
 
@@ -29,6 +30,8 @@ export const completeLogin = async ({ userLoginData, cookieList, mfaMethod, inTr
     const absoluteEOL = Sessions.calculateAbsoluteEOL({ mfaUsed, role: user.role, now });
     const refreshTokenEOL = RefreshTokens.calculateEOL({ mfaUsed, absoluteEOL }, now);
     const isNewDevice = !knownAccount;
+    // a login with a TOTP app counts as a step-up confirmation, password only or an email code does not (#824)
+    const elevatedSessionTill = mfaMethod === "totp" ? calculateElevatedTill(now) : null;
 
     const { account, sessionId, refreshToken } = await Db.transaction(async (tx) => {
         await inTransaction?.(tx);
@@ -42,7 +45,7 @@ export const completeLogin = async ({ userLoginData, cookieList, mfaMethod, inTr
 
         // every login creates a new session: earlier sessions of the same device (browser + user) are ended
         await Sessions.end(tx, { userId: user.id, deviceId }, "NEW_LOGIN");
-        const { id: sessionId } = await Sessions.create(tx, { userId: user.id, deviceId, mfaUsed, absoluteEOL, userAgent: agent, ipAddress, now });
+        const { id: sessionId } = await Sessions.create(tx, { userId: user.id, deviceId, mfaUsed, absoluteEOL, userAgent: agent, ipAddress, now, elevatedSessionTill });
         const refreshToken = await RefreshTokens.create(tx, { userId: user.id, deviceId, sessionId, ipAddress, endOfLife: refreshTokenEOL });
         return { account, sessionId, refreshToken };
     }, { timeout: 10000 });

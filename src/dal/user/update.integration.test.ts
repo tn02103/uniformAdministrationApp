@@ -106,6 +106,32 @@ describe("<User> updateUser", () => {
         }));
     });
 
+    it("should store the email lowercased and reject a duplicate that differs only in case", async () => {
+        const id = staticData.ids.userIds[3];
+        const input = { id, username: "test1", name: "Test Nutzer", role: AuthRole.user, active: true };
+
+        // own email in another spelling is no conflict
+        const own = await runServerActionTest(updateUser({ ...input, email: "TEST1@Test.com" }));
+        expect(own.success).toBe(true);
+        expect((await prisma.user.findUnique({ where: { id } }))?.email).toBe("test1@test.com");
+
+        const duplicate = await runServerActionTest(updateUser({ ...input, email: "Test4@TEST.com" }));
+        expect(duplicate.success).toBe(false);
+        expect(duplicate.result).toEqual({ error: { message: "user.email.duplication", formElement: "email" } });
+    });
+
+    it("should return the form error when parallel updates use the same email", async () => {
+        const update = (index: number, username: string) => runServerActionTest(updateUser({
+            id: staticData.ids.userIds[index], username, email: "same@example.com", name: "Same", role: AuthRole.user, active: true,
+        }));
+        const results = await Promise.all([update(3, "test1"), update(4, "test5")]);
+
+        expect(results.filter(r => r.success)).toHaveLength(1);
+        expect(results.find(r => !r.success)?.result).toEqual({
+            error: { message: "user.email.duplication", formElement: "email" },
+        });
+    });
+
     describe("self-role-change guard", () => {
         beforeEach(() => {
             global.__USERID__ = staticData.ids.userIds[0];

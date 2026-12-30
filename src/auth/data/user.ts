@@ -6,8 +6,17 @@ export const LOCKOUT_THRESHOLD = 10;
 
 const SALT_ROUNDS = 12;
 
+/**
+ * Hash of a random, discarded value with the cost factor of the real hashes (SALT_ROUNDS): change both together.
+ * Compared when there is no user to check, so the response time does not reveal which users exist.
+ */
+export const DUMMY_PASSWORD_HASH = "$2b$12$zlmxfV9XpLNXMQFLFhpgje8GIV1a1t3sKvPqX1lAdmIIeCF8c9zP.";
+
 // ########## READ ##########
-/** The organisation and the user with this email or username, as the password step needs them. Inactive users included. */
+/**
+ * The organisation and the user with this email or username, as the password step needs them. Inactive users included.
+ * @param identifier trimmed and lowercased (LoginPasswordFormSchema)
+ */
 export const findForLogin = (organisationId: string, identifier: string) =>
     prisma.$transaction([
         prisma.organisation.findFirst({
@@ -21,6 +30,7 @@ export const findForLogin = (organisationId: string, identifier: string) =>
         }),
     ]);
 
+/** @param email trimmed and lowercased (ForgotPasswordSchema) */
 export const findActiveByEmail = (organisationId: string, email: string) =>
     prisma.user.findFirst({
         where: { email, organisationId, recDelete: null, active: true },

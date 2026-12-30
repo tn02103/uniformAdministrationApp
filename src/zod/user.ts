@@ -16,7 +16,8 @@ export const nameSchema = z.string()
 
 export const UserFormSchema = z.object({
     username: userNameSchema,
-    email: z.string().email().max(100),
+    /** Stored lowercased: the login and the password reset look it up lowercased */
+    email: z.string().trim().toLowerCase().email().max(100),
     name: nameSchema,
     role: z.nativeEnum(AuthRole),
     active: z.boolean(),

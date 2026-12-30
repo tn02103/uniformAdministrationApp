@@ -26,6 +26,7 @@ export { requestPasswordReset } from "./workflows/password/requestReset";
 export { validatePasswordResetToken } from "./workflows/password/validateResetToken";
 export { getOwnProfileData } from "./workflows/profile";
 export { refreshAccessToken } from "./workflows/refresh/refreshAccessToken";
+export { getStepUpMethod, userConfirmStepUp } from "./workflows/stepUp";
 export { getValidSessionUser } from "./workflows/validateSession";
 
 // ----- data (only what other server code needs) -----

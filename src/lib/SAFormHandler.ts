@@ -1,5 +1,6 @@
 import { FieldValues, Path, UseFormSetError } from "react-hook-form";
 import { toast } from "react-toastify";
+import { isStepUpCancelled } from "./stepUpCancelled";
 
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -77,6 +78,8 @@ export async function SAFormHandler<T, FormType extends FieldValues>(
             }
         }
     }).catch((error) => {
+        // the user cancelled the step-up dialog (#824): nothing happened, the form stays as it is
+        if (isStepUpCancelled(error)) return;
         if (unhandledErrorCallback) {
             if (typeof unhandledErrorCallback === "string") {
                 toast.error(unhandledErrorCallback);

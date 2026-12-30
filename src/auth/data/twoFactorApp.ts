@@ -65,6 +65,19 @@ export const findLatestVerifiedId = async (tx: DbTransactionClient, userId: stri
     return app?.id ?? null;
 }
 
+/** Ids of all verified TOTP apps of the user. */
+export const findVerifiedIds = async (userId: string, organisationId: string): Promise<string[]> => {
+    const apps = await prisma.twoFactorApp.findMany({
+        where: {
+            userId,
+            user: { organisationId },
+            verifiedAt: { not: null },
+        },
+        select: { id: true },
+    });
+    return apps.map(app => app.id);
+}
+
 // ########## CODE ##########
 /** Checks a code of an app that is being set up. Does not know about replays: only for the setup. */
 export const isTotpCodeValid = (secret: string, code: string): boolean =>
@@ -76,8 +89,8 @@ export type LoginTotpResult =
     | { valid: false; reason: "appNotFound" | "appNotVerified" | "wrongCode" | "stepAlreadyUsed" };
 
 /**
- * Checks a TOTP code for a login. Read-only: the caller has to store the step with `storeUsedTotpStep`
- * in the login transaction, so a step is accepted only once.
+ * Checks a TOTP code for a login or a step-up. Read-only: the caller has to store the step with `storeUsedTotpStep`
+ * in its transaction, so a step is accepted only once.
  *
  * - the app must belong to the user (and the user's organisation) and must be verified
  * - the code must match a time step t = currentStep + delta (|delta| <= window) with t > app.lastUsedStep
@@ -118,7 +131,7 @@ export const verifyLoginTotp = async (organisationId: string, userId: string, ap
 
 /**
  * Stores the time step of an accepted code.
- * @returns false if this or a later step is already stored (the same code was used in parallel): roll back the login
+ * @returns false if this or a later step is already stored (the same code was used in parallel): the code must be refused
  */
 export const storeUsedTotpStep = async (tx: DbTransactionClient, appId: string, userId: string, step: number): Promise<boolean> => {
     const stored = await tx.twoFactorApp.updateMany({

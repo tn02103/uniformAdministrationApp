@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { expect } from "playwright/test";
 import { SettingsPage } from "../../_playwrightConfig/pages/admin/settings/settings.page";
-import { adminTest, managerTest } from "../../_playwrightConfig/setup";
+import { adminTest, confirmStepUp, managerTest } from "../../_playwrightConfig/setup";
 
 type Fixture = {
     settingsPage: SettingsPage;
@@ -407,7 +407,8 @@ test.describe('Resignation Process Template section', () => {
 
 // ─── Two-Factor Authentication Config ────────────────────────────────────────
 test.describe('Two-Factor Authentication Config section', () => {
-    test.beforeEach(async ({ settingsPage }) => {
+    test.beforeEach(async ({ settingsPage, staticData }) => {
+        await confirmStepUp(staticData.ids.userIds[0]);
         await settingsPage.goto();
     });
 

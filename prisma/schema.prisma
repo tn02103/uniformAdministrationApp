@@ -156,6 +156,7 @@ model User {
   loginChallenges       LoginChallenge[]
 
   @@unique([username, organisationId])
+  @@unique([email, organisationId])
   @@index([organisationId])
   @@map("user")
   @@schema("authentication")

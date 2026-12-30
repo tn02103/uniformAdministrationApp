@@ -32,6 +32,7 @@ const verifyPassword = async (userLoginData: UserLoginData, password: string): P
     const { user } = userLoginData;
     const logData = toLogData(userLoginData);
     if (user.recDelete) {
+        await compare(password, Users.DUMMY_PASSWORD_HASH); // answered like an unknown user, so it has to take as long
         throw new AuthenticationException("User has been deleted", "AuthenticationFailed", LogDebugLevel.WARNING, logData);
     }
 
@@ -121,7 +122,7 @@ export const userLogin = async (props: LoginPasswordFormType): Promise<LoginRetu
         throw new AuthenticationException("Props could not be passed via zod schema", "UnknownError", LogDebugLevel.CRITICAL, logData);
     }
 
-    const identifierValid = z.union([emailSchema, userNameSchema]).safeParse(props.identifier).success;
+    const identifierValid = z.union([emailSchema, userNameSchema]).safeParse(parsed.data.identifier).success;
     if (!identifierValid) {
         await Limits.LoginIp.consume(ipAddress, "invalidInput", agent);
         throw new AuthenticationException("Identifier did not match email or username schema", "AuthenticationFailed", LogDebugLevel.INFO, logData);
@@ -131,6 +132,9 @@ export const userLogin = async (props: LoginPasswordFormType): Promise<LoginRetu
     const [organisation, user] = await Users.findForLogin(formData.organisationId, formData.identifier);
 
     // ############# PRE AUTHENTICATION CHECKS #############
+    if (!organisation || !user) {
+        await compare(formData.password, Users.DUMMY_PASSWORD_HASH); // takes as long as the check of an existing user
+    }
     if (!organisation) {
         await Limits.LoginIp.consume(ipAddress, "unknownOrganisation", agent);
         throw new AuthenticationException(`Failed login attempt: Organisation with id ${formData.organisationId} not found`, "AuthenticationFailed", LogDebugLevel.WARNING, logData);
@@ -139,7 +143,8 @@ export const userLogin = async (props: LoginPasswordFormType): Promise<LoginRetu
     logData.organisationId = organisation.id;
     if (!user) {
         await Limits.LoginIp.consume(ipAddress, "failedAttempt", agent);
-        throw new AuthenticationException(`Failed login attempt: User with identifier ${formData.identifier} not found`, "AuthenticationFailed", LogDebugLevel.INFO, logData);
+        // Never log the typed identifier: people type their password into this field by mistake
+        throw new AuthenticationException("Failed login attempt: User not found", "AuthenticationFailed", LogDebugLevel.INFO, logData);
     }
 
     // Read-only: an unknown device is only created once the whole login succeeded

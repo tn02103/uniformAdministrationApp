@@ -13,6 +13,8 @@ import { removeAppAndReassignDefault } from "./removeAppAndReassignDefault";
  * automatically reassigned to the most recently verified remaining app, or
  * reset to `"email"` if none remain.
  *
+ * Needs a step-up confirmation (#824).
+ *
  * @param data - `{ appId: string }` — UUID of the TOTP app to remove.
  * @returns `{ success: true }` on success.
  * @throws {Error} If the app is not found or does not belong to the current user.
@@ -22,6 +24,8 @@ export const removeMfaApp = async (data: RemoveMfaAppInput) =>
         AuthRole.user,
         data,
         removeMfaAppSchema,
+        undefined,
+        { requireStepUp: true },
     ).then(async ([user, { appId }]) => {
         const { logData } = await getClientInfo();
 

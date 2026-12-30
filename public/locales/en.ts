@@ -195,10 +195,10 @@ export default {
             user: {
                 username: {
                     pattern: "The username may not contain special or blank characters",
-                    duplicate: "The username is already used by a different user",
+                    duplication: "The username is already used by a different user",
                 },
                 email: {
-                    duplicate: "The email address is already used by a different user",
+                    duplication: "The email address is already used by a different user",
                 },
                 name: {
                     pattern: "The name may not contain special characters or numbers",
@@ -237,6 +237,11 @@ export default {
                 auth: {
                     "2fa.appNameNotUnique": "The name is already used by one of your other 2FA apps",
                     invalidCurrentPassword: "The current password is incorrect.",
+                    stepUp: {
+                        totpInvalid: "The code is wrong or was already used.",
+                        passwordInvalid: "The password is incorrect.",
+                        tooManyRequests: "Too many attempts. Please try again in 15 minutes.",
+                    },
                     password: {
                         mismatch: "The passwords do not match",
                     },
@@ -1083,6 +1088,19 @@ export default {
         "admin.settings": "Settings - Uniformadmin"
     },
     modals: {
+        stepUp: {
+            header: "Confirm your identity",
+            confirm: "Confirm",
+            error: "The confirmation failed. Please try again.",
+            totp: {
+                message: "Enter the current code from your authenticator app to continue. You will not be asked again for 15 minutes.",
+                label: "Code",
+            },
+            password: {
+                message: "Enter your password to continue. You will not be asked again for 15 minutes.",
+                label: "Password",
+            },
+        },
         ariaLabel: {
             message: "Message",
             danger: "Danger message",

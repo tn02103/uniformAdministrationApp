@@ -19,6 +19,7 @@ export enum ExceptionType {
     InUseException,
     OverCapacityException,
     PasswordChangeRequiredException,
+    StepUpRequiredException,
 }
 
 export class UnauthorizedException extends CustomException {

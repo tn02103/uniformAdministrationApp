@@ -40,6 +40,7 @@ export const requestPasswordReset = async (data: ForgotPasswordType) => {
     // request gets the same response as a successful one, so it reveals nothing.
     const emailLimit = await Limits.PasswordResetEmail.consume(organisationId, email);
     if (!emailLimit.allowed) {
+        // The address is not logged, here and below: it may not belong to a user
         if (emailLimit.firstHit) {
             await AuditLogs.logSecurityEntry({
                 ...logData,
@@ -47,7 +48,7 @@ export const requestPasswordReset = async (data: ForgotPasswordType) => {
                 success: false,
                 debugLevel: LogDebugLevel.WARNING,
                 organisationId,
-                details: `Password reset email limit reached for ${email}; further requests are ignored until the window ends`,
+                details: "Password reset email limit of one address reached; further requests are ignored until the window ends",
             });
         }
         return { success: true };
@@ -63,7 +64,7 @@ export const requestPasswordReset = async (data: ForgotPasswordType) => {
             debugLevel: LogDebugLevel.WARNING,
             ...logData,
             organisationId,
-            details: `Password reset requested for unknown email: ${email}`,
+            details: "Password reset requested for an unknown email",
         });
         return { success: true };
     }

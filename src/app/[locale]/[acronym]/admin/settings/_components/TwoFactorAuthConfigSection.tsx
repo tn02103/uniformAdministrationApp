@@ -1,9 +1,11 @@
 "use client";
 
+import { useStepUp } from "@/components/authentication/StepUpProvider";
 import { Form } from "@/components/fields/Form";
 import { RadioGroupFormField } from "@/components/fields/RadioGroupFormField";
 import { updateOrganisationMfaConfig } from "@/dal";
 import { useI18n } from "@/lib/locales/client";
+import { isStepUpCancelled } from "@/lib/stepUpCancelled";
 import { UpdateMfaConfigInput, updateMfaConfigSchema } from "@/zod/organisation";
 import { useRouter } from "next/navigation";
 import { Button } from "react-bootstrap";
@@ -22,6 +24,7 @@ type Props = {
 export const TwoFactorAuthConfigSection = ({ initialConfig }: Props) => {
     const t = useI18n();
     const router = useRouter();
+    const withStepUp = useStepUp();
 
     const options = [
         {
@@ -42,11 +45,12 @@ export const TwoFactorAuthConfigSection = ({ initialConfig }: Props) => {
     ];
 
     const handleSubmit = async (data: UpdateMfaConfigInput, form: UseFormReturn<UpdateMfaConfigInput>) => {
-        await updateOrganisationMfaConfig(data).then((result) => {
+        await withStepUp(() => updateOrganisationMfaConfig(data)).then((result) => {
             toast.success(t("admin.settings.twoFactorAuth.success"));
             form.reset(result);
             router.refresh();
-        }).catch(() => {
+        }).catch((error) => {
+            if (isStepUpCancelled(error)) return;
             toast.error(t("admin.settings.twoFactorAuth.error"));
         });
     };

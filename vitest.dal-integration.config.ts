@@ -34,10 +34,9 @@ export default defineProject({
             // Stub JSX email modules — must be before the generic @/ alias, otherwise
             // @/lib/email/emailToken gets resolved to src/lib/email/emailToken first
             // and the more specific stubs never match.
-            // next-international/server loads the real server-only package (vi.mock does not reach node_modules).
-            // Every action loads it through "@/auth" (requestReset).
-            { find: /^@\/lib\/locales\/config$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/localeStubs.ts') },
             { find: /^@\/lib\/email\/emailToken$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
+            // next-international loads the real `server-only`, which throws outside of Next.js
+            { find: /^@\/lib\/locales\/config$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/localeStubs.ts') },
             { find: /^@\/lib\/email\/refreshTokenReuseConfirmed$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/userBlockedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
             { find: /^@\/lib\/email\/passwordCompromisedEmail$/, replacement: path.resolve(import.meta.dirname, 'vitest/helpers/emailStubs.ts') },
