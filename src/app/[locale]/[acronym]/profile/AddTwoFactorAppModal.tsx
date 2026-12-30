@@ -41,14 +41,17 @@ export const AddTwoFactorAppModal = ({ onClose }: AddTwoFactorAppModalProps) => 
         );
     }
     const handleCancel = () => {
-        if (data) {
-            removeUnverifiedTwoFactorApp({
-                appId: data.appId
-            }).then(() => onClose()).catch(() => {
-                toast.error("An error occurred while removing the unverified app. Please check your app list.");
-                onClose();
-            });
+        // step 0: no app was created yet, there is nothing to remove
+        if (!data) {
+            onClose();
+            return;
         }
+        removeUnverifiedTwoFactorApp({
+            appId: data.appId
+        }).then(() => onClose()).catch(() => {
+            toast.error("An error occurred while removing the unverified app. Please check your app list.");
+            onClose();
+        });
     }
     const submitStep2 = (formData: TwoFactorFormType, form: UseFormReturn<TwoFactorFormType>) => {
         if (!data) return;

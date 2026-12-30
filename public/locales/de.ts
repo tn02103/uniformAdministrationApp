@@ -235,7 +235,9 @@ export default {
                     },
                 },
                 auth: {
-                    "2fa.appNameNotUnique": "Der Name wird bereits von einer ihrer anderen 2FA Apps benutzt",
+                    "2fa": {
+                        appNameNotUnique: "Der Name wird bereits von einer ihrer anderen 2FA Apps benutzt",
+                    },
                     invalidCurrentPassword: "Das aktuelle Passwort ist falsch.",
                     stepUp: {
                         totpInvalid: "Der Code ist falsch oder wurde bereits verwendet.",
