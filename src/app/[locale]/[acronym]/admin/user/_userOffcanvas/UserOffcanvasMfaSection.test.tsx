@@ -1,7 +1,8 @@
 import { useModal } from "@/components/modals/modalProvider";
 import { adminRemoveMfaApp } from "@/dal/auth";
 import { useUserMfaApps } from "@/dataFetcher/user";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { StepUpCancelledError } from "@/lib/stepUpCancelled";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "react-toastify";
 import { UserOffcanvasMfaSection } from "./UserOffcanvasMfaSection";
@@ -92,6 +93,20 @@ describe("<UserOffcanvasMfaSection />", () => {
         expect(adminRemoveMfaApp).toHaveBeenCalledWith({ userId: "user-1", appId: "app-1" });
         expect(toast.success).toHaveBeenCalledWith("admin.user.mfa.success.appRemoved");
         await waitFor(() => expect(screen.getAllByRole("button")[0]).toBeEnabled());
+    });
+
+    it("shows no message if the admin cancels the step-up dialog", async () => {
+        vi.mocked(adminRemoveMfaApp).mockRejectedValue(new StepUpCancelledError());
+        const user = userEvent.setup();
+        renderSection({});
+
+        await user.click(within(screen.getByTestId("div_mfaApp_app-1")).getByRole("button"));
+        await act(async () => vi.mocked(simpleWarningModal).mock.calls[0][0].primaryFunction());
+
+        expect(adminRemoveMfaApp).toHaveBeenCalledTimes(1);
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(screen.getAllByRole("button")[0]).toBeEnabled();
     });
 
     it("shows an error and reloads if the removal fails", async () => {

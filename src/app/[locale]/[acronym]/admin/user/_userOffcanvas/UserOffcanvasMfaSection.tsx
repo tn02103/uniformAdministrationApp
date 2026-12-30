@@ -1,10 +1,12 @@
 "use client"
 
+import { useStepUp } from "@/components/authentication/StepUpProvider";
 import { useModal } from "@/components/modals/modalProvider";
 import { adminRemoveMfaApp } from "@/dal/auth";
 import { useUserMfaApps } from "@/dataFetcher/user";
 import dayjs from "@/lib/dayjs";
 import { useScopedI18n } from "@/lib/locales/client";
+import { isStepUpCancelled } from "@/lib/stepUpCancelled";
 import { faTrash } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useState } from "react";
@@ -20,13 +22,14 @@ type Props = {
  * default method and all TOTP apps.
  *
  * The only action is removing an app (lost or stolen device). It needs a confirmation, because it also logs the
- * user out on all devices and notifies them by email. Must not be rendered for the admin's own user.
+ * user out on all devices and notifies them by email, and a step-up of the admin (#824). Must not be rendered for the admin's own user.
  *
  * @param userId - The user whose configuration is shown.
  */
 export const UserOffcanvasMfaSection = ({ userId }: Props) => {
     const t = useScopedI18n("admin.user.mfa");
     const modal = useModal();
+    const withStepUp = useStepUp();
     const { mfa, error, mutate } = useUserMfaApps(userId);
     const [removingAppId, setRemovingAppId] = useState<string | null>(null);
 
@@ -35,9 +38,13 @@ export const UserOffcanvasMfaSection = ({ userId }: Props) => {
     const handleRemoveApp = async (appId: string) => {
         setRemovingAppId(appId);
         try {
-            await adminRemoveMfaApp({ userId, appId });
+            await withStepUp(() => adminRemoveMfaApp({ userId, appId }));
             toast.success(t("success.appRemoved"));
-        } catch {
+        } catch (error) {
+            if (isStepUpCancelled(error)) {
+                setRemovingAppId(null);
+                return;
+            }
             toast.error(t("error.removeApp"));
         }
         // Also after an error: the app may be gone already (removed by the user or another admin)

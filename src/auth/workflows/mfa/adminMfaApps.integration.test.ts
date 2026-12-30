@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import { runServerActionTest } from "@/dal/_helper/testHelper";
+import { getRequiredStepUpMethod } from "@/errors/StepUpRequiredException";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { sendMfaAppRemovedByAdminEmail } from "@/lib/email/mfaAppRemovedByAdminEmail";
@@ -203,6 +204,17 @@ describe("adminRemoveMfaApp", () => {
             adminName: "VK Verwaltung",
             removedAt: expect.any(Date),
         });
+    });
+
+    it("needs a step-up confirmation, viewing the configuration does not (#824)", async () => {
+        const app = await createApp(targetId, "Phone");
+        await prisma.session.updateMany({ where: { userId: adminId }, data: { elevatedSessionTill: null } });
+
+        const error = await adminRemoveMfaApp({ userId: targetId, appId: app.id }).catch((e: unknown) => e);
+
+        expect(getRequiredStepUpMethod(error)).toBe("password");
+        await expectNothingChanged(app.id);
+        expect((await adminGetMfaApps({ userId: targetId })).apps).toHaveLength(1);
     });
 
     it("rejects an app of another user of the organisation", async () => {
