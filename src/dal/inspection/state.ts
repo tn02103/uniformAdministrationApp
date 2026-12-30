@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { InspectionStatus } from "@/types/deficiencyTypes";
 import dayjs from "@/lib/dayjs";
 import { unstable_cache } from "next/cache";
+import { InspectionAttendanceStatus, inspectionAttendanceQuery } from "./_attendance";
 
 export const unsecuredGetActiveInspection = async ({ assosiation }: { assosiation: string }) => {
     const activeInspection = await prisma.inspection.findFirst({
@@ -82,38 +83,20 @@ export const getInspectionState = async (): Promise<InspectionStatus | null> => 
         };
     }
 
-    const [inspectedCadets, activeCadets, deregistrations] = await prisma.$transaction([
-        prisma.cadetInspection.aggregate({
-            _count: true,
-            where: {
-                fk_inspection: inspection.id
-            }
-        }),
-        prisma.cadet.aggregate({
-            _count: true,
-            where: {
-                fk_assosiation: assosiation,
-                status: 'ACTIVE',
-            },
-        }),
-        prisma.deregistration.aggregate({
-            _count: true,
-            where: {
-                fk_inspection: inspection.id,
-                cadet: {
-                    status: 'ACTIVE',
-                }
-            }
-        }),
-    ]);
+    const attendance = await prisma.$queryRaw<{ status: InspectionAttendanceStatus, count: number }[]>`
+        SELECT a."status", COUNT(*)::int AS "count"
+          FROM (${inspectionAttendanceQuery(assosiation, { inspectionId: inspection.id })}) a
+      GROUP BY a."status"`;
+    const count = (status: InspectionAttendanceStatus) => attendance.find(a => a.status === status)?.count ?? 0;
 
     return {
         ...inspection,
         active: true,
         state: 'active',
-        inspectedCadets: inspectedCadets._count,
-        activeCadets: activeCadets._count,
-        deregistrations: deregistrations._count,
+        inspectedCadets: count('inspected'),
+        activeCadets: attendance.reduce((sum, a) => sum + a.count, 0),
+        deregistrations: count('excused'),
+        resignedCadets: count('resigned'),
     }
 }, [`serverA.inspectionState.${assosiation}`], {
     revalidate: process.env.STAGE === "DEV" ? 0.0000001 : 30,

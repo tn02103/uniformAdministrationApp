@@ -2,6 +2,7 @@
 
 import { useClosedInspectionReport } from "@/dataFetcher/inspection";
 import { useScopedI18n } from "@/lib/locales/client";
+import { InspectionReviewCadet } from "@/types/deficiencyTypes";
 import { Offcanvas, Table } from "react-bootstrap";
 
 type ClosedInspectionReportOffcanvasProps = {
@@ -17,7 +18,7 @@ export function ClosedInspectionReportOffcanvas({ inspectionId, onClose }: Close
     const t = useScopedI18n("inspection.closed");
     const { inspectionReport } = useClosedInspectionReport(inspectionId);
 
-    const attendanceLabel = (status: "inspected" | "excused" | "missing") =>
+    const attendanceLabel = (status: InspectionReviewCadet["attendanceStatus"]) =>
         t(`report.attendanceStatus.${status}`);
 
     return (
@@ -56,6 +57,15 @@ export function ClosedInspectionReportOffcanvas({ inspectionId, onClose }: Close
 
                             <dt className="col-sm-4">{t("columns.deregisteredCadets")}</dt>
                             <dd className="col-sm-8">{inspectionReport.deregisteredCadets}</dd>
+
+                            <dt className="col-sm-4">{t("columns.resignedCadets")}</dt>
+                            <dd className="col-sm-8">{inspectionReport.resignedCadets}</dd>
+
+                            <dt className="col-sm-4">{t("columns.missingCadets")}</dt>
+                            <dd className="col-sm-8">{inspectionReport.missingCadets}</dd>
+
+                            <dt className="col-sm-4">{t("report.resignationsWithOpenItems")}</dt>
+                            <dd className="col-sm-8">{inspectionReport.resignationsWithOpenItems}</dd>
 
                             <dt className="col-sm-4">{t("report.activeDeficiencies")}</dt>
                             <dd className="col-sm-8">{inspectionReport.activeDeficiencyList?.length ?? 0}</dd>

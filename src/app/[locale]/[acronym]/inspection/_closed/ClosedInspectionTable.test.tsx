@@ -16,9 +16,10 @@ const mockInspections: ClosedInspectionSummary[] = [
         date: "2026-01-15",
         timeStart: "09:00",
         timeEnd: "12:00",
-        activeCadets: 20,
+        activeCadets: 21,
         cadetsInspected: 15,
         deregisteredCadets: 3,
+        resignedCadets: 1,
         missingCadets: 2,
         uniformCompletePercent: 80,
     },
@@ -31,6 +32,7 @@ const mockInspections: ClosedInspectionSummary[] = [
         activeCadets: 18,
         cadetsInspected: 0,
         deregisteredCadets: 0,
+        resignedCadets: 0,
         missingCadets: 0,
         uniformCompletePercent: NaN,
     },
@@ -60,8 +62,9 @@ describe("<ClosedInspectionTable />", () => {
         expect(headers[3]).toHaveTextContent(/columns.activeCadets/i);
         expect(headers[4]).toHaveTextContent(/columns.cadetsInspected/i);
         expect(headers[5]).toHaveTextContent(/columns.deregisteredCadets/i);
-        expect(headers[6]).toHaveTextContent(/columns.missingCadets/i);
-        expect(headers[7]).toHaveTextContent(/columns.uniformComplete/i);
+        expect(headers[6]).toHaveTextContent(/columns.resignedCadets/i);
+        expect(headers[7]).toHaveTextContent(/columns.missingCadets/i);
+        expect(headers[8]).toHaveTextContent(/columns.uniformComplete/i);
     });
 
     it("renders rows with correct data", () => {
@@ -72,15 +75,16 @@ describe("<ClosedInspectionTable />", () => {
         expect(cells1[0]).toHaveTextContent("Kontrolle Januar");
         expect(cells1[1]).toHaveTextContent("2026-01-15");
         expect(cells1[2]).toHaveTextContent("09:00 - 12:00");
-        expect(cells1[3]).toHaveTextContent("20");
+        expect(cells1[3]).toHaveTextContent("21");
         expect(cells1[4]).toHaveTextContent("15");
         expect(cells1[5]).toHaveTextContent("3");
-        expect(cells1[6]).toHaveTextContent("2");
-        expect(cells1[7]).toHaveTextContent("80%");
+        expect(cells1[6]).toHaveTextContent("1");
+        expect(cells1[7]).toHaveTextContent("2");
+        expect(cells1[8]).toHaveTextContent("80%");
 
         const row2 = screen.getByTestId("row_insp-2");
         const cells2 = within(row2).getAllByRole("cell");
-        expect(cells2[7]).toHaveTextContent("-");
+        expect(cells2[8]).toHaveTextContent("-");
     });
 
     it("clicking 'Show Report' button opens the report offcanvas", async () => {

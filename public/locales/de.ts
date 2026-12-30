@@ -374,6 +374,7 @@ export default {
                 attendanceState: {
                     inspected: "Kontrolliert",
                     excused: "Entschuldigt",
+                    resigned: "Ausgetreten",
                     missing: "Fehlend",
                 },
                 empty: "Keine Kontrollen vorhanden",
@@ -846,6 +847,7 @@ export default {
                 activeCadets: 'Aktive VKs',
                 cadetsInspected: 'Kontrolliert',
                 deregisteredCadets: 'Abgemeldet',
+                resignedCadets: 'Ausgetreten',
                 missingCadets: 'Fehlend',
                 uniformComplete: 'Uniform vollst. %',
             },
@@ -857,10 +859,12 @@ export default {
                 title: 'Inspektionsbericht',
                 cadetList: 'Kadettenliste',
                 attendance: 'Anwesenheit',
+                resignationsWithOpenItems: 'Im Austritt, noch Teile ausgegeben',
                 activeDeficiencies: 'Aktive Mängel',
                 attendanceStatus: {
                     inspected: 'Kontrolliert',
                     excused: 'Entschuldigt',
+                    resigned: 'Ausgetreten',
                     missing: 'Fehlend',
                 },
             },

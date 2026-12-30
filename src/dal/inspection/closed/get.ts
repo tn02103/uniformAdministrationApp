@@ -4,6 +4,7 @@ import { genericSANoDataValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { ClosedInspectionSummary } from "@/types/deficiencyTypes";
+import { inspectionAttendanceQuery } from "../_attendance";
 
 export const getClosedInspectionList = async (): Promise<ClosedInspectionSummary[]> =>
     genericSANoDataValidator(AuthRole.materialManager)
@@ -14,61 +15,38 @@ export const getClosedInspectionList = async (): Promise<ClosedInspectionSummary
                 date: string;
                 time_start: string;
                 time_end: string;
-                cadetsInspected: bigint;
-                deregisteredCadets: bigint;
-                activeCadets: bigint;
-                uniformCompleteCount: bigint;
+                activeCadets: number;
+                cadetsInspected: number;
+                deregisteredCadets: number;
+                resignedCadets: number;
+                missingCadets: number;
+                uniformCompleteCount: number;
             }[]>`
                 SELECT i.id,
                        i.name,
                        i.date,
                        i.time_start,
                        i.time_end,
-                       (SELECT COUNT(ic.id)
-                          FROM inspection.cadet_inspection ic
-                         WHERE ic.fk_inspection = i.id) AS "cadetsInspected",
-                       (SELECT COUNT(dr.fk_inspection)
-                          FROM inspection.deregistration dr
-                         WHERE dr.fk_inspection = i.id) AS "deregisteredCadets",
-                       (SELECT COUNT(c.id)
-                          FROM base.cadet c
-                         WHERE c.fk_assosiation = i.fk_assosiation
-                           AND c.date_created <= i.date::date
-                           AND (c.resigned_at IS NULL
-                             OR c.resigned_at > (i.date || ' ' || COALESCE(i.time_end, '23:59'))::timestamp)
-                           AND (c.deleted_at IS NULL
-                             OR c.deleted_at > (i.date || ' ' || COALESCE(i.time_end, '23:59'))::timestamp)) AS "activeCadets",
-                       (SELECT COUNT(ic2.id)
-                          FROM inspection.cadet_inspection ic2
-                         WHERE ic2.fk_inspection = i.id
-                           AND ic2.uniform_complete = TRUE) AS "uniformCompleteCount"
+                       COUNT(a."cadetId")::int AS "activeCadets",
+                       COUNT(*) FILTER (WHERE a."status" = 'inspected')::int AS "cadetsInspected",
+                       COUNT(*) FILTER (WHERE a."status" = 'excused')::int AS "deregisteredCadets",
+                       COUNT(*) FILTER (WHERE a."status" = 'resigned')::int AS "resignedCadets",
+                       COUNT(*) FILTER (WHERE a."status" = 'missing')::int AS "missingCadets",
+                       COUNT(*) FILTER (WHERE a."uniformComplete")::int AS "uniformCompleteCount"
                   FROM inspection.inspection i
+             LEFT JOIN (${inspectionAttendanceQuery(user.assosiation)}) a ON a."inspectionId" = i.id
                  WHERE i.fk_assosiation = ${user.assosiation}
                    AND i.time_end IS NOT NULL
+              GROUP BY i.id
               ORDER BY i.date DESC
             `;
 
-            return rows.map((row): ClosedInspectionSummary => {
-                const cadetsInspected = Number(row.cadetsInspected);
-                const deregisteredCadets = Number(row.deregisteredCadets);
-                const activeCadets = Number(row.activeCadets);
-                const uniformCompleteCount = Number(row.uniformCompleteCount);
-                const missingCadets = activeCadets - cadetsInspected - deregisteredCadets;
-                const uniformCompletePercent = cadetsInspected > 0
-                    ? Math.round(uniformCompleteCount / cadetsInspected * 1000) / 10
-                    : NaN;
-
-                return {
-                    id: row.id,
-                    name: row.name,
-                    date: row.date,
-                    timeStart: row.time_start,
-                    timeEnd: row.time_end,
-                    activeCadets,
-                    cadetsInspected,
-                    deregisteredCadets,
-                    missingCadets,
-                    uniformCompletePercent,
-                };
-            });
+            return rows.map(({ time_start, time_end, uniformCompleteCount, ...row }): ClosedInspectionSummary => ({
+                ...row,
+                timeStart: time_start,
+                timeEnd: time_end,
+                uniformCompletePercent: row.cadetsInspected > 0
+                    ? Math.round(uniformCompleteCount / row.cadetsInspected * 1000) / 10
+                    : NaN,
+            }));
         });

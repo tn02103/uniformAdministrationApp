@@ -14,9 +14,15 @@ const mockReport: InspectionReview = {
     date: "2026-01-15",
     timeStart: "09:00",
     timeEnd: "12:00",
-    activeCadets: 3,
-    cadetsInspected: 2,
+    activeCadets: 4,
+    cadetsInspected: 1,
     deregisteredCadets: 1,
+    resignedCadets: 1,
+    missingCadets: 1,
+    uniformCompleteCadets: 1,
+    resignationsStarted: 1,
+    resignationsActive: 6,
+    resignationsWithOpenItems: 5,
     newDeficiencies: 1,
     activeDeficiencies: 2,
     resolvedDeficiencies: 0,
@@ -40,6 +46,14 @@ const mockReport: InspectionReview = {
         {
             cadet: { id: "c3", firstname: "Tom", lastname: "Klein" },
             attendanceStatus: "missing",
+            lastInspection: undefined,
+            activeDeficiencyCount: 0,
+            newlyClosedDeficiencyCount: 0,
+            overalClosedDeficiencyCount: 0,
+        },
+        {
+            cadet: { id: "c4", firstname: "Lea", lastname: "Gross" },
+            attendanceStatus: "resigned",
             lastInspection: undefined,
             activeDeficiencyCount: 0,
             newlyClosedDeficiencyCount: 0,
@@ -97,6 +111,9 @@ describe("<ClosedInspectionReportOffcanvas />", () => {
         expect(screen.getByText(/attendanceStatus.inspected/i)).toBeInTheDocument();
         expect(screen.getByText(/attendanceStatus.excused/i)).toBeInTheDocument();
         expect(screen.getByText(/attendanceStatus.missing/i)).toBeInTheDocument();
+        expect(screen.getByText(/attendanceStatus.resigned/i)).toBeInTheDocument();
+        expect(screen.getByText(/report.resignationsWithOpenItems/i)).toBeInTheDocument();
+        expect(screen.getByText('5')).toBeInTheDocument();
     });
 
     it("XLSX download button has correct href", () => {

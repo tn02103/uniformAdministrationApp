@@ -1,5 +1,6 @@
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
+import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
 import { AnonymizationMode, CadetStatus, Prisma } from "@/prisma/client";
 import { __unsecuredAnonymizeCadet } from "../../anonymization/anonymize";
@@ -54,7 +55,16 @@ export const __unsecuredProcessCadetEquipmentReturn = async (
         });
     }
 
-    // Resolve all open deficiencies for the cadet
+    // Resolve all open deficiencies for the cadet. During an inspection they count as resolved in it (#739)
+    const activeInspection = await client.inspection.findFirst({
+        where: {
+            fk_assosiation: assosiation,
+            date: dayjs().format("YYYY-MM-DD"),
+            timeStart: { not: null },
+            timeEnd: null,
+        },
+        select: { id: true },
+    });
     await client.deficiency.updateMany({
         where: {
             fk_cadet: cadetId,
@@ -64,6 +74,7 @@ export const __unsecuredProcessCadetEquipmentReturn = async (
         data: {
             dateResolved: now,
             userResolved: username,
+            fk_inspection_resolved: activeInspection?.id,
         },
     });
 };

@@ -31,7 +31,7 @@ describe('<CadetInspectionCardHeader />', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         vi.mocked(useParams).mockReturnValue({ cadetId: '123' });
-        vi.mocked(useInspectionState).mockReturnValue({ inspectionState: { active: true, state: 'active', id: 'test-inspection-id', date: '2024-01-01', inspectedCadets: 0, activeCadets: 0, deregistrations: 0 } });
+        vi.mocked(useInspectionState).mockReturnValue({ inspectionState: { active: true, state: 'active', id: 'test-inspection-id', date: '2024-01-01', inspectedCadets: 0, activeCadets: 0, deregistrations: 0, resignedCadets: 0 } });
         vi.mocked(useInspectedCadetIdList).mockReturnValue({ inspectedIdList: ['234', '23'] });
     });
 
@@ -120,7 +120,7 @@ describe('<CadetInspectionCardHeader />', () => {
 
         it('does not show button when there is an active inspection', () => {
             const mockOnNewDeficiency = vi.fn();
-            vi.mocked(useInspectionState).mockReturnValue({ inspectionState: { active: true, state: 'active', id: 'test-inspection-id', date: '2024-01-01', inspectedCadets: 0, activeCadets: 0, deregistrations: 0 } });
+            vi.mocked(useInspectionState).mockReturnValue({ inspectionState: { active: true, state: 'active', id: 'test-inspection-id', date: '2024-01-01', inspectedCadets: 0, activeCadets: 0, deregistrations: 0, resignedCadets: 0 } });
             
             render(<CadetInspectionCardHeader {...defaultProps} onNewDeficiency={mockOnNewDeficiency} />);
 

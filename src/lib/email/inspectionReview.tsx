@@ -50,11 +50,19 @@ function InspectionReviewMailBody(inspreview: InspectionReview) {
                 </tr>
                 <tr>
                     <th style={{ textAlign: 'end' }}>Nicht erschienen:</th>
-                    <td>{inspreview.activeCadets - inspreview.cadetsInspected - inspreview.deregisteredCadets}</td>
+                    <td>{inspreview.missingCadets}</td>
                 </tr>
                 <tr>
                     <th style={{ textAlign: 'end' }}>Abgemeldet:</th>
                     <td>{inspreview.deregisteredCadets}</td>
+                </tr>
+                <tr>
+                    <th style={{ textAlign: 'end' }}>Ausgetreten:</th>
+                    <td>{inspreview.resignedCadets}</td>
+                </tr>
+                <tr>
+                    <th style={{ textAlign: 'end' }}>Im Austritt, noch Teile ausgegeben:</th>
+                    <td>{inspreview.resignationsWithOpenItems}</td>
                 </tr>
                 <tr>
                     <th style={{ textAlign: 'end' }}>Aktive Mängel</th>

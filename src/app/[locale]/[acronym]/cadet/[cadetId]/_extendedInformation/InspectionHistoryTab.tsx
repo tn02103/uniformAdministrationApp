@@ -2,6 +2,7 @@
 
 import { useInspectionsByCadet } from "@/dataFetcher/inspection";
 import { useScopedI18n } from "@/lib/locales/client";
+import { CadetInspectionHistoryRow } from "@/types/inspectionTypes";
 import { Badge, Spinner, Table } from "react-bootstrap";
 
 type Props = {
@@ -31,10 +32,11 @@ export const InspectionHistoryTab = ({ cadetId }: Props) => {
         return <p className="text-center text-muted p-3">{t("empty")}</p>;
     }
 
-    const attendanceBadgeVariant = (state: "inspected" | "excused" | "missing") => {
+    const attendanceBadgeVariant = (state: CadetInspectionHistoryRow["attendanceState"]) => {
         switch (state) {
             case "inspected": return "success";
             case "excused": return "warning";
+            case "resigned": return "info";
             case "missing": return "secondary";
         }
     };

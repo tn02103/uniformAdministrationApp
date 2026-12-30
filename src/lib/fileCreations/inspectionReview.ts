@@ -1,7 +1,11 @@
 import { InspectionReview, InspectionReviewCadet, InspectionReviewDeficiency } from "@/types/deficiencyTypes";
+import dayjs from "@/lib/dayjs";
 import { Worksheet } from "exceljs";
 import ExcelJS from 'exceljs';
 
+/**
+ * Creates the inspection report with the sheets "Übersicht", "Kadetten" and "aktive Mängel".
+ */
 export const generateInspectionReviewXLSX = (inspectionReview: InspectionReview) => {
 
     const { activeDeficiencyList, cadetList } = inspectionReview
@@ -10,6 +14,7 @@ export const generateInspectionReviewXLSX = (inspectionReview: InspectionReview)
     workbook.created = new Date();
 
     // create and fill worksheets
+    createOverview(workbook.addWorksheet('Übersicht'), inspectionReview);
     const cadetSheet: Worksheet = workbook.addWorksheet('Kadetten');
     const deficiencySheet = workbook.addWorksheet('aktive Mängel');
     createCadetTable(cadetSheet, cadetList);
@@ -17,6 +22,42 @@ export const generateInspectionReviewXLSX = (inspectionReview: InspectionReview)
     return workbook;
 }
 
+
+function createOverview(workSheet: Worksheet, review: InspectionReview) {
+    const sections: [title: string, rows: [label: string, value: string | number][]][] = [
+        ['Kontrolle', [
+            ['Name', review.name],
+            ['Datum', dayjs(review.date).format('DD.MM.YYYY')],
+            ['Uhrzeit', `${review.timeStart} - ${review.timeEnd}`],
+        ]],
+        ['Personen', [
+            ['Aktive Personen', review.activeCadets],
+            ['Kontrolliert', review.cadetsInspected],
+            ['Entschuldigt', review.deregisteredCadets],
+            ['Ausgetreten (am Kontrolltag, nicht kontrolliert)', review.resignedCadets],
+            ['Fehlend', review.missingCadets],
+            ['Uniform vollständig (von den Kontrollierten)', review.uniformCompleteCadets],
+        ]],
+        ['Austritte', [
+            ['Am Kontrolltag gestartet', review.resignationsStarted],
+            ['Laufende Austrittsprozesse', review.resignationsActive],
+            ['Davon noch Teile ausgegeben', review.resignationsWithOpenItems],
+        ]],
+        ['Mängel', [
+            ['Neue Mängel', review.newDeficiencies],
+            ['Behobene Mängel', review.resolvedDeficiencies],
+            ['Aktive Mängel', review.activeDeficiencies],
+        ]],
+    ];
+
+    workSheet.columns = [{ width: 50 }, { width: 25 }];
+    sections.forEach(([title, rows], index) => {
+        if (index > 0) workSheet.addRow([]);
+        workSheet.addRow([title]).font = { bold: true };
+        workSheet.addRows(rows);
+    });
+    workSheet.getColumn(2).alignment = { horizontal: 'left' };
+}
 
 function createCadetTable(workSheet: Worksheet, cadetList: InspectionReviewCadet[]) {
     workSheet.addTable({
@@ -48,6 +89,7 @@ function createCadetTable(workSheet: Worksheet, cadetList: InspectionReviewCadet
                 +(revCad.overalClosedDeficiencyCount ?? 0),
                 revCad.attendanceStatus === 'inspected' ? 'Kontrolliert'
                     : revCad.attendanceStatus === 'excused' ? 'Entschuldigt'
+                    : revCad.attendanceStatus === 'resigned' ? 'Ausgetreten'
                     : 'Fehlend',
             ]
         }),

@@ -705,6 +705,22 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
         expect(unselectedEntry).not.toBeNull(); // should still be un-returned
     });
 
+    it('should link the resolved deficiencies to the running inspection', async () => {
+        await prisma.inspection.update({ where: { id: ids.inspectionIds[4] }, data: { timeStart: '00:01' } });
+        try {
+            await prisma.$transaction((client) => __unsecuredProcessCadetEquipmentReturn(
+                client, ids.cadetIds[3], staticData.fk_assosiation, 'mana', [], [],
+            ));
+
+            const linked = await prisma.deficiency.count({
+                where: { fk_cadet: ids.cadetIds[3], fk_inspection_resolved: ids.inspectionIds[4] },
+            });
+            expect(linked).toBeGreaterThan(0);
+        } finally {
+            await staticData.cleanup.inspection();
+        }
+    });
+
     it('should not resolve deficiencies of other cadets', async () => {
         const cadetId = ids.cadetIds[3];
         const otherCadetId = ids.cadetIds[5]; // also has open deficiencies

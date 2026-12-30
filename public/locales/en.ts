@@ -374,6 +374,7 @@ export default {
                 attendanceState: {
                     inspected: "Inspected",
                     excused: "Excused",
+                    resigned: "Resigned",
                     missing: "Missing",
                 },
                 empty: "No inspections found",
@@ -846,6 +847,7 @@ export default {
                 activeCadets: 'Active Cadets',
                 cadetsInspected: 'Inspected',
                 deregisteredCadets: 'Deregistered',
+                resignedCadets: 'Resigned',
                 missingCadets: 'Missing',
                 uniformComplete: 'Uniform Complete %',
             },
@@ -857,10 +859,12 @@ export default {
                 title: 'Inspection Report',
                 cadetList: 'Cadet List',
                 attendance: 'Attendance',
+                resignationsWithOpenItems: 'Resigning, items still issued',
                 activeDeficiencies: 'Active Deficiencies',
                 attendanceStatus: {
                     inspected: 'Inspected',
                     excused: 'Excused',
+                    resigned: 'Resigned',
                     missing: 'Missing',
                 },
             },
