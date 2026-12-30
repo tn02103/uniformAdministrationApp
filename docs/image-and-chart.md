@@ -33,7 +33,7 @@ docker run --rm -w /app/migrate -e DATABASE_URL -e USER_PASSWORD uniform-adminis
 ```
 
 ## Chart
-Deployment, Service, Ingress (Traefik) and ConfigMap. **No database and no Secrets.** All values: [values.yaml](../charts/uniform-administration/values.yaml).
+Deployment, Service, Ingress (Traefik), ConfigMap and optionally Redis. **No database and no Secrets.** All values: [values.yaml](../charts/uniform-administration/values.yaml).
 
 | Topic | Behaviour |
 |---|---|
@@ -43,6 +43,7 @@ Deployment, Service, Ingress (Traefik) and ConfigMap. **No database and no Secre
 | Probes | Liveness `/api/version` (no database, so a database outage never restarts the pod). Readiness `/api/health/ready`: `503` while the database does not answer within 2 s, and the pod gets no traffic. |
 | Updates | `strategy: Recreate` (default). `RollingUpdate` needs no other change, but migrations must then be compatible with the version still running. `revisionHistoryLimit` (default `3`) sets how many old ReplicaSets are kept. |
 | Version | `version` / `appVersion` in `Chart.yaml` are placeholders; CI sets both to the published version. The image tag defaults to `appVersion`, so one value in ArgoCD sets both. |
+| Redis | `redis.enabled: true` deploys one Redis pod (official `redis` image, no persistence, `maxMemory` with eviction of expiring keys) with a Service and a NetworkPolicy that only admits the app pods, and sets `REDIS_ENABLED`/`REDIS_HOST`/`REDIS_PORT` on the app. It holds the rate limit counters and the refresh idempotency cache, so limits are shared by all app pods and survive app restarts: enable it with `replicaCount` > 1. `redis.auth.enabled` reads the password from key `REDIS_PASSWORD` of `existingSecret`. If Redis is down, the app falls back to per-pod memory and returns to Redis on its own. External Redis: leave `redis.enabled` off and set the `REDIS_*` env vars. |
 
 Check the chart locally:
 ```

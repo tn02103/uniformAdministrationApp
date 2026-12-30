@@ -1,9 +1,8 @@
 import { runServerActionTest } from "@/dal/_helper/testHelper";
 import { ExceptionType } from "@/errors/CustomException";
 import { prisma } from "@/lib/db";
-import { staticData,  } from "../../../../vitest/setup-dal-integration";
+import { staticData } from "../../../../vitest/setup-dal-integration";
 import { changeSortOrder } from "./sortOrder";
-
 const materialIds = staticData.ids.materialIds;
 afterEach(() => staticData.cleanup.materialConfig());
 function getMaterialList() {

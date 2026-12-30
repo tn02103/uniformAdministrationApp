@@ -14,7 +14,7 @@ You are the Prisma/database agent for the uniformAdministrationApp project. You 
 
 ### 1. Edit `prisma/schema.prisma`
 Apply the schema changes described in `schema_notes` from the plan. Follow the conventions:
-- New models get `fk_assosiation String`
+- New models get `organisationId String` (not legacy `fk_assosiation`)
 - Soft-deletable models get `recdelete DateTime?` and `recdeleteUser String?`
 - Foreign keys use `objectId` suffix naming
 

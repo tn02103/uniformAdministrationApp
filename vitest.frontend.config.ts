@@ -52,7 +52,9 @@ export default defineConfig({
             'src/components/**/*.test.[jt]s?(x)',
             'src/app/**/*.test.[jt]s?(x)',
             'src/lib/**/*.test.[jt]s?(x)',
+            'src/auth/client/**/*.test.[jt]s?(x)',
         ],
+        maxWorkers: "60%",
     },
     resolve: {
         alias: [

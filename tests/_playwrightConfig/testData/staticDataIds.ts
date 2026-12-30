@@ -7,7 +7,7 @@ export function getStaticDataIds(index: number) {
 
     const prefix = index.toString().padStart(2, '0');
     return {
-        fk_assosiation: `${prefix}bf2ef8-3894-47d4-ada4-e8b5cda5095c`,
+        organisationId: `${prefix}bf2ef8-3894-47d4-ada4-e8b5cda5095c`,
         userIds: [
             `${prefix}49a1c7-e028-4286-b31d-6510324b8ad4`,
             `${prefix}01b581-2a47-411c-8990-41625eca8e34`,
@@ -358,6 +358,26 @@ export function getStaticDataIds(index: number) {
             `${prefix}d65d8b-22c9-42be-ae37-d35be31e7d63`,
             `${prefix}f6c2a0-93de-45dd-aa20-eb882f574283`,
             `${prefix}d1f277-408a-4408-834f-7941624517d3`
+        ],
+        deviceIds: [
+            `${prefix}a1b2c3-d4e5-f6a7-b8c9-d0e1f2a3b4c5`,
+            `${prefix}e6f7a8-b9c0-d1e2-f3a4-b5c6d7e8f9a0`,
+            `${prefix}b1c2d3-e4f5-a6b7-c8d9-e0f1a2b3c4d5`,
+            `${prefix}f6a7b8-c9d0-e1f2-a3b4-c5d6e7f8a9b0`,
+            `${prefix}c1d2e3-f4a5-b6c7-d8e9-f0a1b2c3d4e5`,
+            `${prefix}a7b8c9-d0e1-f2a3-b4c5-d6e7f8a9b0c1`
+        ],
+        sessionIds: [
+            `${prefix}ab12cd-34ef-56gh-78ij-90klmnopqrst`,
+            `${prefix}uv12wx-34yz-56ab-78cd-90efghijklmn`,
+            `${prefix}op12qr-34st-56uv-78wx-90yzabcdefgh`,
+            `${prefix}ij12kl-34mn-56op-78qr-90stuvwxyzab`,
+            `${prefix}ef12gh-34ij-56kl-78mn-90opqrstuvwx`,
+            `${prefix}cd12ef-34gh-56ij-78kl-90mnopqrstuv`,
+            `${prefix}gh34ij-56kl-78mn-90op-qrstuvw15xab`,
+            `${prefix}kl56mn-78op-90qr-12st-uvwxabcdefgh`,
+            `${prefix}op78qr-90st-12uv-34wx-yzabcdefghij`,
+            `${prefix}st90uv-12wx-34yz-56ab-cdefgh52ijkl`,
         ],
         dynamic: {
             firstInspection: {

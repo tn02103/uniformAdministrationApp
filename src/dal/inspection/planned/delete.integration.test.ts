@@ -1,6 +1,6 @@
 import { deleteInspection } from "@/dal/inspection/planned/delete";
 import { prisma } from "@/lib/db";
-import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 
 afterEach(async () => {
     await staticData.cleanup.inspection();
@@ -24,8 +24,7 @@ describe('deleteInspection', () => {
         expect(result.exceptionType).toBe(1);
         expect(result.message).toBe('Inspections that have been started once can not be deleted');
     });
-    it('catches wrong assosiation', async () => {
-        const wrongData = wrongAssosiation;
-        await expect(deleteInspection(wrongData.ids.inspectionIds[3])).rejects.toBeDefined();
+    it('catches wrong organisation', async () => {
+        await expect(deleteInspection(wrongOrganisation.ids.inspectionIds[3])).rejects.toBeDefined();
     });
 });

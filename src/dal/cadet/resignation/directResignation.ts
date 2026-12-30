@@ -21,16 +21,16 @@ export const resignMemberDirectly = async (data: ReturnCadetDirectlyInput) =>
         data,
         returnCadetDirectlySchema,
         { cadetId: data.cadetId }
-    ).then(async ([{ assosiation, username }, { cadetId, selectedUniformIds, selectedMaterialIds }]) => {
-        const config = await prisma.assosiationConfiguration.findUniqueOrThrow({
-            where: { assosiationId: assosiation },
+    ).then(async ([{ organisationId, username }, { cadetId, selectedUniformIds, selectedMaterialIds }]) => {
+        const config = await prisma.organisationConfiguration.findUniqueOrThrow({
+            where: { organisationId },
             select: { anonymizationMode: true, resignationProcessEnabled: true },
         });
 
         if (config.resignationProcessEnabled) {
             // Without any template a process can not be started, so a direct resignation is the only option.
             const templateCount = await prisma.resignationProcessTemplate.count({
-                where: { fk_assosiation: assosiation, deletedAt: null },
+                where: { organisationId, deletedAt: null },
             });
             if (templateCount > 0) {
                 throw new Error("Direct cadet return is disabled when resignation process is enabled");
@@ -40,7 +40,7 @@ export const resignMemberDirectly = async (data: ReturnCadetDirectlyInput) =>
         await prisma.$transaction(async (client) => {
             const now = new Date();
             const cadet = await client.cadet.findUniqueOrThrow({
-                where: { id: cadetId, fk_assosiation: assosiation, deletedAt: null },
+                where: { id: cadetId, organisationId, deletedAt: null },
                 include: {
                     resignationProcess: true,
                 }
@@ -57,14 +57,14 @@ export const resignMemberDirectly = async (data: ReturnCadetDirectlyInput) =>
             await __unsecuredProcessCadetEquipmentReturn(
                 client,
                 cadetId,
-                assosiation,
+                organisationId,
                 username,
                 selectedUniformIds ?? [],
                 selectedMaterialIds ?? [],
             );
 
             await client.cadet.update({
-                where: { id: cadetId, fk_assosiation: assosiation, deletedAt: null },
+                where: { id: cadetId, organisationId, deletedAt: null },
                 data: {
                     status: CadetStatus.RESIGNED,
                     resignedAt: now,
@@ -72,7 +72,7 @@ export const resignMemberDirectly = async (data: ReturnCadetDirectlyInput) =>
             });
 
             if (config.anonymizationMode === AnonymizationMode.IMMEDIATELY) {
-                await __unsecuredAnonymizeCadet(cadetId, assosiation, client);
+                await __unsecuredAnonymizeCadet(cadetId, organisationId, client);
             }
         });
     });

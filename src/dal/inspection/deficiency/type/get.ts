@@ -5,21 +5,21 @@ import { DeficiencyType, deficiencyTypeArgs } from "@/types/deficiencyTypes";
 
 export const getUniformDefTypes = async (): Promise<DeficiencyType[]> => genericSANoDataValidator(
     AuthRole.inspector,
-).then(([{ assosiation }]) => prisma.deficiencyType.findMany({
+).then(([{ organisationId }]) => prisma.deficiencyType.findMany({
     where: {
         dependent: 'uniform',
-        fk_assosiation: assosiation,
+        organisationId,
         disabledDate: null,
     },
     ...deficiencyTypeArgs
 }));
 
 export const getDeficiencyTypeList = async (): Promise<DeficiencyType[]> => genericSANoDataValidator(AuthRole.inspector)
-    .then(([{ assosiation }]) => __usecuredGetDeficiencyTypeList(assosiation));
+    .then(([{ organisationId }]) => __usecuredGetDeficiencyTypeList(organisationId));
 
-export const __usecuredGetDeficiencyTypeList = async (assosiation: string): Promise<DeficiencyType[]> => prisma.deficiencyType.findMany({
+export const __usecuredGetDeficiencyTypeList = async (organisationId: string): Promise<DeficiencyType[]> => prisma.deficiencyType.findMany({
     where: {
-        fk_assosiation: assosiation,
+        organisationId,
         disabledDate: null,
     },
     ...deficiencyTypeArgs,

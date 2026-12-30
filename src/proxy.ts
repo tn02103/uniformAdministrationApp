@@ -1,6 +1,8 @@
 import { createI18nMiddleware } from "next-international/middleware";
 import { NextRequest, NextResponse } from "next/server";
-import { getIronSession } from "./lib/ironSession";
+// Exception to the auth entry points: the proxy runs on every request and must not load the whole auth module (prisma, redis, workflows)
+// eslint-disable-next-line no-restricted-imports
+import { getIronSession } from "./auth/shared/ironSession";
 
 const I18nMiddleware = createI18nMiddleware({
     locales: ['en', 'de'],
@@ -10,6 +12,8 @@ const I18nMiddleware = createI18nMiddleware({
 const unsecuredPaths = [
     ["api"],
     [, "login"],
+    [, "forgot-password"],
+    [, "reset-password"],
     [, "docs"]
 ]
 
@@ -22,7 +26,15 @@ export async function proxy(request: NextRequest) {
     const pathname = request.nextUrl.pathname;
     const pathnameParts = pathname.substring(1).split("/");
     const session = await getIronSession();
-   
+
+    if (session.user?.changePasswordOnLogin === true) {
+        const locale = response.headers.get('x-next-locale') ?? 'de';
+        const changePasswordPath = `/${locale}/change-password`;
+        if (!request.nextUrl.pathname.startsWith(changePasswordPath)) {
+            return NextResponse.redirect(new URL(changePasswordPath, request.url));
+        }
+    }
+
     // Redirect root to /app or /login since no homepage is implemented
     if (request.nextUrl.pathname.length < 4) {
         if (!session.user) {

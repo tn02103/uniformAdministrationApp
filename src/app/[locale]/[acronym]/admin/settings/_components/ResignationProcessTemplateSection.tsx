@@ -1,7 +1,7 @@
 "use client";
 
 import { useModal } from "@/components/modals/modalProvider";
-import { updateAssosiationAnonymizationConfig } from "@/dal/assosiation";
+import { updateOrganisationAnonymizationConfig } from "@/dal/organisation";
 import {
     changeResignationChecklistItemTemplateSortOrder,
     createResignationChecklistItemTemplate,
@@ -47,7 +47,7 @@ export const ResignationProcessTemplateSection = ({ initialTemplates, resignatio
     const [resignationProcessEnabled, setResignationProcessEnabled] = useState(initialResignationProcessEnabled);
 
     const handleToggleResignationProcessActive = async (value: boolean) => {
-        await updateAssosiationAnonymizationConfig({ resignationProcessEnabled: value })
+        await updateOrganisationAnonymizationConfig({ resignationProcessEnabled: value })
             .then(() => {
                 setResignationProcessEnabled(value);
                 toast.success(t("admin.settings.anonymization.success"));
@@ -174,7 +174,7 @@ export const ResignationProcessTemplateSection = ({ initialTemplates, resignatio
     };
 
     return (
-        <div style={{ minWidth: "400px" }}>
+        <div className="w-100">
             <h2>{t("admin.settings.resignationProcess.header")}</h2>
             <hr />
             <div className="form-check form-switch mb-3">

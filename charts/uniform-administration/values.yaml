@@ -29,6 +29,7 @@ fullnameOverride: ""
 #                                       `openssl rand -hex 32`. Required if cronJobs.anonymization.enabled;
 #                                       without it the app disables the cron routes.
 #   USER_PASSWORD                       only for migration.mode=reset: password of the seeded users
+#   REDIS_PASSWORD                      only for redis.auth.enabled (key name: redis.auth.secretKey)
 existingSecret: ""
 
 # -- Non-secret env vars, rendered into the ConfigMap. Every key becomes an env var of the app and the
@@ -88,7 +89,58 @@ cronJobs:
       limits: { memory: 128Mi }
 
 # -- Number of app pods. Must be 1 with migration.mode=reset, because every pod resets the database.
+# With more than one pod, enable `redis` (or set REDIS_* env vars for an external Redis): otherwise every pod
+# keeps its own rate limit counters.
 replicaCount: 1
+
+redis:
+  # -- Deploy a Redis instance with the app and point the app to it (sets REDIS_ENABLED, REDIS_HOST and
+  # REDIS_PORT on the app container). Redis holds the rate limit counters and the refresh token idempotency
+  # cache, so they are shared by all app pods and survive app restarts. Without Redis, or while it is down,
+  # the app falls back to in-memory counters per pod. To use an external Redis instead, leave this disabled and
+  # set REDIS_ENABLED/REDIS_HOST/REDIS_PORT in `env` (and REDIS_PASSWORD in existingSecret).
+  enabled: false
+  image:
+    # -- Redis image repository (official image).
+    repository: redis
+    # -- Redis image tag.
+    tag: "8.2-alpine"
+    # -- Image pull policy.
+    pullPolicy: IfNotPresent
+  auth:
+    # -- Require a password. It is read from key `secretKey` of existingSecret, by Redis and by the app.
+    enabled: false
+    # -- Key in existingSecret that holds the password. The app reads the env var REDIS_PASSWORD, so keep the
+    # default unless you know what you are doing.
+    secretKey: REDIS_PASSWORD
+  # -- Memory limit of the Redis data. When it is reached, the keys closest to expiry are evicted (all keys set by
+  # the app expire). Keep it below the container memory limit.
+  maxMemory: 64mb
+  # -- Eviction policy when maxMemory is reached.
+  maxMemoryPolicy: volatile-ttl
+  networkPolicy:
+    # -- Create a NetworkPolicy that only lets the app pods of this release connect to Redis.
+    enabled: true
+  # -- Resources of the Redis container.
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+  # -- Extra annotations on the Redis pod.
+  podAnnotations: {}
+  # -- Pod security context of Redis. The official image runs as user `redis` (uid/gid 999).
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    seccompProfile:
+      type: RuntimeDefault
+  # -- Security context of the Redis container. Data lives in an emptyDir at /data (no persistence).
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
 
 # -- Resources of the app container, e.g.
 #   requests: { cpu: 100m, memory: 256Mi }

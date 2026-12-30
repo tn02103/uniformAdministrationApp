@@ -1,5 +1,5 @@
 ﻿import React from "react";
-import { vi } from "vitest";
+import { afterAll, vi } from "vitest";
 import { AuthRole } from "@/lib/AuthRoles";
 import "@testing-library/jest-dom/vitest";
 
@@ -44,6 +44,7 @@ _mockStore.set("server-only", _server_only_mock);
 // --- modalProvider ---
 const _modals_inner = {
     dangerConfirmationModal: vi.fn(),
+    simpleYesNoModal: vi.fn(),
     simpleWarningModal: vi.fn(),
     simpleErrorModal: vi.fn(),
     simpleFormModal: vi.fn(),
@@ -53,6 +54,11 @@ const _modals_inner = {
 const _modals_mock = { useModal: vi.fn(() => _modals_inner) };
 vi.mock("@/components/modals/modalProvider", () => _modals_mock);
 _mockStore.set("@/components/modals/modalProvider", _modals_mock);
+
+// --- step-up dialog (#824): runs the action directly, as if the session was already confirmed ---
+vi.mock("@/components/authentication/StepUpProvider", () => ({
+    useStepUp: () => <T,>(action: () => Promise<T>) => action(),
+}));
 
 // --- globalDataProvider ---
 const _globalData_mock = {
@@ -112,4 +118,13 @@ Object.defineProperty(window, "matchMedia", {
         addListener: vi.fn(), removeListener: vi.fn(),
         addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
     })),
+});
+
+// --- react-bootstrap transitions ---
+// Offcanvas / Modal emulate `transitionend` with a setTimeout (about 0 ms in jsdom, the CSS duration is empty).
+// When a test file ends right after a transition started, that timer fired after the jsdom teardown and failed the
+// run with "ReferenceError: document is not defined" (dom-helpers/triggerEvent). Let pending timers run first.
+afterAll(async () => {
+    vi.useRealTimers();
+    await new Promise((resolve) => setTimeout(resolve, 50));
 });

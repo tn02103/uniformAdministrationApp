@@ -114,10 +114,10 @@ export type UniformCountByTypeData = {
     missingCadets: CadetLabel[];
 }
 export const getUniformCountByType = async (): Promise<UniformCountByTypeData[]> => genericSANoDataValidator(AuthRole.materialManager)
-    .then(async ([{ assosiation }]) => prisma.uniformType.findMany({
+    .then(async ([{ organisationId }]) => prisma.uniformType.findMany({
         where: {
             recdelete: null,
-            fk_assosiation: assosiation
+            organisationId
         },
         select: {
             id: true,
@@ -156,7 +156,7 @@ export const getUniformCountByType = async (): Promise<UniformCountByTypeData[]>
         const activeCadets = await prisma.cadet.findMany({
             where: {
                 status: 'ACTIVE',
-                fk_assosiation: assosiation
+                organisationId
             },
             ...cadetLableArgs,
         });

@@ -44,9 +44,9 @@ export const __unsecuredRunScheduledAnonymization = (now: Date = new Date()): Pr
     }, { timeout: SCHEDULED_ANONYMIZATION_TIMEOUT_MS });
 
 const anonymizeDueCadets = async (now: Date): Promise<ScheduledAnonymizationResult> => {
-    const configs = await prisma.assosiationConfiguration.findMany({
+    const configs = await prisma.organisationConfiguration.findMany({
         where: { anonymizationMode: AnonymizationMode.AFTER_DAYS },
-        select: { assosiationId: true, anonymizationDelayDays: true },
+        select: { organisationId: true, anonymizationDelayDays: true },
     });
 
     const result: ScheduledAnonymizationResult = {
@@ -56,23 +56,23 @@ const anonymizeDueCadets = async (now: Date): Promise<ScheduledAnonymizationResu
         failedOrganisations: 0,
     };
 
-    for (const { assosiationId, anonymizationDelayDays } of configs) {
+    for (const { organisationId, anonymizationDelayDays } of configs) {
         let cadetIds: string[];
         try {
-            cadetIds = await getDueCadetIds(assosiationId, getAnonymizationCutoff(now, anonymizationDelayDays));
+            cadetIds = await getDueCadetIds(organisationId, getAnonymizationCutoff(now, anonymizationDelayDays));
         } catch (error) {
             result.failedOrganisations++;
-            console.error(`Scheduled anonymization: could not load cadets of organisation ${assosiationId}`, error);
+            console.error(`Scheduled anonymization: could not load cadets of organisation ${organisationId}`, error);
             continue;
         }
 
         for (const cadetId of cadetIds) {
             try {
-                await __unsecuredAnonymizeCadet(cadetId, assosiationId);
+                await __unsecuredAnonymizeCadet(cadetId, organisationId);
                 result.anonymized++;
             } catch (error) {
                 result.failedCadets++;
-                console.error(`Scheduled anonymization: could not anonymize cadet ${cadetId} of organisation ${assosiationId}`, error);
+                console.error(`Scheduled anonymization: could not anonymize cadet ${cadetId} of organisation ${organisationId}`, error);
             }
         }
     }
@@ -80,10 +80,10 @@ const anonymizeDueCadets = async (now: Date): Promise<ScheduledAnonymizationResu
     return result;
 };
 
-const getDueCadetIds = (fk_assosiation: string, cutoff: Date) =>
+const getDueCadetIds = (organisationId: string, cutoff: Date) =>
     prisma.cadet.findMany({
         where: {
-            fk_assosiation,
+            organisationId,
             status: CadetStatus.RESIGNED,
             deletedAt: null,
             OR: [

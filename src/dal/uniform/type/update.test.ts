@@ -56,7 +56,7 @@ describe('<UniformType> update', () => {
         expect(result).toEqual('UpdatedList');
         expect(mockFindMany).toHaveBeenCalledWith({
             where: {
-                fk_assosiation: 'test-assosiation-id',
+                organisationId: 'test-organisation-id',
                 recdelete: null, // Ensure we are checking only for active types
             }
         });
@@ -64,7 +64,7 @@ describe('<UniformType> update', () => {
             where: { id: 'test-id-123' },
             data: defaultProps.data
         });
-        expect(mockGetList).toHaveBeenCalledWith('test-assosiation-id', expect.anything());
+        expect(mockGetList).toHaveBeenCalledWith('test-organisation-id', expect.anything());
     });
 
     it('should return error if name is duplicated', async () => {

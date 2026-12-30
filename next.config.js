@@ -11,6 +11,7 @@ const nextConfig = {
         quietDeps: true,
         silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'if-function'],
     },
+    serverExternalPackages: ['rate-limiter-flexible'],
     experimental: {
         turbopackFileSystemCacheForDev: true,
     },

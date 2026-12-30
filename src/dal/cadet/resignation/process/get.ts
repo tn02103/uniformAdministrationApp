@@ -9,10 +9,10 @@ import { CadetWithNonNullResignationProcess, CadetWithResignationProcess, cadetW
  * @returns list of active ReturnProcess records
  */
 export const getMembersWithActiveResignationProcessList = (): Promise<CadetWithNonNullResignationProcess[]> => genericSANoDataValidator(AuthRole.materialManager)
-    .then(([{ assosiation }]) =>
+    .then(([{ organisationId }]) =>
         prisma.cadet.findMany({
             ...cadetWithResignationProcessArgs,
-            where: { fk_assosiation: assosiation, status: "RESIGNING", resignationProcess: { is: { finishedAt: null } } },
+            where: { organisationId, status: "RESIGNING", resignationProcess: { is: { finishedAt: null } } },
         })).then(data => ([
             ...data.filter((cadet: CadetWithResignationProcess) => cadet.resignationProcess !== null)
         ] as CadetWithNonNullResignationProcess[]));
@@ -27,10 +27,10 @@ export const getMembersWithActiveResignationProcessList = (): Promise<CadetWithN
  * @returns list of resigned Cadet records with resignation process details
  */
 export const getResignedMemberlist = (): Promise<CadetWithResignationProcess[]> => genericSANoDataValidator(AuthRole.materialManager)
-    .then(([{ assosiation }]) =>
+    .then(([{ organisationId }]) =>
         prisma.cadet.findMany({
             ...cadetWithResignationProcessArgs,
-            where: { fk_assosiation: assosiation, status: "RESIGNED" },
+            where: { organisationId, status: "RESIGNED" },
         })).then(data => data.toSorted((a, b) => getResignationFinishedTime(b) - getResignationFinishedTime(a)));
 
 /**

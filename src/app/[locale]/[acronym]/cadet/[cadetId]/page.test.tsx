@@ -5,9 +5,9 @@ import CadetDropDown from "./cadetDropDown";
 import { getCadetData } from "@/actions/cadet/data";
 import { getCadetMaterialMap } from "@/actions/controllers/CadetMaterialController";
 import { getCadetUniformMap } from "@/dal/cadet/uniformMap";
-import { getResignationProcessConfig } from "@/dal/assosiation";
+import { getResignationProcessConfig } from "@/dal/organisation";
 import { getMaterialConfiguration } from "@/dal/material/type/_index";
-import { getIronSession } from "@/lib/ironSession";
+import { getIronSession } from "@/auth";
 
 vi.mock("@/actions/cadet/data", () => ({
     getCadetData: vi.fn(),
@@ -21,7 +21,7 @@ vi.mock("@/dal/cadet/uniformMap", () => ({
     getCadetUniformMap: vi.fn(),
 }));
 
-vi.mock("@/dal/assosiation", () => ({
+vi.mock("@/dal/organisation", () => ({
     getResignationProcessConfig: vi.fn(),
 }));
 
@@ -29,7 +29,7 @@ vi.mock("@/dal/material/type/_index", () => ({
     getMaterialConfiguration: vi.fn(),
 }));
 
-vi.mock("@/lib/ironSession", () => ({
+vi.mock("@/auth", () => ({
     getIronSession: vi.fn(),
 }));
 

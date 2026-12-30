@@ -1,11 +1,12 @@
+import { StepUpProvider } from '@/components/authentication/StepUpProvider';
 import ModalProvider from '@/components/modals/modalProvider';
 import { I18nProviderClient } from '@/lib/locales/client';
 import { getStaticParams } from '@/lib/locales/config';
+import { AuthProvider } from "@/auth/client";
 import '@fortawesome/fontawesome-svg-core/styles.css';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import type { Metadata, Viewport } from 'next';
 import 'react-calendar/dist/Calendar.css';
-import 'react-date-picker/dist/DatePicker.css';
 import { ToastContainer, Zoom } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import 'react-tooltip/dist/react-tooltip.css';
@@ -52,9 +53,13 @@ export default async function RootLayout({
         <html lang={locale}>
             <body>
                 <I18nProviderClient locale={locale}>
-                    <ModalProvider>
-                        {children}
-                    </ModalProvider>
+                    <AuthProvider>
+                        <ModalProvider>
+                            <StepUpProvider>
+                                {children}
+                            </StepUpProvider>
+                        </ModalProvider>
+                    </AuthProvider>
                 </I18nProviderClient>
                 <ToastContainer
                     position='top-right'

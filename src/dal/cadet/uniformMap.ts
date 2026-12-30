@@ -2,10 +2,9 @@
 
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { CadetUniformMap } from "@/types/globalCadetTypes";
 import { uniformWithOwnerArgs } from "@/types/globalUniformTypes";
-import { Prisma } from "@/prisma/client";
 import { z } from "zod";
 
 
@@ -16,7 +15,7 @@ export const getCadetUniformMap = async (props: string): Promise<CadetUniformMap
     { cadetId: props }
 ).then(([, id]) => __unsecuredGetCadetUniformMap(id));
 
-export const __unsecuredGetCadetUniformMap = async (cadetId: string, client?: Prisma.TransactionClient) =>
+export const __unsecuredGetCadetUniformMap = async (cadetId: string, client?: DbTransactionClient) =>
     (client ?? prisma).uniform.findMany({
         ...uniformWithOwnerArgs,
         where: {

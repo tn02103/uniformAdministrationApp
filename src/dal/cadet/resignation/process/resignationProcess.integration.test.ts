@@ -2,13 +2,13 @@ import { cleanDataV2 } from "@/dal/_helper/testHelper";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { AnonymizationMode, CadetStatus } from "@/prisma/client";
-import { staticData, wrongAssosiation } from "../../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../../vitest/setup-dal-integration";
 import { ANONYMIZED_CADET_NAME } from "../../anonymization/anonymize";
 import { __unsecuredProcessCadetEquipmentReturn } from "./create";
 import { completeResignationChecklistItem, completeResignationProcess, createResignationProcess, getActiveResignationProcessList, getResignedMemberlist } from "./index";
 
 const { ids } = staticData;
-const wrongOrg = wrongAssosiation;
+const wrongOrg = wrongOrganisation;
 
 describe('<ResignationProcess> Integration Tests', () => {
     beforeAll(async () => {
@@ -227,8 +227,8 @@ describe('<ResignationProcess> Integration Tests', () => {
         });
 
         it('should reject when the resignation process is not enabled', async () => {
-            await prisma.assosiationConfiguration.update({
-                where: { assosiationId: staticData.fk_assosiation },
+            await prisma.organisationConfiguration.update({
+                where: { organisationId: staticData.organisationId },
                 data: { resignationProcessEnabled: false },
             });
 
@@ -239,8 +239,8 @@ describe('<ResignationProcess> Integration Tests', () => {
             const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: ids.cadetIds[6] } });
             expect(cadet.status).toBe('ACTIVE');
 
-            await prisma.assosiationConfiguration.update({
-                where: { assosiationId: staticData.fk_assosiation },
+            await prisma.organisationConfiguration.update({
+                where: { organisationId: staticData.organisationId },
                 data: { resignationProcessEnabled: true },
             });
         });
@@ -577,7 +577,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', selectedUniformIds, []
+                client, cadetId, staticData.organisationId, 'mana', selectedUniformIds, []
             );
         });
 
@@ -599,7 +599,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', [uniformId], []
+                client, cadetId, staticData.organisationId, 'mana', [uniformId], []
             );
         });
 
@@ -617,7 +617,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', [], selectedMaterialIds
+                client, cadetId, staticData.organisationId, 'mana', [], selectedMaterialIds
             );
         });
 
@@ -639,7 +639,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', [], [materialId]
+                client, cadetId, staticData.organisationId, 'mana', [], [materialId]
             );
         });
 
@@ -656,7 +656,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', [], []
+                client, cadetId, staticData.organisationId, 'mana', [], []
             );
         });
 
@@ -678,7 +678,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', selectedUniformIds, []
+                client, cadetId, staticData.organisationId, 'mana', selectedUniformIds, []
             );
         });
 
@@ -695,7 +695,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', [], selectedMaterialIds
+                client, cadetId, staticData.organisationId, 'mana', [], selectedMaterialIds
             );
         });
 
@@ -711,7 +711,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', [], []
+                client, cadetId, staticData.organisationId, 'mana', [], []
             );
         });
 
@@ -803,14 +803,14 @@ describe('<createResignationProcess> equipment return integration tests', () => 
 describe('<ResignationProcess> anonymizationMode IMMEDIATELY', () => {
     beforeEach(async () => {
         await staticData.cleanup.cadet();
-        await prisma.assosiationConfiguration.update({
-            where: { assosiationId: staticData.fk_assosiation },
+        await prisma.organisationConfiguration.update({
+            where: { organisationId: staticData.organisationId },
             data: { anonymizationMode: AnonymizationMode.IMMEDIATELY, resignationProcessEnabled: true },
         });
     });
     afterAll(async () => {
-        await prisma.assosiationConfiguration.update({
-            where: { assosiationId: staticData.fk_assosiation },
+        await prisma.organisationConfiguration.update({
+            where: { organisationId: staticData.organisationId },
             data: { anonymizationMode: AnonymizationMode.MANUAL },
         });
         await staticData.cleanup.cadet();
@@ -863,8 +863,8 @@ describe('<ResignationProcess> anonymizationMode IMMEDIATELY', () => {
     });
 
     it.each([AnonymizationMode.MANUAL, AnonymizationMode.AFTER_DAYS])('should not anonymize on completion in mode %s', async (mode) => {
-        await prisma.assosiationConfiguration.update({
-            where: { assosiationId: staticData.fk_assosiation },
+        await prisma.organisationConfiguration.update({
+            where: { organisationId: staticData.organisationId },
             data: { anonymizationMode: mode },
         });
 

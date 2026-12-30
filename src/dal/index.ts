@@ -8,4 +8,4 @@ export type SAErrorResponseType = {
 }
 
 export * from "./cadet";
-export * from "./assosiation";
+export * from "./organisation";

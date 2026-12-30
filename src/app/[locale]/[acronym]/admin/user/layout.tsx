@@ -1,5 +1,5 @@
 import { AuthRole } from "@/lib/AuthRoles";
-import { getIronSession } from "@/lib/ironSession";
+import { getIronSession } from "@/auth";
 
 export default async function Layout({
     children

@@ -30,13 +30,13 @@ const daysAfter = (date: Date, days: number) => dayjs(date).add(days, "day").toD
 const farFuture = new Date("2035-01-01T00:00:00.000Z");
 
 const setConfig = (data: StaticData, anonymizationMode: AnonymizationMode, anonymizationDelayDays = delayDays) =>
-    prisma.assosiationConfiguration.update({
-        where: { assosiationId: data.fk_assosiation },
+    prisma.organisationConfiguration.update({
+        where: { organisationId: data.organisationId },
         data: { anonymizationMode, anonymizationDelayDays },
     });
 
 const getCadet = (data: StaticData, cadetId: string) =>
-    prisma.cadet.findUniqueOrThrow({ where: { id: cadetId, fk_assosiation: data.fk_assosiation } });
+    prisma.cadet.findUniqueOrThrow({ where: { id: cadetId, organisationId: data.organisationId } });
 
 const expectAnonymized = async (data: StaticData, cadetId: string) => {
     const cadet = await getCadet(data, cadetId);
@@ -58,11 +58,11 @@ describe("<__unsecuredRunScheduledAnonymization> Integration Tests", () => {
 
         // The job handles every org in the database. Other test files run in parallel and may set
         // their own org to AFTER_DAYS, so the job is restricted to the two orgs of this file.
-        const findMany = prisma.assosiationConfiguration.findMany.bind(prisma.assosiationConfiguration);
-        vi.spyOn(prisma.assosiationConfiguration, "findMany").mockImplementation(((args: Parameters<typeof findMany>[0]) =>
+        const findMany = prisma.organisationConfiguration.findMany.bind(prisma.organisationConfiguration);
+        vi.spyOn(prisma.organisationConfiguration, "findMany").mockImplementation(((args: Parameters<typeof findMany>[0]) =>
             findMany({
                 ...args,
-                where: { ...args?.where, assosiationId: { in: [staticData.fk_assosiation, wrongOrg.fk_assosiation] } },
+                where: { ...args?.where, organisationId: { in: [staticData.organisationId, wrongOrg.organisationId] } },
             })) as typeof findMany);
     });
     beforeEach(async () => {
@@ -78,8 +78,8 @@ describe("<__unsecuredRunScheduledAnonymization> Integration Tests", () => {
     });
     afterAll(async () => {
         await staticData.cleanup.cadet();
-        await setConfig(staticData, staticData.data.assosiationConfiguration.anonymizationMode, staticData.data.assosiationConfiguration.anonymizationDelayDays);
-        await wrongOrg.cleanup.removeAssosiation();
+        await setConfig(staticData, staticData.data.organisationConfiguration.anonymizationMode, staticData.data.organisationConfiguration.anonymizationDelayDays);
+        await wrongOrg.cleanup.removeOrganisation();
         vi.restoreAllMocks();
     });
 
@@ -158,18 +158,18 @@ describe("<__unsecuredRunScheduledAnonymization> Integration Tests", () => {
 
         const afterSecondRun = await getCadet(staticData, processCadetId);
         expect(afterSecondRun.deletedAt).toEqual(afterFirstRun.deletedAt);
-        expect(__unsecuredAnonymizeCadet).not.toHaveBeenCalledWith(processCadetId, staticData.fk_assosiation);
-        expect(__unsecuredAnonymizeCadet).not.toHaveBeenCalledWith(directCadetId, staticData.fk_assosiation);
+        expect(__unsecuredAnonymizeCadet).not.toHaveBeenCalledWith(processCadetId, staticData.organisationId);
+        expect(__unsecuredAnonymizeCadet).not.toHaveBeenCalledWith(directCadetId, staticData.organisationId);
         expect(result!.failedCadets).toBe(0);
     });
 
     it("logs a failing member and continues with the others", async () => {
         const consoleError = vi.spyOn(console, "error").mockImplementation(() => { });
         const actual = (await vi.importActual<typeof import("./anonymize")>("./anonymize")).__unsecuredAnonymizeCadet;
-        vi.mocked(__unsecuredAnonymizeCadet).mockImplementation((cadetId, fk_assosiation, client) =>
+        vi.mocked(__unsecuredAnonymizeCadet).mockImplementation((cadetId, organisationId, client) =>
             cadetId === processCadetId
                 ? Promise.reject(new Error("database error"))
-                : actual(cadetId, fk_assosiation, client),
+                : actual(cadetId, organisationId, client),
         );
 
         const result = await __unsecuredRunScheduledAnonymization(farFuture);

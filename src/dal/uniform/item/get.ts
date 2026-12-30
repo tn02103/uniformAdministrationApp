@@ -28,18 +28,18 @@ export type ItemLabel = {
     activeDeficiencies: { typeName: string; comment: string }[];
 }
 /**
- * Get all uniform items for the assosiation
+ * Get all uniform items for the organisation
  * @requires AuthRole.user
  * @returns List of labels for uniform items
  */
 export const getItemLabels = async (): Promise<ItemLabel[]> => {
-    const [{ assosiation }] = await genericSANoDataValidator(
+    const [{ organisationId }] = await genericSANoDataValidator(
         AuthRole.user,
     );
     const data = await prisma.uniform.findMany({
         where: {
             type: {
-                fk_assosiation: assosiation
+                organisationId
             },
             recdelete: null,
         },

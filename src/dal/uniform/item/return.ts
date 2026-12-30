@@ -3,9 +3,8 @@ import { __unsecuredGetCadetUniformMap } from "@/dal/cadet/uniformMap";
 import SaveDataException from "@/errors/SaveDataException";
 import { AuthRole } from "@/lib/AuthRoles";
 import dayjs from "@/lib/dayjs";
-import { prisma } from "@/lib/db";
+import { prisma, DbTransactionClient } from "@/lib/db";
 import { CadetUniformMap } from "@/types/globalCadetTypes";
-import { Prisma } from "@/prisma/client";
 import { z } from "zod";
 
 const propSchema = z.object({
@@ -38,7 +37,7 @@ export const returnItem = async (props: PropType): Promise<CadetUniformMap> => g
     return __unsecuredGetCadetUniformMap(cadetId, client);
 }));
 
-export const __unsecuredReturnUniformitem = (issuedEntryId: string, dateIssued: Date, client: Prisma.TransactionClient) => {
+export const __unsecuredReturnUniformitem = (issuedEntryId: string, dateIssued: Date, client: DbTransactionClient) => {
     if (dayjs().isSame(dateIssued, "day")) {
         return client.uniformIssued.delete({
             where: { id: issuedEntryId }

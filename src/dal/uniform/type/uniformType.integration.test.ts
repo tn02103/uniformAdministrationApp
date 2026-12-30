@@ -1,4 +1,3 @@
- 
 import { cleanDataV2, runServerActionTest } from "@/dal/_helper/testHelper";
 import { prisma } from "@/lib/db";
 import { UniformType } from "@/types/globalUniformTypes";
@@ -10,7 +9,7 @@ import { getList, getType } from "./get";
 import { update } from "./update";
 import { changeSortOrder } from "./sortOrder";
 
-const { ids, cleanup, fk_assosiation, data } = staticData;
+const { ids, cleanup, organisationId, data } = staticData;
 
 describe('<UniformType> Integration Tests', () => {
     afterEach(async () => {
@@ -99,7 +98,7 @@ describe('<UniformType> Integration Tests', () => {
             prisma.uniformGeneration.findMany({
                 where: {
                     fk_uniformType: { not: ids.uniformTypeIds[1] },
-                    type: { fk_assosiation },
+                    type: { organisationId },
                 }
             }),
             prisma.uniform.findMany({
@@ -110,7 +109,7 @@ describe('<UniformType> Integration Tests', () => {
             prisma.uniform.findMany({
                 where: {
                     fk_uniformType: { not: ids.uniformTypeIds[1] },
-                    type: { fk_assosiation },
+                    type: { organisationId },
                 }
             }),
         ]);
@@ -166,7 +165,7 @@ describe('<UniformType> Integration Tests', () => {
 
         const dbTypes = await prisma.uniformType.findMany({
             where: {
-                fk_assosiation,
+                organisationId,
             },
             orderBy: [
                 { sortOrder: 'asc' },

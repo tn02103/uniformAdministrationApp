@@ -28,11 +28,11 @@ describe('updateDeficiency', () => {
 
         expect(prismaMock.deficiency.findFirst).toHaveBeenCalledWith(expect.objectContaining({
             where: expect.objectContaining({
-                type: expect.objectContaining({ fk_assosiation: 'test-assosiation-id' }),
+                type: expect.objectContaining({ organisationId: 'test-organisation-id' }),
             }),
         }));
         expect(prismaMock.deficiency.update).toHaveBeenCalledWith({
-            where: { id: deficiencyId, type: { fk_assosiation: 'test-assosiation-id' } },
+            where: { id: deficiencyId, type: { organisationId: 'test-organisation-id' } },
             data: {
                 description: 'New desc',
                 comment: 'Updated comment',

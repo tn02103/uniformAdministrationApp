@@ -1,5 +1,5 @@
 import { cleanData, cleanDataV2 } from "@/dal/_helper/testHelper";
-import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { getUniformItemCountByType, getUniformItemLabels, getUniformListWithOwner } from "./_index";
 import { getDeficiencies, getHistory } from "./get";
 
@@ -128,7 +128,7 @@ describe('getItemLabels', () => {
         const result = await getUniformItemLabels();
         const resultIds = result.map(item => item.id);
 
-        const orgBUniformIds = wrongAssosiation.ids.uniformIds.flat();
+        const orgBUniformIds = wrongOrganisation.ids.uniformIds.flat();
         orgBUniformIds.forEach(orgBId => {
             expect(resultIds).not.toContain(orgBId);
         });

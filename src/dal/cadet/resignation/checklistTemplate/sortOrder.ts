@@ -17,14 +17,14 @@ export const changeSortOrder = (data: ChangeReturnChecklistTemplateSortOrderInpu
         AuthRole.admin,
         data,
         changeReturnChecklistTemplateSortOrderSchema,
-    ).then(([{ assosiation }, { checklistItemId, newPosition }]) =>
+    ).then(([{ organisationId }, { checklistItemId, newPosition }]) =>
         prisma.$transaction(async (client) => {
             const item = await client.resignationChecklistItemTemplate.findUniqueOrThrow({
-                where: { id: checklistItemId, fk_assosiation: assosiation, processTemplate: { deletedAt: null } },
+                where: { id: checklistItemId, organisationId, processTemplate: { deletedAt: null } },
             });
 
             if (item.sortOrder === newPosition) {
-                return __unsecuredGetResignationProcessTemplateList(assosiation, client);
+                return __unsecuredGetResignationProcessTemplateList(organisationId, client);
             }
 
             const listSize = await client.resignationChecklistItemTemplate.count({
@@ -54,6 +54,6 @@ export const changeSortOrder = (data: ChangeReturnChecklistTemplateSortOrderInpu
                 data: { sortOrder: newPosition },
             });
 
-            return __unsecuredGetResignationProcessTemplateList(assosiation, client);
+            return __unsecuredGetResignationProcessTemplateList(organisationId, client);
         })
     );

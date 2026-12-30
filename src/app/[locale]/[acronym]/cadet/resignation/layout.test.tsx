@@ -1,9 +1,9 @@
 import { AuthRole } from "@/lib/AuthRoles";
-import { getIronSession } from "@/lib/ironSession";
+import { getIronSession } from "@/auth";
 import { render, screen } from "@testing-library/react";
 import Layout from "./layout";
 
-vi.mock("@/lib/ironSession", () => ({
+vi.mock("@/auth", () => ({
     getIronSession: vi.fn(),
 }));
 

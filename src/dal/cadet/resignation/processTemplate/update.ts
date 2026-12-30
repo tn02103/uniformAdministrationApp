@@ -16,11 +16,11 @@ export const update = (data: UpdateResignationProcessTemplateInput) =>
         data,
         updateResignationProcessTemplateSchema,
         { resignationProcessTemplateId: data.id }
-    ).then(([{ assosiation }, { id, name, defaultProcess }]) => {
+    ).then(([{ organisationId }, { id, name, defaultProcess }]) => {
         return prisma.$transaction(async (client) => {
             if (defaultProcess) {
                 await client.resignationProcessTemplate.updateMany({
-                    where: { fk_assosiation: assosiation, defaultProcess: true, id: { not: id } },
+                    where: { organisationId, defaultProcess: true, id: { not: id } },
                     data: { defaultProcess: false },
                 });
             }
@@ -32,7 +32,7 @@ export const update = (data: UpdateResignationProcessTemplateInput) =>
                     ...(defaultProcess !== undefined && { defaultProcess }),
                 },
             });
-            return __unsecuredGetResignationProcessTemplateList(assosiation, client);
+            return __unsecuredGetResignationProcessTemplateList(organisationId, client);
         });
     }
     );

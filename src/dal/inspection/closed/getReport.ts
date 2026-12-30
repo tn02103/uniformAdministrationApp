@@ -16,5 +16,5 @@ export const getClosedInspectionReport = async (data: { inspectionId: string }):
         getClosedInspectionReportSchema,
         { inspectionId: data.inspectionId },
     ).then(([user, { inspectionId }]) =>
-        prisma.$transaction((tx) => dbHandler.getInspectionReviewData(user.assosiation, inspectionId, tx))
+        prisma.$transaction((tx) => dbHandler.getInspectionReviewData(user.organisationId, inspectionId, tx))
     );

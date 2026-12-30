@@ -12,3 +12,7 @@ ingress:
 resources:
   requests: { cpu: 100m, memory: 256Mi }
   limits: { memory: 1Gi }
+redis:
+  enabled: true
+  auth:
+    enabled: true

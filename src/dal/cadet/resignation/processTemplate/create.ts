@@ -15,11 +15,11 @@ export const create = (data: CreateResignationProcessTemplateInput) =>
         AuthRole.admin,
         data,
         createResignationProcessTemplateSchema,
-    ).then(([{ assosiation }, { name, defaultProcess }]) =>
+    ).then(([{ organisationId }, { name, defaultProcess }]) =>
         prisma.$transaction(async (client) => {
             if (defaultProcess) {
                 await client.resignationProcessTemplate.updateMany({
-                    where: { fk_assosiation: assosiation, defaultProcess: true },
+                    where: { organisationId, defaultProcess: true },
                     data: { defaultProcess: false },
                 });
             }
@@ -28,10 +28,10 @@ export const create = (data: CreateResignationProcessTemplateInput) =>
                 data: {
                     name,
                     defaultProcess: defaultProcess ?? false,
-                    fk_assosiation: assosiation,
+                    organisationId,
                 },
             });
 
-            return __unsecuredGetResignationProcessTemplateList(assosiation, client);
+            return __unsecuredGetResignationProcessTemplateList(organisationId, client);
         })
     );

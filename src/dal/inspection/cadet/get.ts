@@ -18,8 +18,8 @@ export const getCadetInspectionFormData = async (props: string): Promise<CadetIn
     props,
     z.string().uuid(),
     { cadetId: props }
-).then(async ([{ assosiation }, cadetId]) => {
-    const activeInspection = await unsecuredGetActiveInspection(cadetId, assosiation);
+).then(async ([{ organisationId }, cadetId]) => {
+    const activeInspection = await unsecuredGetActiveInspection(cadetId, organisationId);
 
     if (!activeInspection) {
         throw new Error("No active inspection found for today.");
@@ -27,7 +27,7 @@ export const getCadetInspectionFormData = async (props: string): Promise<CadetIn
 
     const oldDeficiencies = await unsecuredGetPreviouslyUnresolvedDeficiencies(
         cadetId,
-        activeInspection.fk_assosiation,
+        activeInspection.organisationId,
         activeInspection.id
     )
 
@@ -49,7 +49,7 @@ export const getCadetInspectionFormData = async (props: string): Promise<CadetIn
         }),
         prisma.uniformType.findMany({
             where: {
-                fk_assosiation: assosiation,
+                organisationId,
                 recdelete: null,
             }
         }),
@@ -92,19 +92,20 @@ export const getUnresolvedByCadet = async (props: string): Promise<Deficiency[]>
     z.string().uuid(),
     { cadetId: props }
 ).then(([, cadetId]) => {
-    return prisma.$queryRaw`
-            SELECT * FROM inspection.v_deficiency_by_cadet 
-             WHERE fk_cadet = ${cadetId}
-             AND "dateResolved" IS NULL
-          ORDER BY "dateCreated"
-        `;
+    return prisma.vDeficiencyByCadet.findMany({
+        where: {
+            fkCadet: cadetId,
+            dateResolved: null,
+        },
+        orderBy: { dateCreated: 'asc' },
+    });
 });
 
 // -----------  UNSECURED -------------
-export const unsecuredGetPreviouslyUnresolvedDeficiencies = async (cadetId: string, assosiation: string, activeInspectionId: string) => {
+export const unsecuredGetPreviouslyUnresolvedDeficiencies = async (cadetId: string, organisationId: string, activeInspectionId: string) => {
     return prisma.deficiency.findMany({
         where: {
-            type: { fk_assosiation: assosiation },
+            type: { organisationId },
             AND: [
                 {
                     OR: [
@@ -145,10 +146,10 @@ export const unsecuredGetPreviouslyUnresolvedDeficiencies = async (cadetId: stri
     });
 }
 
-export const unsecuredGetActiveInspection = async (cadetId: string, assosiation: string) => {
+export const unsecuredGetActiveInspection = async (cadetId: string, organisationId: string) => {
     return await prisma.inspection.findFirst({
         where: {
-            fk_assosiation: assosiation,
+            organisationId,
             date: dayjs().format("YYYY-MM-DD"),
             timeStart: { not: null },
             timeEnd: null,

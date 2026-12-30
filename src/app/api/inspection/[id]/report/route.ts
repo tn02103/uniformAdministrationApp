@@ -33,7 +33,7 @@ export async function GET(
         return new Response("Forbidden", { status: 403 });
     }
 
-    const inspection = await getReportForDownload(id, user.assosiation);
+    const inspection = await getReportForDownload(id, user.organisationId);
 
     if (!inspection) {
         return new Response("Not Found", { status: 404 });

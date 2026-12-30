@@ -15,9 +15,9 @@ export const updateDeficiency = async (props: UpdateDeficiencyProps) => genericS
     props,
     updateDeficiencyPropSchema,
     { deficiencyId: props.id }
-).then(async ([{ username, assosiation }, { id, data }]) => {
+).then(async ([{ username, organisationId }, { id, data }]) => {
     const deficiency = await prisma.deficiency.findFirst({
-        where: { id, type: { fk_assosiation: assosiation } },
+        where: { id, type: { organisationId } },
         include: { type: true },
     });
     if (!deficiency) {
@@ -26,7 +26,7 @@ export const updateDeficiency = async (props: UpdateDeficiencyProps) => genericS
     const canUpdateDescription = !deficiency.type ||
         (deficiency.type.dependent === 'cadet' && deficiency.type.relation === null);
     await prisma.deficiency.update({
-        where: { id, type: { fk_assosiation: assosiation } },
+        where: { id, type: { organisationId } },
         data: {
             ...(canUpdateDescription && data.description !== undefined ? { description: data.description } : {}),
             comment: data.comment,

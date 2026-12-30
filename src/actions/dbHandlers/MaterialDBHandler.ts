@@ -1,8 +1,8 @@
-import { Prisma } from "@/prisma/client";
+import type { DbTransactionClient } from "@/lib/db";
 
 export class MaterialDBHandler {
 
-    returnMultipleByIds = (ids: string[], client: Prisma.TransactionClient) =>
+    returnMultipleByIds = (ids: string[], client: DbTransactionClient) =>
         client.materialIssued.updateMany({
             where: {
                 fk_material: { in: ids }
@@ -12,7 +12,7 @@ export class MaterialDBHandler {
             }
         });
 
-    updateSortOrderById = (id: string, up: boolean, client: Prisma.TransactionClient) =>
+    updateSortOrderById = (id: string, up: boolean, client: DbTransactionClient) =>
         client.material.update({
             where: { id },
             data: {
@@ -21,7 +21,7 @@ export class MaterialDBHandler {
                     : { increment: 1 }
             }
         });
-    closeSortOrderGap = (fk_materialGroup: string, sortOrder: number, client: Prisma.TransactionClient) =>
+    closeSortOrderGap = (fk_materialGroup: string, sortOrder: number, client: DbTransactionClient) =>
         client.material.updateMany({
             where: {
                 fk_materialGroup,
@@ -33,7 +33,7 @@ export class MaterialDBHandler {
             },
         });
 
-    update = (id: string, typename: string, actualQuantity: number, targetQuantity: number, client: Prisma.TransactionClient) =>
+    update = (id: string, typename: string, actualQuantity: number, targetQuantity: number, client: DbTransactionClient) =>
         client.material.update({
             where: { id },
             data: {
@@ -43,7 +43,7 @@ export class MaterialDBHandler {
             }
         });
 
-    create = (fk_materialGroup: string, name: string, actualQuantity: number, targetQuantity: number, sortOrder: number, client: Prisma.TransactionClient) =>
+    create = (fk_materialGroup: string, name: string, actualQuantity: number, targetQuantity: number, sortOrder: number, client: DbTransactionClient) =>
         client.material.create({
             data: {
                 fk_materialGroup,
@@ -54,7 +54,7 @@ export class MaterialDBHandler {
             }
         });
 
-    deleteByGroupId = (fk_materialGroup: string, username: string, client: Prisma.TransactionClient) =>
+    deleteByGroupId = (fk_materialGroup: string, username: string, client: DbTransactionClient) =>
         client.material.updateMany({
             where: {
                 fk_materialGroup,
@@ -65,7 +65,7 @@ export class MaterialDBHandler {
                 recdeleteUser: username,
             }
         });
-    deleteById = (id: string, username: string, client: Prisma.TransactionClient) =>
+    deleteById = (id: string, username: string, client: DbTransactionClient) =>
         client.material.update({
             where: { id },
             data: {
@@ -74,7 +74,7 @@ export class MaterialDBHandler {
             }
         });
 
-    returnAllById = (fk_material: string, client: Prisma.TransactionClient) =>
+    returnAllById = (fk_material: string, client: DbTransactionClient) =>
         client.materialIssued.updateMany({
             where: {
                 fk_material,

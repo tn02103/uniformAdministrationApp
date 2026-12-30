@@ -30,7 +30,7 @@ test.describe("Resignation management overview", () => {
     test.afterEach(async ({ staticData }) => {
         await staticData.cleanup.cadet();
         await staticData.cleanup.resignationProcess();
-        await staticData.setAnonymizationMode(staticData.data.assosiationConfiguration.anonymizationMode);
+        await staticData.setAnonymizationMode(staticData.data.organisationConfiguration.anonymizationMode);
     });
 
     test("lists active processes and resigned members", async ({ page, staticData }) => {
@@ -90,7 +90,7 @@ test.describe("Resignation management overview", () => {
     test("shows the expected anonymization date only with anonymization mode AFTER_DAYS", async ({ page, staticData }) => {
         const resigned = staticData.data.cadets[11];
         const finishedAt = staticData.data.resignationProcesses.find((process) => process.cadetId === resigned.id)!.finishedAt!;
-        const delayDays = staticData.data.assosiationConfiguration.anonymizationDelayDays;
+        const delayDays = staticData.data.organisationConfiguration.anonymizationDelayDays;
         const header = page.getByRole("columnheader", { name: t.tableheaders.expectedAnonymization });
 
         await test.step("hidden with anonymization mode MANUAL", async () => {

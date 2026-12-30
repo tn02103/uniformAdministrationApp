@@ -1,7 +1,7 @@
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
-import { prisma } from "@/lib/db";
-import { CadetStatus, Prisma } from "@/prisma/client";
+import { prisma, DbTransactionClient } from "@/lib/db";
+import { CadetStatus } from "@/prisma/client";
 import { AnonymizeCadetInput, anonymizeCadetSchema } from "@/zod/cadet";
 
 /** Value written to firstname and lastname of an anonymized cadet. Also used by migration 20260420000000_cadet_resign_process. */
@@ -12,13 +12,13 @@ export const ANONYMIZED_CADET_NAME = "xxxx";
 // Runs inside the given transaction client, otherwise inside its own transaction.
 export const __unsecuredAnonymizeCadet = async (
     cadetId: string,
-    fk_assosiation: string,
-    client?: Prisma.TransactionClient,
+    organisationId: string,
+    client?: DbTransactionClient,
 ) => {
-    const anonymize = async (tx: Prisma.TransactionClient) => {
+    const anonymize = async (tx: DbTransactionClient) => {
         const result = await tx.cadet.updateMany({
             // the status condition guards against concurrent or repeated anonymization
-            where: { id: cadetId, fk_assosiation, status: CadetStatus.RESIGNED, deletedAt: null },
+            where: { id: cadetId, organisationId, status: CadetStatus.RESIGNED, deletedAt: null },
             data: {
                 firstname: ANONYMIZED_CADET_NAME,
                 lastname: ANONYMIZED_CADET_NAME,
@@ -33,7 +33,7 @@ export const __unsecuredAnonymizeCadet = async (
 
         // free text about the cadet written when the resignation process was started
         await tx.resignationProcess.updateMany({
-            where: { cadetId, fk_assosiation },
+            where: { cadetId, organisationId },
             data: { inspectorComment: null },
         });
     };
@@ -55,6 +55,6 @@ export const anonymizeCadet = (data: AnonymizeCadetInput) =>
         data,
         anonymizeCadetSchema,
         { cadetId: data.cadetId }
-    ).then(([{ assosiation }, { cadetId }]) =>
-        __unsecuredAnonymizeCadet(cadetId, assosiation)
+    ).then(([{ organisationId }, { cadetId }]) =>
+        __unsecuredAnonymizeCadet(cadetId, organisationId)
     );

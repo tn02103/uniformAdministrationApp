@@ -11,9 +11,10 @@ description: "Use when working with Prisma schema, creating or modifying migrati
 - **Schema**: `prisma/schema.prisma`
 
 ## Multi-tenancy
-Every model that belongs to an assosiation has an `fk_assosiation` column (mapped to `assosiation_id` in the DB).
-- **New code**: use field name `fk_assosiation`
-- **Rule**: every Prisma query MUST include `fk_assosiation` (or reach it via a relation) in the `where` clause
+Every model that belongs to an organisation has an `organisationId` column (mapped to `organisation_id` in the DB).
+- **New code**: use field name `organisationId`
+- **Legacy**: `fk_assosiation` or `assosiationId` — both map to the same column; migrate to `organisationId` when touching a file
+- **Rule**: every Prisma query MUST include `organisationId` (or reach it via a relation) in the `where` clause
 
 ## Soft Delete
 Models with soft delete: `Uniform`, `UniformType`, `UniformGeneration`, `Cadet`, `Material`, `MaterialGroup`.
@@ -85,7 +86,7 @@ Prisma checks are required but not always sufficient. For migrations involving v
 ```typescript
 const staticData = new StaticData(0); // index 0–99 → each index = separate org
 await staticData.resetData();         // wipe + reload full dataset for this org
-await staticData.cleanup.removeassosiation(); // full teardown
+await staticData.cleanup.removeOrganisation(); // full teardown
 ```
 `staticData.ids` exposes all known UUIDs (cadetIds, uniformIds, etc.) for use in assertions.
 

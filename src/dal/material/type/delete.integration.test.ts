@@ -1,6 +1,6 @@
 import { isToday, runServerActionTest } from "@/dal/_helper/testHelper"
 import { markDeleted } from "./delete"
-import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { prisma } from "@/lib/db";
 
 const {ids, cleanup} = staticData;
@@ -42,7 +42,7 @@ it('should only change the sortOrder of materials in the same group', async () =
     const getOtherMaterials = () => prisma.material.findMany({
         where: {
             fk_materialGroup: { not: ids.materialGroupIds[1] },
-            materialGroup: { fk_assosiation: { in: [staticData.fk_assosiation, wrongAssosiation.fk_assosiation] } },
+            materialGroup: { organisationId: { in: [staticData.organisationId, wrongOrganisation.organisationId] } },
         },
         select: { id: true, sortOrder: true },
         orderBy: { id: "asc" },

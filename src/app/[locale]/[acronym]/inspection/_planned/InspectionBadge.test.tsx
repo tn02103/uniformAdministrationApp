@@ -1,10 +1,9 @@
 import { InspectionBadge } from "@/app/[locale]/[acronym]/inspection/_planned/InspectionBadge";
 import { PlannedInspectionType } from "@/types/inspectionTypes";
-import '@testing-library/jest-dom';
 import { render, screen } from "@testing-library/react";
 import dayjs from "@/lib/dayjs";
 
-const defaultValues = { id: "", fk_assosiation: "", active: true, name: '', deregistrations: [] };
+const defaultValues = { id: "", organisationId: "", active: true, name: '', deregistrations: [] };
 
 describe('InspectionBadge', () => {
     it('new', () => {
@@ -32,7 +31,6 @@ describe('InspectionBadge', () => {
         render(<InspectionBadge inspection={insp} />);
 
         const comp = screen.getByTestId('lbl_badge');
-        expect(comp).toBeInTheDocument();
         expect(comp).toHaveTextContent('inspection.planned.badge.planned');
         expect(comp).toHaveClass(/bg-secondary/);
     });

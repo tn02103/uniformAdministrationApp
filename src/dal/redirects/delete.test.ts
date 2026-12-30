@@ -8,7 +8,7 @@ import { genericSAValidator } from "@/actions/validations";
 
 describe("deleteRedirect", () => {
 
-    const mockAssosiation = "test-assosiation-id";
+    const mockOrganisation = "test-organisation-id";
     const mockId = "961a294a-8ac3-4329-a844-af6b85af5d68";
 
     beforeAll(() => {
@@ -19,7 +19,7 @@ describe("deleteRedirect", () => {
 
         prismaMock.redirect.findUnique.mockResolvedValue({
             id: mockId,
-            assosiationId: mockAssosiation,
+            organisationId: mockOrganisation,
         });
         prismaMock.redirect.delete.mockResolvedValue({});
     });
@@ -37,7 +37,7 @@ describe("deleteRedirect", () => {
             where: { id: mockId },
         });
         expect(revalidatePath).toHaveBeenCalledWith(
-            `/[locale]/${mockAssosiation}/app/redirects`,
+            `/[locale]/${mockOrganisation}/app/redirects`,
             "page"
         );
         expect(result).toBeUndefined(); // No error returned on success
@@ -53,7 +53,7 @@ describe("deleteRedirect", () => {
     it("should throw an error if the redirect does not belong to the association", async () => {
         prismaMock.redirect.findUnique.mockResolvedValue({
             id: mockId,
-            assosiationId: "different-association-id",
+            organisationId: "different-association-id",
         });
 
         await expect(deleteRedirect(mockId)).rejects.toThrow(

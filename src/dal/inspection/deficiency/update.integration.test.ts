@@ -1,9 +1,9 @@
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
-import { staticData, wrongAssosiation } from "../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../vitest/setup-dal-integration";
 import { updateDeficiency } from "./update";
 
-const otherOrg = wrongAssosiation;
+const otherOrg = wrongOrganisation;
 
 describe('updateDeficiency Integration Tests', () => {
     beforeAll(async () => {
@@ -12,7 +12,7 @@ describe('updateDeficiency Integration Tests', () => {
     });
     afterAll(async () => {
         global.__ROLE__ = undefined;
-        await staticData.cleanup.removeAssosiation();
+        await staticData.cleanup.removeOrganisation();
     });
     afterEach(async () => {
         await staticData.resetData();

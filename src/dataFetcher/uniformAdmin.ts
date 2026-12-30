@@ -5,7 +5,6 @@ import { UniformSize, UniformType } from "@/types/globalUniformTypes";
 import useSWR from "swr";
 import { swrKeys } from "./swrKeys";
 
-
 export function useUniformTypeList(fallbackData?: UniformType[]) {
     const { data, mutate } = useSWR(
         swrKeys.uniformTypeList,

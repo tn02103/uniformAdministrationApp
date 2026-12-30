@@ -1,6 +1,7 @@
 import { Page } from "playwright/test";
 import { AnonymizationConfigComponent } from "./AnonymizationConfig.component";
 import { ResignationProcessComponent } from "./ResignationProcess.component";
+import { TwoFactorAuthConfigComponent } from "./TwoFactorAuthConfig.component";
 
 export class SettingsPage {
 
@@ -8,6 +9,7 @@ export class SettingsPage {
 
     readonly anonymizationConfig: AnonymizationConfigComponent;
     readonly resignationProcess: ResignationProcessComponent;
+    readonly twoFactorAuthConfig: TwoFactorAuthConfigComponent;
 
     static readonly url = '/de/app/admin/settings';
 
@@ -15,6 +17,7 @@ export class SettingsPage {
         this.page = page;
         this.anonymizationConfig = new AnonymizationConfigComponent(page);
         this.resignationProcess = new ResignationProcessComponent(page);
+        this.twoFactorAuthConfig = new TwoFactorAuthConfigComponent(page);
     }
 
     async goto() {

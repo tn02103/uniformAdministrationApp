@@ -1,10 +1,10 @@
 import { prisma } from "@/lib/db";
 import { AuthRole } from "@/lib/AuthRoles";
-import { staticData, wrongAssosiation } from "../../../../../vitest/setup-dal-integration";
+import { staticData, wrongOrganisation } from "../../../../../vitest/setup-dal-integration";
 import { createResignationProcessTemplate, getResignationProcessTemplateList, updateResignationProcessTemplate, deleteResignationProcessTemplate } from "./index";
 
 const { ids } = staticData;
-const wrongOrg = wrongAssosiation;
+const wrongOrg = wrongOrganisation;
 
 /** Finishes the only active process of template[0], so template[0] is only used by finished processes. */
 const finishActiveProcess = () => prisma.resignationProcess.update({
@@ -250,7 +250,7 @@ describe('<ResignationProcessTemplate> Integration Tests', () => {
             await softDeleteDefaultTemplate();
 
             const defaultTemplates = await prisma.resignationProcessTemplate.findMany({
-                where: { fk_assosiation: staticData.fk_assosiation, defaultProcess: true },
+                where: { organisationId: staticData.organisationId, defaultProcess: true },
             });
             expect(defaultTemplates).toHaveLength(0);
         });
@@ -270,8 +270,8 @@ describe('<ResignationProcessTemplate> Integration Tests', () => {
             await deleteResignationProcessTemplate({ id: ids.resignationProcessTemplateIds[1] });
             global.__ROLE__ = undefined;
 
-            const config = await prisma.assosiationConfiguration.findUniqueOrThrow({
-                where: { assosiationId: staticData.fk_assosiation },
+            const config = await prisma.organisationConfiguration.findUniqueOrThrow({
+                where: { organisationId: staticData.organisationId },
             });
             expect(config.resignationProcessEnabled).toBe(true);
         });
@@ -286,16 +286,16 @@ describe('<ResignationProcessTemplate> Integration Tests', () => {
             global.__ROLE__ = undefined;
 
             expect(result).toHaveLength(0);
-            const config = await prisma.assosiationConfiguration.findUniqueOrThrow({
-                where: { assosiationId: staticData.fk_assosiation },
+            const config = await prisma.organisationConfiguration.findUniqueOrThrow({
+                where: { organisationId: staticData.organisationId },
             });
             expect(config.resignationProcessEnabled).toBe(false);
 
             // other organisations are not affected
-            const wrongOrgConfig = await prisma.assosiationConfiguration.findUniqueOrThrow({
-                where: { assosiationId: wrongOrg.fk_assosiation },
+            const wrongOrgConfig = await prisma.organisationConfiguration.findUniqueOrThrow({
+                where: { organisationId: wrongOrg.organisationId },
             });
-            expect(wrongOrgConfig.resignationProcessEnabled).toBe(wrongOrg.data.assosiationConfiguration.resignationProcessEnabled);
+            expect(wrongOrgConfig.resignationProcessEnabled).toBe(wrongOrg.data.organisationConfiguration.resignationProcessEnabled);
 
             await staticData.setResignationProcessEnabled(true);
         });
