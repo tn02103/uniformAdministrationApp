@@ -31,6 +31,11 @@ export const completeChecklistSchema = z.object({
 });
 export type CompleteChecklistInput = z.infer<typeof completeChecklistSchema>;
 
+export const cancelResignationProcessSchema = z.object({
+    resignationProcessId: z.uuid(),
+});
+export type CancelResignationProcessInput = z.infer<typeof cancelResignationProcessSchema>;
+
 export const resignationProcessModalFormSchema = z.object({
     templateId: z.uuid(),
     items: z.record(z.uuid(), z.boolean()),

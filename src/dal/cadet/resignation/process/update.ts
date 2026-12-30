@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { AnonymizationMode, CadetStatus } from "@/prisma/client";
 import { __unsecuredAnonymizeCadet } from "../../anonymization/anonymize";
 import { completeChecklistItemSchema, CompleteChecklistItemInput, completeChecklistSchema, CompleteChecklistInput } from "@/zod/resignationProcess";
+import { __unsecuredResolveCadetDeficiencies } from "./create";
 
 /**
  * Marks a single checklist item as completed or uncompleted within a resignation process.
@@ -53,6 +54,7 @@ export const completeChecklistItem = (data: CompleteChecklistItemInput) =>
 /**
  * Finishes the resignation process without changing checklist item completion state.
  * Sets finishedAt and the cadet status to RESIGNED. cadet.resignedAt keeps the start date of the process.
+ * Resolves all open deficiencies of the cadet.
  * Anonymizes the cadet right away when the organisation's anonymizationMode is IMMEDIATELY.
  * @param data resignationProcessId
  * @throws {Error} When the resignation process is already finished.
@@ -64,7 +66,7 @@ export const completeProcess = (data: CompleteChecklistInput) =>
         data,
         completeChecklistSchema,
         { resignationProcessId: data.resignationProcessId }
-    ).then(([{ assosiation }, { resignationProcessId }]) =>
+    ).then(([{ assosiation, username }, { resignationProcessId }]) =>
         prisma.$transaction(async (client) => {
             const now = new Date();
             const process = await client.resignationProcess.findUniqueOrThrow({
@@ -90,6 +92,8 @@ export const completeProcess = (data: CompleteChecklistInput) =>
                     }
                 },
             });
+
+            await __unsecuredResolveCadetDeficiencies(client, process.cadetId, assosiation, username);
 
             const config = await client.assosiationConfiguration.findUniqueOrThrow({
                 where: { assosiationId: assosiation },

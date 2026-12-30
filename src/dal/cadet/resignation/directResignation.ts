@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { AnonymizationMode, CadetStatus } from "@/prisma/enums";
 import { ReturnCadetDirectlyInput, returnCadetDirectlySchema } from "@/zod/resignationProcess";
 import { __unsecuredAnonymizeCadet } from "../anonymization/anonymize";
-import { __unsecuredProcessCadetEquipmentReturn } from "./process/create";
+import { __unsecuredProcessCadetEquipmentReturn, __unsecuredResolveCadetDeficiencies } from "./process/create";
 
 /**
  * Resigns a cadet directly without creating a resignation process.
@@ -58,10 +58,10 @@ export const resignMemberDirectly = async (data: ReturnCadetDirectlyInput) =>
                 client,
                 cadetId,
                 assosiation,
-                username,
                 selectedUniformIds ?? [],
                 selectedMaterialIds ?? [],
             );
+            await __unsecuredResolveCadetDeficiencies(client, cadetId, assosiation, username);
 
             await client.cadet.update({
                 where: { id: cadetId, fk_assosiation: assosiation, deletedAt: null },
