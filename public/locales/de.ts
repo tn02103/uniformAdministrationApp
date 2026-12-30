@@ -1051,7 +1051,6 @@ export default {
                     message: "Der Austrittsprozess wird abgebrochen und {cadet} ist wieder aktiv.",
                     processDeleted: "Der Prozess wird mit allen Prüfpunkten und Bemerkungen gelöscht. Es kann später ein neuer Prozess gestartet werden.",
                     returnsKept: "Bereits zurückgegebene Uniformteile und Materialien bleiben zurückgegeben und müssen bei Bedarf neu ausgegeben werden.",
-                    deficienciesKept: "Offene Mängel bleiben offen.",
                     confirm: "Prozess abbrechen",
                     back: "Zurück",
                     success: "Der Austrittsprozess von {cadet} wurde abgebrochen",

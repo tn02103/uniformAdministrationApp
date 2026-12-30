@@ -84,7 +84,6 @@ export default function ResignationProcessOffcanvas({
                     <ul className="mb-0">
                         <li>{t('cancelProcess.processDeleted')}</li>
                         <li>{t('cancelProcess.returnsKept')}</li>
-                        <li>{t('cancelProcess.deficienciesKept')}</li>
                     </ul>
                 </>
             ),

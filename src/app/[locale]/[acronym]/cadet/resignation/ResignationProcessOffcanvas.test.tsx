@@ -187,7 +187,6 @@ describe("<ResignationProcessOffcanvas />", () => {
             render(<>{props.message}</>);
             expect(screen.getByText(`${base}.cancelProcess.processDeleted`)).toBeInTheDocument();
             expect(screen.getByText(`${base}.cancelProcess.returnsKept`)).toBeInTheDocument();
-            expect(screen.getByText(`${base}.cancelProcess.deficienciesKept`)).toBeInTheDocument();
         });
 
         it("cancels the process after the confirmation and closes the offcanvas", async () => {

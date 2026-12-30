@@ -1051,7 +1051,6 @@ export default {
                     message: "The exit process will be cancelled and {cadet} will be active again.",
                     processDeleted: "The process is deleted with all its checklist items and comments. A new process can be started later.",
                     returnsKept: "Uniform parts and materials that were already returned stay returned and have to be issued again if needed.",
-                    deficienciesKept: "Open deficiencies stay open.",
                     confirm: "Cancel process",
                     back: "Back",
                     success: "The exit process of {cadet} has been cancelled",
