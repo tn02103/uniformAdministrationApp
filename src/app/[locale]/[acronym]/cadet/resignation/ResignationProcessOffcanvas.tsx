@@ -1,6 +1,7 @@
 import { returnMaterial } from "@/actions/controllers/CadetMaterialController";
 import { ActionButton } from "@/components/Buttons/ActionButton";
-import { completeResignationChecklistItem, completeResignationProcess } from "@/dal/cadet/resignation/process";
+import { useModal } from "@/components/modals/modalProvider";
+import { cancelResignationProcess, completeResignationChecklistItem, completeResignationProcess } from "@/dal/cadet/resignation/process";
 import { returnUniformItem } from "@/dal/uniform/item/_index";
 import dayjs from "@/lib/dayjs";
 import { useScopedI18n } from "@/lib/locales/client";
@@ -26,6 +27,7 @@ export default function ResignationProcessOffcanvas({
     const tCommon = useScopedI18n("common");
 
     const router = useRouter();
+    const modal = useModal();
 
     const todoCount = member.resignationProcess.checklistItems.length;
     const completedCount = member.resignationProcess.checklistItems.filter(item => item.completedAt).length;
@@ -71,6 +73,32 @@ export default function ResignationProcessOffcanvas({
             toast.error(t('errors.completeProcess'));
         });
     }, [member.resignationProcess, router, onClose, t]);
+
+    const handleCancelProcess = useCallback(() => {
+        const cadet = member.fullname;
+        modal.simpleWarningModal({
+            header: t('cancelProcess.header', { cadet }),
+            message: (
+                <>
+                    <p>{t('cancelProcess.message', { cadet })}</p>
+                    <ul className="mb-0">
+                        <li>{t('cancelProcess.processDeleted')}</li>
+                        <li>{t('cancelProcess.returnsKept')}</li>
+                        <li>{t('cancelProcess.deficienciesKept')}</li>
+                    </ul>
+                </>
+            ),
+            primaryOption: t('cancelProcess.confirm'),
+            cancelOption: t('cancelProcess.back'),
+            primaryFunction: () => cancelResignationProcess({ resignationProcessId: member.resignationProcess.id }).then(() => {
+                toast.success(t('cancelProcess.success', { cadet }));
+                onClose();
+                router.refresh();
+            }).catch(() => {
+                toast.error(t('errors.cancelProcess'));
+            }),
+        });
+    }, [member.fullname, member.resignationProcess, modal, router, onClose, t]);
 
     return (
         <Offcanvas show onHide={onClose} placement="end" style={{ width: "500px" }} backdrop={true}>
@@ -131,13 +159,16 @@ export default function ResignationProcessOffcanvas({
                     </tbody>
                 </table>
                 {editable && (
-                    <div className="d-flex justify-content-center mt-3">
+                    <div className="d-flex justify-content-center gap-2 mt-3">
                         <Button
                             size="sm"
                             onClick={handleCompleteProcess}
                             variant={allCompleted ? "success" : (!uniformStatus || !materialStatus ? "warning" : "primary")}
                         >
                             {t('completeProcess')}
+                        </Button>
+                        <Button size="sm" variant="outline-danger" onClick={handleCancelProcess}>
+                            {t('cancelProcess.button')}
                         </Button>
                     </div>
                 )}

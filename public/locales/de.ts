@@ -1045,9 +1045,21 @@ export default {
                     materialComplete: "Materialien vollständig zurückgegeben",
                 },
                 completeProcess: "Vereinsaustritt abschließen",
+                cancelProcess: {
+                    button: "Austrittsprozess abbrechen",
+                    header: "Austrittsprozess von {cadet} abbrechen",
+                    message: "Der Austrittsprozess wird abgebrochen und {cadet} ist wieder aktiv.",
+                    processDeleted: "Der Prozess wird mit allen Prüfpunkten und Bemerkungen gelöscht. Es kann später ein neuer Prozess gestartet werden.",
+                    returnsKept: "Bereits zurückgegebene Uniformteile und Materialien bleiben zurückgegeben und müssen bei Bedarf neu ausgegeben werden.",
+                    deficienciesKept: "Offene Mängel bleiben offen.",
+                    confirm: "Prozess abbrechen",
+                    back: "Zurück",
+                    success: "Der Austrittsprozess von {cadet} wurde abgebrochen",
+                },
                 errors: {
                     toggleTask: "Beim Ändern des Prüfpunkts ist ein Fehler aufgetreten",
                     completeProcess: "Beim Abschließen des Austrittsprozesses ist ein Fehler aufgetreten",
+                    cancelProcess: "Beim Abbrechen des Austrittsprozesses ist ein Fehler aufgetreten",
                     withdrawMaterial: "Beim Zurückziehen des Materials ist ein Fehler aufgetreten",
                     withdrawUniform: "Beim Zurückziehen der Uniform ist ein Fehler aufgetreten",
                 }
