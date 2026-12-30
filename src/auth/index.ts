@@ -15,6 +15,8 @@ export { userLoginMfa } from "./workflows/login/mfaStep";
 export { resendLoginEmailCode } from "./workflows/login/resendEmailCode";
 export { userLogout, userLogoutOtherDevices } from "./workflows/logout";
 export { addTwoFactorApp, removeUnverifiedTwoFactorApp, verifyTwoFactorAuthApp } from "./workflows/mfa/addApp";
+export { adminGetMfaApps } from "./workflows/mfa/adminGetMfaApps";
+export { adminRemoveMfaApp } from "./workflows/mfa/adminRemoveMfaApp";
 export { removeMfaApp } from "./workflows/mfa/removeApp";
 export { setDefaultMfaMethod, toggleUserMfa } from "./workflows/mfa/settings";
 export { userChangePassword } from "./workflows/password/changePassword";

@@ -84,6 +84,34 @@ export const getMfaPolicy = (userId: string, organisationId: string) =>
         },
     });
 
+/** MFA settings of the user, the 2FA rule of the organisation and all TOTP apps (also unverified ones). */
+export const findMfaConfiguration = (userId: string, organisationId: string) =>
+    prisma.user.findUniqueOrThrow({
+        where: { id: userId, organisationId },
+        select: {
+            role: true,
+            twoFAEnabled: true,
+            default2FAMethod: true,
+            organisation: {
+                select: {
+                    organisationConfiguration: {
+                        select: { twoFactorAuthRule: true },
+                    },
+                },
+            },
+            twoFactorApps: {
+                orderBy: { createdAt: "asc" },
+                select: {
+                    id: true,
+                    appName: true,
+                    createdAt: true,
+                    verifiedAt: true,
+                    lastUsedAt: true,
+                },
+            },
+        },
+    });
+
 /** Account details, 2FA rule of the organisation, verified TOTP apps and devices for the profile page. */
 export const findProfile = (userId: string, organisationId: string) =>
     prisma.user.findUnique({

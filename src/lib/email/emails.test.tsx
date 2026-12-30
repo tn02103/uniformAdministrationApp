@@ -8,6 +8,7 @@ import { InspectionReview } from "@/types/deficiencyTypes";
 import { EmailTestLocale, setEmailTestLocale, translate } from "../../../vitest/helpers/emailTestI18n";
 import { sendTokenViaEmail } from "./emailToken";
 import { sendInspectionReviewMail } from "./inspectionReview";
+import { sendMfaAppRemovedByAdminEmail } from "./mfaAppRemovedByAdminEmail";
 import { sendPasswordChangedEmail } from "./passwordChangedEmail";
 import { sendPasswordCompromisedEmail } from "./passwordCompromisedEmail";
 import { sendPasswordResetEmail } from "./passwordResetEmail";
@@ -112,6 +113,24 @@ describe.each(["de", "en"] as const)("emails in locale %s", (locale) => {
         expect(contentText(mail.html)).toContain(tr("emails.passwordCompromised.greeting", { name: user.name }));
         expect(contentText(mail.html)).toContain(tr("emails.passwordCompromised.body"));
         expect(noticeText(mail.html)).toContain(tr("emails.passwordCompromised.securityNotice"));
+    });
+
+    it("MFA app removed by an admin", async () => {
+        await sendMfaAppRemovedByAdminEmail({
+            userId: user.id, appName: "Work phone", adminName: "Ada Admin", removedAt: new Date("2026-12-20T10:00:00Z"),
+        });
+
+        const [mail] = sentMails();
+        expect(mail.to).toBe(user.email);
+        expect(mail.subject).toBe(tr("emails.mfaAppRemovedByAdmin.subject"));
+        expectSharedLayout(mail, locale, tr("emails.mfaAppRemovedByAdmin.heading"));
+        const content = contentText(mail.html);
+        expect(content).toContain(tr("emails.mfaAppRemovedByAdmin.greeting", { name: user.name }));
+        expect(content).toContain("Work phone");
+        expect(content).toContain("20.12.2026 11:00"); // Europe/Berlin
+        expect(content).toContain("Ada Admin");
+        expect(content).toContain(tr("emails.mfaAppRemovedByAdmin.sessionsEnded"));
+        expect(noticeText(mail.html)).toContain(tr("emails.mfaAppRemovedByAdmin.securityNotice"));
     });
 
     describe("refresh token reuse confirmed (developers only)", () => {
@@ -250,6 +269,9 @@ describe("error handling", () => {
         sendMail.mockRejectedValue(new Error("SMTP down"));
         await expect(sendPasswordCompromisedEmail(user.id)).resolves.toBeUndefined();
         await expect(sendUserBlockedEmail(user.id)).resolves.toBeUndefined();
+        await expect(sendMfaAppRemovedByAdminEmail({
+            userId: user.id, appName: "App", adminName: "Admin", removedAt: new Date(),
+        })).resolves.toBeUndefined();
         vi.stubEnv("DEVELOPER_NOTIFICATION_EMAILS", "dev1@example.com");
         await expect(sendRefreshTokenReuseConfirmedEmail({
             userId: user.id, tokenFamilyId: "family-1", trigger: "escalation", detectedAt: new Date(),

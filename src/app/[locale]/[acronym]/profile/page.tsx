@@ -1,4 +1,4 @@
-import { getOwnProfileData } from "@/dal/auth/index";
+import { getOwnProfileData } from "@/auth";
 import { ProfileContent } from "./Content";
 import { notFound } from "next/navigation";
 

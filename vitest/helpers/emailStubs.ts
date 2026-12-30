@@ -27,3 +27,6 @@ export const sendPasswordCompromisedEmail = async () => {};
 
 // newLoginEmail.tsx stubs
 export const sendNewLoginEmail = async () => {};
+
+// mfaAppRemovedByAdminEmail.tsx stubs
+export const sendMfaAppRemovedByAdminEmail = async () => {};

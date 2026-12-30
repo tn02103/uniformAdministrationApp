@@ -3,6 +3,7 @@ import { AuthRole } from "@/lib/AuthRoles";
 import { User } from "@/types/userTypes";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ComponentProps } from "react";
 import { vi, type Mock } from "vitest";
 import { UserOffcanvas } from "./UserOffcanvas";
 import { setTimeout } from "timers/promises";
@@ -34,6 +35,11 @@ vi.mock("@/dal/user", () => ({
     deleteUser: mockDeleteUser,
     createUser: mockCreateUser,
     adminLogoutUserEverywhere: mockAdminLogoutUserEverywhere,
+}));
+
+// Has its own test file
+vi.mock("./UserOffcanvasMfaSection", () => ({
+    UserOffcanvasMfaSection: ({ userId }: { userId: string }) => <div data-testid="section_userMfa">{userId}</div>,
 }));
 
 // Modal mocks come from vitest/setup-components.tsx — no local vi.mock needed.
@@ -158,9 +164,6 @@ describe("<UserOffcanvas />", () => {
             const resetPasswordButton = screen.getByRole("button", { name: /resetPassword/ });
             expect(resetPasswordButton).toBeInTheDocument();
             expect(resetPasswordButton).toBeEnabled();
-
-            const reset2FAButton = screen.getByRole("button", { name: /reset2FA/ });
-            expect(reset2FAButton).toBeDisabled(); //  TODO: enable when 2FA is implemented
         });
 
         it("opens delete confirmation modal when delete button is clicked", async () => {
@@ -782,6 +785,34 @@ describe("<UserOffcanvas />", () => {
             await user.hover(screen.getByTestId("div_logoutEverywhere_ownUser"));
             expect(await screen.findByText("admin.user.actions.logoutEverywhere.ownUser")).toBeInTheDocument();
             expect(mockSimpleWarningModal).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("MFA section", () => {
+        const renderOffcanvas = (props: Partial<ComponentProps<typeof UserOffcanvas>> = {}) => render(
+            <UserOffcanvas
+                editable={false}
+                user={mockUser}
+                setSelectedUserId={mockSetSelectedUserId}
+                setEditable={mocksetEditable}
+                mutate={mockMutate}
+                currentUserId="admin-1"
+                {...props}
+            />
+        );
+
+        it("is shown for another user", () => {
+            renderOffcanvas();
+            expect(screen.getByTestId("section_userMfa")).toHaveTextContent(mockUser.id);
+        });
+
+        it.each([
+            ["the admin's own user", { currentUserId: mockUser.id }],
+            ["edit mode", { editable: true }],
+            ["a new user", { user: null, editable: true }],
+        ])("is hidden for %s", (_, props) => {
+            renderOffcanvas(props);
+            expect(screen.queryByTestId("section_userMfa")).not.toBeInTheDocument();
         });
     });
 

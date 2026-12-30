@@ -609,6 +609,7 @@ export default {
     },
     sidebar: {
         logout: "Abmelden",
+        logoutFailed: "Die Abmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
         changeLanguage: "Sprache wechseln",
         "message.inspection.start": "Die Kontrolle wurde erfolgreich gestartet",
         "message.inspection.startError": "Die Kontrolle konnte nicht gestartet werden. Bitte versuchen Sie es später erneut.",
@@ -785,8 +786,6 @@ export default {
             actions: {
                 resetPassword: "Passwort zurücksetzen",
                 resetPasswordConfirm: "Für {user} ein temporäres Passwort generieren? Alle aktiven Sitzungen werden beendet.",
-                reset2FA: "2FA zurücksetzen",
-                "reset2FA.notAvailable": "Noch nicht verfügbar",
                 logoutEverywhere: "Auf allen Geräten abmelden",
                 "logoutEverywhere.ownUser": "Nutzen Sie \"Von allen anderen Geräten abmelden\" auf Ihrer Profilseite",
                 logoutEverywhereConfirm: "{user} auf allen Geräten abmelden? Alle aktiven Sitzungen dieses Benutzers werden beendet.",
@@ -808,6 +807,31 @@ export default {
                 delete: "Das Löschen des Nutzers ist fehlgeschlagen",
                 create: "Das Anlegen des Nutzers ist fehlgeschlagen",
                 save: "Das Aktualisieren des Nutzers ist fehlgeschlagen",
+            },
+            mfa: {
+                title: "Zwei-Faktor-Authentifizierung",
+                active: "Aktiv",
+                inactive: "Inaktiv",
+                defaultMethod: "Standardmethode",
+                email: "E-Mail",
+                apps: "TOTP-Apps",
+                noApps: "Keine TOTP-Apps konfiguriert",
+                verified: "Verifiziert",
+                unverified: "Nicht verifiziert",
+                lastUsed: "Zuletzt verwendet: {date}",
+                neverUsed: "Noch nicht verwendet",
+                removeApp: "App {app} entfernen",
+                removeAppConfirm: {
+                    header: "TOTP-App entfernen",
+                    message: "App {app} entfernen? Der Benutzer wird auf allen Geräten abgemeldet und per E-Mail benachrichtigt.",
+                },
+                success: {
+                    appRemoved: "TOTP-App wurde entfernt",
+                },
+                error: {
+                    load: "Die Zwei-Faktor-Einstellungen konnten nicht geladen werden",
+                    removeApp: "Das Entfernen der TOTP-App ist fehlgeschlagen",
+                },
             },
             tempPassword: {
                 label: "Das temporäre Passwort lautet:",
@@ -1187,6 +1211,17 @@ export default {
             unknown: "Unbekannt",
             ifNotYou: "Falls Sie das waren, können Sie diese E-Mail ignorieren.",
             securityNotice: "Falls Sie das nicht waren, ändern Sie umgehend Ihr Passwort und melden Sie sich in Ihrem Profil auf allen anderen Geräten ab.",
+        },
+        mfaAppRemovedByAdmin: {
+            subject: "Änderung an Ihrer Zwei-Faktor-Authentifizierung",
+            heading: "TOTP-App entfernt",
+            greeting: "Guten Tag {name},",
+            body: "Ein Administrator hat eine TOTP-App von Ihrem UniformAdmin-Konto entfernt. Sie kann nicht mehr für die Anmeldung verwendet werden.",
+            app: "App",
+            time: "Zeitpunkt",
+            admin: "Administrator",
+            sessionsEnded: "Alle Ihre Sitzungen wurden beendet. Bitte melden Sie sich erneut an. Den Bestätigungscode können Sie dabei per E-Mail erhalten.",
+            securityNotice: "Falls Sie diese Änderung nicht erwartet haben, wenden Sie sich umgehend an Ihren Administrator.",
         },
         passwordCompromised: {
             subject: "Sicherheitshinweis: fehlgeschlagene Anmeldung bei Ihrem Konto",
