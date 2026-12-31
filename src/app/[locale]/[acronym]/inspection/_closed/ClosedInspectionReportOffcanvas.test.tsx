@@ -2,6 +2,7 @@ import { InspectionReview } from "@/types/deficiencyTypes";
 import { ClosedInspectionReportOffcanvas } from "./ClosedInspectionReportOffcanvas";
 import { useClosedInspectionReport } from "@/dataFetcher/inspection";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 vi.mock("@/dataFetcher/inspection", () => ({
     useClosedInspectionList: vi.fn().mockReturnValue({ closedInspectionList: [] }),
@@ -14,17 +15,20 @@ const mockReport: InspectionReview = {
     date: "2026-01-15",
     timeStart: "09:00",
     timeEnd: "12:00",
-    activeCadets: 4,
+    activeCadets: 3,
     cadetsInspected: 1,
     deregisteredCadets: 1,
     resignedCadets: 1,
     missingCadets: 1,
-    uniformCompleteCadets: 1,
+    missingTwiceCadets: 11,
+    incompleteUniformCadets: 12,
+    reserveItemsIssued: 13,
+    cadetsWithOpenDeficiencies: 14,
     resignationsStarted: 1,
     resignationsActive: 6,
     resignationsWithOpenItems: 5,
     newDeficiencies: 1,
-    activeDeficiencies: 2,
+    activeDeficiencies: 7,
     resolvedDeficiencies: 0,
     cadetList: [
         {
@@ -93,9 +97,8 @@ describe("<ClosedInspectionReportOffcanvas />", () => {
         );
 
         expect(screen.getByRole("dialog")).toBeInTheDocument();
-        expect(screen.getByText("Kontrolle Januar")).toBeInTheDocument();
-        expect(screen.getByText("2026-01-15")).toBeInTheDocument();
-        expect(screen.getByText("09:00 - 12:00")).toBeInTheDocument();
+        expect(screen.getByText(/: Kontrolle Januar$/)).toBeInTheDocument();
+        expect(screen.getByText("15.01.2026 · 09:00 - 12:00")).toBeInTheDocument();
     });
 
     it("renders cadet list with attendanceStatus column", () => {
@@ -107,13 +110,39 @@ describe("<ClosedInspectionReportOffcanvas />", () => {
         expect(screen.getByText("Schmidt, Anna")).toBeInTheDocument();
         expect(screen.getByText("Klein, Tom")).toBeInTheDocument();
 
-        // attendance labels via i18n mock: scope.key pattern
-        expect(screen.getByText(/attendanceStatus.inspected/i)).toBeInTheDocument();
-        expect(screen.getByText(/attendanceStatus.excused/i)).toBeInTheDocument();
-        expect(screen.getByText(/attendanceStatus.missing/i)).toBeInTheDocument();
-        expect(screen.getByText(/attendanceStatus.resigned/i)).toBeInTheDocument();
-        expect(screen.getByText(/report.resignationsWithOpenItems/i)).toBeInTheDocument();
-        expect(screen.getByText('5')).toBeInTheDocument();
+        // sorted by name, attendance labels via i18n mock: scope.key pattern
+        const attendance = screen.getAllByRole("row").slice(1)
+            .map((row) => within(row).getAllByRole("cell")[1].textContent?.split(".").pop());
+        expect(attendance).toEqual(["resigned", "missing", "inspected", "excused"]);
+    });
+
+    it("filters the cadet list by attendance", async () => {
+        const user = userEvent.setup();
+        const { rerender } = render(
+            <ClosedInspectionReportOffcanvas inspectionId="insp-1" onClose={vi.fn()} />
+        );
+        const names = () => screen.getAllByRole("row").slice(1)
+            .map((row) => within(row).getAllByRole("cell")[0].textContent);
+        const all = screen.getByRole("button", { name: /filter.all \(4\)/ });
+        const missing = screen.getByRole("button", { name: /attendanceStatus.missing \(1\)/ });
+        expect(all).toHaveAttribute("aria-pressed", "true");
+
+        await user.click(missing);
+        expect(names()).toEqual(["Klein, Tom"]);
+        expect(missing).toHaveAttribute("aria-pressed", "true");
+        expect(all).toHaveAttribute("aria-pressed", "false");
+
+        await user.click(all);
+        expect(names()).toHaveLength(4);
+
+        // another inspection starts without filter, and without buttons for a state nobody has
+        await user.click(missing);
+        vi.mocked(useClosedInspectionReport).mockReturnValue({
+            inspectionReport: { ...mockReport, id: "insp-2", cadetList: mockReport.cadetList.slice(0, 2) },
+        });
+        rerender(<ClosedInspectionReportOffcanvas inspectionId="insp-2" onClose={vi.fn()} />);
+        expect(names()).toHaveLength(2);
+        expect(screen.queryByRole("button", { name: /attendanceStatus.missing/ })).not.toBeInTheDocument();
     });
 
     it("XLSX download button has correct href", () => {
@@ -126,17 +155,26 @@ describe("<ClosedInspectionReportOffcanvas />", () => {
         expect(downloadLink).toHaveAttribute("href", "/api/inspection/insp-1/report");
     });
 
-    it("shows active deficiency count", () => {
+    it("shows the figures in four cards", () => {
         render(
             <ClosedInspectionReportOffcanvas inspectionId="insp-1" onClose={vi.fn()} />
         );
 
-        // Active deficiencies count = 2 (length of activeDeficiencyList)
-        // Find the dd element next to the activeDeficiencies label
-        const dialog = screen.getByRole("dialog");
-        // Ensure the active deficiencies label is present and at least one `dd` shows "2"
-        expect(within(dialog).getByText(/report.activeDeficiencies/i)).toBeInTheDocument();
-        const activeDefValues = within(dialog).getAllByText("2", { selector: "dd" });
-        expect(activeDefValues.length).toBeGreaterThan(0);
+        const values = (block: string) =>
+            within(screen.getByRole("region", { name: new RegExp(`overview.${block}$`) }))
+                .getAllByRole("definition").map(e => e.textContent);
+        expect(values("members")).toEqual(["1 (33 %)", "1", "1", "11"]);
+        expect(values("uniform")).toEqual(["12", "13"]);
+        expect(values("resignations")).toEqual(["1", "6", "5", "1"]);
+        // open deficiencies as of the inspection day, not the length of today's list (2)
+        expect(values("deficiencies")).toEqual(["7", "1", "0", "14"]);
+    });
+
+    it("shows no percentage without active members", () => {
+        vi.mocked(useClosedInspectionReport).mockReturnValue({ inspectionReport: { ...mockReport, activeCadets: 0, cadetsInspected: 0 } });
+        render(
+            <ClosedInspectionReportOffcanvas inspectionId="insp-1" onClose={vi.fn()} />
+        );
+        expect(screen.queryByText(/%\)/)).not.toBeInTheDocument();
     });
 });

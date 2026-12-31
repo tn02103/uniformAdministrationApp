@@ -25,5 +25,5 @@ export const getReportForDownload = async (
         return null;
     }
 
-    return prisma.$transaction((tx) => dbHandler.getInspectionReviewData(associationId, inspectionId, tx));
+    return dbHandler.getInspectionReviewData(associationId, inspectionId, prisma);
 };

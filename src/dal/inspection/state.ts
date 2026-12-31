@@ -94,7 +94,7 @@ export const getInspectionState = async (): Promise<InspectionStatus | null> => 
         active: true,
         state: 'active',
         inspectedCadets: count('inspected'),
-        activeCadets: attendance.reduce((sum, a) => sum + a.count, 0),
+        activeCadets: count('inspected') + count('excused') + count('missing'),
         deregistrations: count('excused'),
         resignedCadets: count('resigned'),
     }

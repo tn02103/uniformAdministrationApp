@@ -1,14 +1,23 @@
-import dayjs from "@/lib/dayjs";
 import { InspectionReview, InspectionReviewCadet, InspectionReviewDeficiency } from "@/types/deficiencyTypes";
 import { Prisma } from "@/prisma/client";
 import { inspectionAttendanceQuery, localDay } from "./_attendance";
 
 export class DBQuery {
+  /**
+   * All data of the inspection report. Pass `prisma` where possible: the queries only run in parallel on
+   * separate connections, inside a transaction they share one and run one after the other.
+   */
   getInspectionReviewData = async (fk_assosiation: string, id: string, client: Prisma.TransactionClient) => {
     const insp = await this.getInspectionInformation(id, client).then(d => d[0]);
-    const activeDeficiencieList = await this.getActiveDeficiencyList(id, client);
-    const cadetList = await this.getInspectionReviewCadetList(fk_assosiation, id, insp.date, client);
-    const resignations = await this.getResignationFigures(fk_assosiation, insp.date, client);
+    const [activeDeficiencieList, cadetList, resignations, uniformFigures, missingTwiceCadets] = await Promise.all([
+      this.getActiveDeficiencyList(id, client),
+      this.getInspectionReviewCadetList(fk_assosiation, id, insp.date, client),
+      this.getResignationFigures(fk_assosiation, insp.date, client),
+      this.getUniformFigures(fk_assosiation, id, insp.date, client),
+      this.getMissingTwiceCount(fk_assosiation, id, insp.date, client),
+    ]);
+    // members resigning that day who did not attend only count as resignations
+    const activeCadetList = cadetList.filter(c => c.attendanceStatus !== 'resigned');
     const countAttendance = (status: InspectionReviewCadet['attendanceStatus']) =>
       cadetList.filter(c => c.attendanceStatus === status).length;
     return {
@@ -17,16 +26,18 @@ export class DBQuery {
       name: insp.name,
       timeStart: insp.time_start,
       timeEnd: insp.time_end,
-      activeCadets: cadetList.length,
+      activeCadets: activeCadetList.length,
       cadetsInspected: countAttendance('inspected'),
       deregisteredCadets: countAttendance('excused'),
       resignedCadets: countAttendance('resigned'),
       missingCadets: countAttendance('missing'),
-      uniformCompleteCadets: cadetList.filter(c => c.attendanceStatus === 'inspected' && c.lastInspection?.uniformComplete).length,
+      missingTwiceCadets,
+      ...uniformFigures,
       ...resignations,
       newDeficiencies: Number(insp.newDeficiencies) ?? 0,
       activeDeficiencies: Number(insp.activeDeficiencies) ?? 0,
       resolvedDeficiencies: Number(insp.newlyResolvedDeficiencies) ?? 0,
+      cadetsWithOpenDeficiencies: activeCadetList.filter(c => c.activeDeficiencyCount > 0).length,
       cadetList: cadetList,
       activeDeficiencyList: activeDeficiencieList,
     } satisfies InspectionReview
@@ -105,6 +116,68 @@ export class DBQuery {
     return figures;
   }
 
+  /**
+   * Uniform of the active members as of the end of the given day (YYYY-MM-DD). Same rules as `getUniformCountByType`:
+   * a member misses items if any type has fewer issued than `issued_default`; the generation's reserve flag counts too.
+   * `issued_default` and the reserve flags have no history, changing them also changes the figures of old reports.
+   */
+  private getUniformFigures = async (organisationId: string, inspectionId: string, date: string, client: Prisma.TransactionClient) => {
+    const [figures] = await client.$queryRaw<{
+      incompleteUniformCadets: number,
+      reserveItemsIssued: number,
+    }[]>`
+      WITH members AS (
+          SELECT a."cadetId"
+            FROM (${inspectionAttendanceQuery(organisationId, { inspectionId })}) a
+           WHERE a."status" <> 'resigned'
+      ), types AS (
+          SELECT ut.id, ut.issued_default, ut.using_generation
+            FROM base.uniform_type ut
+           WHERE ut.fk_assosiation = ${organisationId}
+             AND (ut.recdelete IS NULL OR ${localDay('ut.recdelete')} > ${date}::date)
+      ), issued AS (
+          SELECT ui.fk_cadet,
+                 u.fk_uniform_type,
+                 u."isReserve" OR (t.using_generation AND COALESCE(g."isReserve", false)) AS "isReserve"
+            FROM base.uniform_issued ui
+            JOIN members m ON m."cadetId" = ui.fk_cadet
+            JOIN base.uniform u ON u.id = ui.fk_uniform
+            JOIN types t ON t.id = u.fk_uniform_type
+       LEFT JOIN base.uniform_generation g ON g.id = u.fk_generation
+           WHERE (u.recdelete IS NULL OR ${localDay('u.recdelete')} > ${date}::date)
+             AND ui.date_issued <= ${date}::date
+             AND (ui.date_returned IS NULL OR ui.date_returned > ${date}::date)
+      )
+      SELECT (SELECT COUNT(*)::int
+                FROM members m
+               WHERE EXISTS (SELECT 1
+                               FROM types t
+                              WHERE t.issued_default > (SELECT COUNT(*)
+                                                          FROM issued i
+                                                         WHERE i.fk_cadet = m."cadetId"
+                                                           AND i.fk_uniform_type = t.id))) AS "incompleteUniformCadets",
+             (SELECT COUNT(*)::int FROM issued WHERE "isReserve") AS "reserveItemsIssued"`;
+    return figures;
+  }
+
+  /** Members missing in this inspection and in the closed one before it. 0 if there is no earlier inspection. */
+  private getMissingTwiceCount = async (organisationId: string, inspectionId: string, date: string, client: Prisma.TransactionClient) => {
+    const previous = await client.inspection.findFirst({
+      where: { fk_assosiation: organisationId, date: { lt: date }, timeEnd: { not: null } },
+      orderBy: { date: 'desc' },
+      select: { id: true },
+    });
+    if (!previous) return 0;
+
+    const [{ count }] = await client.$queryRaw<{ count: number }[]>`
+      SELECT COUNT(*)::int AS "count"
+        FROM (${inspectionAttendanceQuery(organisationId, { inspectionId })}) a
+        JOIN (${inspectionAttendanceQuery(organisationId, { inspectionId: previous.id })}) b ON b."cadetId" = a."cadetId"
+       WHERE a."status" = 'missing'
+         AND b."status" = 'missing'`;
+    return count;
+  }
+
   getActiveDeficiencyList = (id: string, client: Prisma.TransactionClient): Promise<InspectionReviewDeficiency[]> =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     client.$queryRaw<any[]>`
@@ -170,12 +243,12 @@ export class DBQuery {
              ON lci."fk_cadet" = c."id"
 	  LEFT JOIN (SELECT "fk_cadet",
 				    	SUM(
-                CASE WHEN ("dateResolved" IS NULL OR "dateResolved" > ${dayjs(date).toDate()})
+                CASE WHEN ("dateResolved" IS NULL OR "dateResolved" > ${date}::date)
 							  THEN 1 
 							  ELSE 0 END
               ) as "openDeficiencies",
               SUM(
-                CASE WHEN("dateResolved" IS NOT NULL AND "dateResolved" <= ${dayjs(date).toDate()})
+                CASE WHEN("dateResolved" IS NOT NULL AND "dateResolved" <= ${date}::date)
 							  THEN 1 
 							  ELSE 0 END
               ) as "overalClosedDeficiencies",
@@ -185,7 +258,7 @@ export class DBQuery {
 							  ELSE 0 END
               ) as "newlyClosedDeficiencies"
 			       FROM inspection.v_deficiency_by_cadet
-				  WHERE "dateCreated" <= ${dayjs(date).toDate()}
+				  WHERE "dateCreated" <= ${date}::date
 			   GROUP BY "fk_cadet") as "counts"
 	         ON counts.fk_cadet = c.id
           WHERE c.fk_assosiation= ${fk_assosiation}

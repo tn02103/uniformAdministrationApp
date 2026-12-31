@@ -45,7 +45,7 @@ describe('getInspectionState', () => {
         expect(result.activeCadets).toBe(9);
         expect(result.deregistrations).toBe(3);
     })
-    it('active: members resigning today stay counted, as excused or resigned', async () => {
+    it('active: members resigning today stay counted if excused, else they are no longer active', async () => {
         // SETUP: deregistered cadet[9] starts resigning, cadet[0] resigned
         await prisma.inspection.update({
             where: { id: inspectionIds[4] },
@@ -56,7 +56,7 @@ describe('getInspectionState', () => {
 
         try {
             const result: any = await getInspectionState();
-            expect(result.activeCadets).toBe(9);
+            expect(result.activeCadets).toBe(8);
             // cadet[6], cadet[7] and cadet[9]; cadet[8] was deleted before today
             expect(result.deregistrations).toBe(3);
             expect(result.resignedCadets).toBe(1);

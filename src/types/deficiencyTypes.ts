@@ -62,7 +62,7 @@ export type InspectionStatus = {
     inspectedCadets: number,
     activeCadets: number,
     deregistrations: number,
-    /** Members whose resignation started today and who were neither inspected nor excused */
+    /** Members whose resignation started today and who were neither inspected nor excused. Not in activeCadets */
     resignedCadets: number,
 }
 
@@ -81,11 +81,19 @@ export type InspectionReview = InspectionInformation & {
     timeStart: string,
     timeEnd: string,
     deregisteredCadets: number;
-    /** cadetsInspected + deregisteredCadets + resignedCadets + missingCadets */
+    /** cadetsInspected + deregisteredCadets + missingCadets */
     activeCadets: number;
+    /** Members whose resignation started that day and who were neither inspected nor excused. Not in activeCadets */
     resignedCadets: number;
     missingCadets: number;
-    uniformCompleteCadets: number;
+    /** Members also missing in the previous inspection. Part of missingCadets */
+    missingTwiceCadets: number;
+    /** Active members with fewer uniform items than required, also if they were not inspected */
+    incompleteUniformCadets: number;
+    /** Reserve items issued to active members */
+    reserveItemsIssued: number;
+    /** Active members with at least one open deficiency */
+    cadetsWithOpenDeficiencies: number;
     /** Resignations started on the inspection day, with or without a process */
     resignationsStarted: number;
     /** Resignation processes still running at the end of the inspection day */

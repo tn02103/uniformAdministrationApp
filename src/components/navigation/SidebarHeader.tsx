@@ -48,7 +48,7 @@ export const SidebarHeader = ({ assosiation }: SidebarHeaderProps) => {
                 <div data-testid="div_inspection" className="text-center d-none d-lg-block text-white-50 small">
                     {t(isCollapsed ? 'activeInspection.collapsed' : 'activeInspection.open', {
                         controlled: inspectionState.inspectedCadets,
-                        total: inspectionState.activeCadets - inspectionState.deregistrations - inspectionState.resignedCadets
+                        total: inspectionState.activeCadets - inspectionState.deregistrations
                     })}
                 </div>
             }

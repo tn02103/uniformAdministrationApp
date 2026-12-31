@@ -71,10 +71,10 @@ describe('inspection attendance rule', () => {
         expect(report.cadetList.find(c => c.cadet.id === cadetId)?.attendanceStatus).toBe(expected);
         expect(await getHistoryState()).toBe(expected);
 
-        // the numbers add up, and are the same in the report and in the list of closed inspections
+        // the numbers add up without the resigned members, and are the same in the report and in the list of closed inspections
         const { activeCadets, cadetsInspected, deregisteredCadets, resignedCadets, missingCadets } = report;
-        expect(cadetsInspected + deregisteredCadets + resignedCadets + missingCadets).toBe(activeCadets);
-        expect(report.cadetList).toHaveLength(activeCadets);
+        expect(cadetsInspected + deregisteredCadets + missingCadets).toBe(activeCadets);
+        expect(report.cadetList).toHaveLength(activeCadets + resignedCadets);
         expect(await getSummary()).toMatchObject({ activeCadets, cadetsInspected, deregisteredCadets, resignedCadets, missingCadets });
     });
 
@@ -132,5 +132,175 @@ describe('resignation figures of the report', () => {
 
         await prisma.materialIssued.update({ where: { id: issued.id }, data: { dateReturned: new Date('2023-08-12T10:00:00.000Z') } });
         expect((await getReport()).resignationsWithOpenItems).toBe(0);
+    });
+});
+
+describe('uniform figures of the report', () => {
+    const org = ids.fk_assosiation;
+    const [genType, plainType] = [ids.uniformTypeIds[0], ids.uniformTypeIds[2]]; // with and without generations
+    const [genItem, plainItem] = [ids.uniformIds[0][0], ids.uniformIds[2][0]];
+    const issue = (fk_uniform: string, dateIssued = '2023-01-01', dateReturned?: string, fk_cadet = cadetId) => prisma.uniformIssued.create({
+        data: { fk_cadet, fk_uniform, dateIssued: new Date(dateIssued), dateReturned: dateReturned ? new Date(dateReturned) : null },
+    });
+    const setDefault = (id: string, issuedDefault: number) => prisma.uniformType.update({ where: { id }, data: { issuedDefault } });
+
+    // start without issued items, required items and reserves
+    beforeEach(async () => {
+        await prisma.uniformIssued.deleteMany({ where: { cadet: { fk_assosiation: org } } });
+        await prisma.uniformType.updateMany({ where: { fk_assosiation: org }, data: { issuedDefault: 0 } });
+        await prisma.uniform.updateMany({ where: { type: { fk_assosiation: org } }, data: { isReserve: false } });
+        await prisma.uniformGeneration.updateMany({ where: { type: { fk_assosiation: org } }, data: { isReserve: false } });
+    });
+    afterEach(() => staticData.resetData());
+
+    it('counts active members with not enough items, also if they were not inspected', async () => {
+        expect((await getReport()).incompleteUniformCadets).toBe(0);
+
+        await setDefault(genType, 2);
+        const report = await getReport();
+        expect(report.incompleteUniformCadets).toBe(report.activeCadets);
+
+        await issue(genItem);
+        expect((await getReport()).incompleteUniformCadets).toBe(report.activeCadets);
+        await issue(ids.uniformIds[0][1]);
+        expect((await getReport()).incompleteUniformCadets).toBe(report.activeCadets - 1);
+
+        // a second type is missing now
+        await setDefault(plainType, 1);
+        expect((await getReport()).incompleteUniformCadets).toBe(report.activeCadets);
+    });
+
+    it('does not count types that were deleted before the inspection', async () => {
+        await setDefault(genType, 1);
+        await prisma.uniformType.update({ where: { id: genType }, data: { recdelete: new Date('2023-08-12T10:00:00.000Z') } });
+        expect((await getReport()).incompleteUniformCadets).toBe(0);
+    });
+
+    it.each([
+        { name: 'returned before', issued: '2023-01-01', returned: '2023-08-12', counted: false },
+        { name: 'returned on the day', issued: '2023-01-01', returned: '2023-08-13', counted: false },
+        { name: 'returned after', issued: '2023-01-01', returned: '2023-08-14', counted: true },
+        { name: 'issued on the day', issued: '2023-08-13', returned: undefined, counted: true },
+        { name: 'issued after', issued: '2023-08-14', returned: undefined, counted: false },
+    ])('uses the items issued at the end of the inspection day: $name', async ({ issued, returned, counted }) => {
+        await setDefault(plainType, 1);
+        await prisma.uniform.update({ where: { id: plainItem }, data: { isReserve: true } });
+        await issue(plainItem, issued, returned);
+
+        const report = await getReport();
+        expect(report.incompleteUniformCadets).toBe(report.activeCadets - (counted ? 1 : 0));
+        expect(report.reserveItemsIssued).toBe(counted ? 1 : 0);
+    });
+
+    it('counts reserve items by item and by generation, the latter only if the type uses generations', async () => {
+        await issue(genItem);
+        await issue(plainItem);
+        expect((await getReport()).reserveItemsIssued).toBe(0);
+
+        await prisma.uniform.update({ where: { id: plainItem }, data: { isReserve: true } });
+        expect((await getReport()).reserveItemsIssued).toBe(1);
+
+        const { fk_generation } = await prisma.uniform.findUniqueOrThrow({ where: { id: genItem } });
+        await prisma.uniformGeneration.update({ where: { id: fk_generation! }, data: { isReserve: true } });
+        expect((await getReport()).reserveItemsIssued).toBe(2);
+
+        await prisma.uniformType.update({ where: { id: genType }, data: { usingGenerations: false } });
+        expect((await getReport()).reserveItemsIssued).toBe(1);
+    });
+
+    it('does not count members who resigned on the inspection day', async () => {
+        await setDefault(genType, 1);
+        await prisma.uniform.update({ where: { id: plainItem }, data: { isReserve: true } });
+        await issue(plainItem);
+        const before = await getReport();
+        expect(before.reserveItemsIssued).toBe(1);
+
+        await setResignedAt('2023-08-13T10:00:00.000Z');
+        const after = await getReport();
+        expect(after.activeCadets).toBe(before.activeCadets - 1);
+        expect(after.incompleteUniformCadets).toBe(before.incompleteUniformCadets - 1);
+        expect(after.reserveItemsIssued).toBe(0);
+    });
+
+    it('ignores items and members of another organisation', async () => {
+        const [foreignItem, foreignCadet] = [wrongAssosiation.ids.uniformIds[2][0], wrongAssosiation.ids.cadetIds[0]];
+        const { isReserve } = await prisma.uniform.findUniqueOrThrow({ where: { id: foreignItem } });
+        const before = await getReport();
+        await prisma.uniform.update({ where: { id: foreignItem }, data: { isReserve: true } });
+        const entry = await issue(foreignItem, '2023-01-02', undefined, foreignCadet);
+        try {
+            const after = await getReport();
+            expect(after.reserveItemsIssued).toBe(before.reserveItemsIssued);
+            expect(after.incompleteUniformCadets).toBe(before.incompleteUniformCadets);
+        } finally {
+            await prisma.uniformIssued.delete({ where: { id: entry.id } });
+            await prisma.uniform.update({ where: { id: foreignItem }, data: { isReserve } });
+        }
+    });
+});
+
+describe('members missing twice in a row', () => {
+    const previousId = ids.inspectionIds[0]; // 2023-06-18
+
+    it('counts members missing in this and in the previous closed inspection', async () => {
+        await prisma.cadetInspection.deleteMany({ where: { fk_cadet: cadetId, fk_inspection: previousId } });
+        const { missingTwiceCadets, missingCadets } = await getReport();
+        expect(missingTwiceCadets).toBeGreaterThan(0);
+        expect(missingTwiceCadets).toBeLessThanOrEqual(missingCadets);
+
+        // deregistered last time
+        await prisma.deregistration.create({ data: { fk_cadet: cadetId, fk_inspection: previousId } });
+        expect((await getReport()).missingTwiceCadets).toBe(missingTwiceCadets - 1);
+        await prisma.deregistration.deleteMany({ where: { fk_cadet: cadetId, fk_inspection: previousId } });
+
+        // inspected this time
+        await setInspected();
+        expect((await getReport()).missingTwiceCadets).toBe(missingTwiceCadets - 1);
+    });
+
+    it('is 0 without an earlier closed inspection', async () => {
+        const { result } = await runServerActionTest(getClosedInspectionReport({ inspectionId: previousId }));
+        expect((result as InspectionReview).missingCadets).toBeGreaterThan(0);
+        expect((result as InspectionReview).missingTwiceCadets).toBe(0);
+    });
+});
+
+describe('members with open deficiencies', () => {
+    const dates = (created: string, resolved?: string) => ({
+        dateCreated: new Date(created), dateResolved: resolved ? new Date(resolved) : null,
+    });
+    beforeEach(async () => {
+        await prisma.deficiency.deleteMany({ where: { type: { fk_assosiation: ids.fk_assosiation } } });
+    });
+    afterEach(() => staticData.resetData());
+
+    const add = (created: string, resolved?: string) => prisma.deficiency.create({
+        data: {
+            fk_deficiencyType: ids.deficiencyTypeIds[0], fk_cadet: cadetId, description: 'test', comment: '',
+            userCreated: 'mana', userUpdated: 'mana', ...dates(created, resolved),
+        },
+    });
+
+    it.each([
+        { name: 'never resolved', created: '2023-08-01', resolved: undefined, open: 1 },
+        { name: 'created on the inspection day', created: '2023-08-13', resolved: undefined, open: 1 },
+        { name: 'created after it', created: '2023-08-14', resolved: undefined, open: 0 },
+        { name: 'resolved before it', created: '2023-08-01', resolved: '2023-08-12', open: 0 },
+        { name: 'resolved on the inspection day', created: '2023-08-01', resolved: '2023-08-13', open: 0 },
+        { name: 'resolved after it', created: '2023-08-01', resolved: '2023-08-14', open: 1 },
+    ])('$name', async ({ created, resolved, open }) => {
+        await add(created, resolved);
+        const report = await getReport();
+        expect(report.cadetsWithOpenDeficiencies).toBe(open);
+        expect(report.activeDeficiencies).toBe(open);
+    });
+
+    it('counts a member with several deficiencies once, and no resigned members', async () => {
+        await add('2023-08-01');
+        await add('2023-08-02');
+        expect(await getReport()).toMatchObject({ cadetsWithOpenDeficiencies: 1, activeDeficiencies: 2 });
+
+        await setResignedAt('2023-08-13T10:00:00.000Z');
+        expect(await getReport()).toMatchObject({ cadetsWithOpenDeficiencies: 0, activeDeficiencies: 2 });
     });
 });
