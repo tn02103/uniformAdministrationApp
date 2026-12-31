@@ -4,8 +4,8 @@ import { prisma } from "@/lib/db";
 import { AnonymizationMode, CadetStatus } from "@/prisma/client";
 import { staticData, wrongAssosiation } from "../../../../../vitest/setup-dal-integration";
 import { ANONYMIZED_CADET_NAME } from "../../anonymization/anonymize";
-import { __unsecuredProcessCadetEquipmentReturn } from "./create";
-import { completeResignationChecklistItem, completeResignationProcess, createResignationProcess, getActiveResignationProcessList, getResignedMemberlist } from "./index";
+import { __unsecuredProcessCadetEquipmentReturn, __unsecuredResolveCadetDeficiencies } from "./create";
+import { cancelResignationProcess, completeResignationChecklistItem, completeResignationProcess, createResignationProcess, getActiveResignationProcessList, getResignedMemberlist } from "./index";
 
 const { ids } = staticData;
 const wrongOrg = wrongAssosiation;
@@ -577,7 +577,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', selectedUniformIds, []
+                client, cadetId, staticData.fk_assosiation, selectedUniformIds, []
             );
         });
 
@@ -599,7 +599,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', [uniformId], []
+                client, cadetId, staticData.fk_assosiation, [uniformId], []
             );
         });
 
@@ -617,7 +617,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', [], selectedMaterialIds
+                client, cadetId, staticData.fk_assosiation, [], selectedMaterialIds
             );
         });
 
@@ -639,7 +639,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', [], [materialId]
+                client, cadetId, staticData.fk_assosiation, [], [materialId]
             );
         });
 
@@ -651,26 +651,6 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
         expect(entry!.dateReturned).not.toBeNull();
     });
 
-    it('should resolve all open deficiencies for the cadet', async () => {
-        const cadetId = ids.cadetIds[3];
-
-        await prisma.$transaction(async (client) => {
-            await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', [], []
-            );
-        });
-
-        const openDeficiencies = await prisma.deficiency.findMany({
-            where: { fk_cadet: cadetId, dateResolved: null },
-        });
-        expect(openDeficiencies).toHaveLength(0);
-
-        const resolvedDeficiencies = await prisma.deficiency.findMany({
-            where: { fk_cadet: cadetId, dateResolved: { not: null }, userResolved: 'mana' },
-        });
-        expect(resolvedDeficiencies.length).toBeGreaterThan(0);
-    });
-
     it('should not affect uniform items not in the selection', async () => {
         const cadetId = ids.cadetIds[3];
         const selectedUniformIds = [ids.uniformIds[0][80]]; // only one selected
@@ -678,7 +658,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', selectedUniformIds, []
+                client, cadetId, staticData.fk_assosiation, selectedUniformIds, []
             );
         });
 
@@ -695,7 +675,7 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
 
         await prisma.$transaction(async (client) => {
             await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', [], selectedMaterialIds
+                client, cadetId, staticData.fk_assosiation, [], selectedMaterialIds
             );
         });
 
@@ -704,14 +684,44 @@ describe('<__unsecuredProcessCadetEquipmentReturn> Integration Tests', () => {
         });
         expect(unselectedEntry).not.toBeNull(); // should still be un-returned
     });
+});
+
+describe('<__unsecuredResolveCadetDeficiencies> Integration Tests', () => {
+    beforeAll(async () => {
+        await staticData.resetData();
+    });
+
+    beforeEach(async () => {
+        await staticData.cleanup.deficiencies();
+    });
+
+    it('should resolve all open deficiencies for the cadet', async () => {
+        const cadetId = ids.cadetIds[3];
+
+        await prisma.$transaction(async (client) => {
+            await __unsecuredResolveCadetDeficiencies(
+                client, cadetId, staticData.fk_assosiation, 'mana'
+            );
+        });
+
+        const openDeficiencies = await prisma.deficiency.findMany({
+            where: { fk_cadet: cadetId, dateResolved: null },
+        });
+        expect(openDeficiencies).toHaveLength(0);
+
+        const resolvedDeficiencies = await prisma.deficiency.findMany({
+            where: { fk_cadet: cadetId, dateResolved: { not: null }, userResolved: 'mana' },
+        });
+        expect(resolvedDeficiencies.length).toBeGreaterThan(0);
+    });
 
     it('should not resolve deficiencies of other cadets', async () => {
         const cadetId = ids.cadetIds[3];
         const otherCadetId = ids.cadetIds[5]; // also has open deficiencies
 
         await prisma.$transaction(async (client) => {
-            await __unsecuredProcessCadetEquipmentReturn(
-                client, cadetId, staticData.fk_assosiation, 'mana', [], []
+            await __unsecuredResolveCadetDeficiencies(
+                client, cadetId, staticData.fk_assosiation, 'mana'
             );
         });
 
@@ -785,18 +795,146 @@ describe('<createResignationProcess> equipment return integration tests', () => 
         expect(entry!.dateReturned).toBeNull();
     });
 
-    it('should resolve all open cadet deficiencies when creating a process', async () => {
+    describe('open deficiencies', () => {
         const cadetId = ids.cadetIds[3]; // ACTIVE, has open deficiencies
+        const countOpen = () => prisma.deficiency.count({ where: { fk_cadet: cadetId, dateResolved: null } });
 
-        await createResignationProcess({
-            cadetId,
-            resignationProcessTemplateId: ids.resignationProcessTemplateIds[0],
+        beforeEach(async () => {
+            await staticData.cleanup.deficiencies();
         });
 
-        const openDeficiencies = await prisma.deficiency.findMany({
-            where: { fk_cadet: cadetId, dateResolved: null },
+        it('should stay open when a process is started and be resolved when it is completed', async () => {
+            const openBefore = await countOpen();
+            expect(openBefore).toBeGreaterThan(0);
+
+            const process = await createResignationProcess({
+                cadetId,
+                resignationProcessTemplateId: ids.resignationProcessTemplateIds[0],
+            });
+            expect(await countOpen()).toBe(openBefore);
+
+            await completeResignationProcess({ resignationProcessId: process.id });
+            expect(await countOpen()).toBe(0);
+            expect(await prisma.deficiency.count({ where: { fk_cadet: cadetId, userResolved: 'mana' } })).toBeGreaterThanOrEqual(openBefore);
         });
-        expect(openDeficiencies).toHaveLength(0);
+
+        it('should be resolved when a process is created as finished', async () => {
+            await createResignationProcess({
+                cadetId,
+                resignationProcessTemplateId: ids.resignationProcessTemplateIds[0],
+                finished: true,
+            });
+            expect(await countOpen()).toBe(0);
+        });
+    });
+});
+
+describe('<cancelResignationProcess> Integration Tests', () => {
+    const cadetId = ids.cadetIds[3]; // ACTIVE, has uniforms, materials and open deficiencies
+    const uniformId = ids.uniformIds[0][80];
+    const materialId = ids.materialIds[0];
+
+    beforeAll(async () => {
+        await staticData.resetData();
+    });
+
+    beforeEach(async () => {
+        await staticData.cleanup.cadet();
+        await staticData.cleanup.deficiencies();
+    });
+
+    const startProcess = () => createResignationProcess({
+        cadetId,
+        resignationProcessTemplateId: ids.resignationProcessTemplateIds[0],
+        selectedUniformIds: [uniformId],
+        selectedMaterialIds: [materialId],
+    });
+
+    it('should delete the process with its checklist items and set the cadet ACTIVE again', async () => {
+        const process = await startProcess();
+
+        await cancelResignationProcess({ resignationProcessId: process.id });
+
+        expect(await prisma.resignationProcess.findUnique({ where: { id: process.id } })).toBeNull();
+        expect(await prisma.resignationChecklistItem.count({ where: { processId: process.id } })).toBe(0);
+        const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: cadetId } });
+        expect(cadet.status).toBe(CadetStatus.ACTIVE);
+        expect(cadet.resignedAt).toBeNull();
+    });
+
+    it('should keep returned items returned and deficiencies open', async () => {
+        const openWhere = { fk_cadet: cadetId, dateResolved: null };
+        const openBefore = await prisma.deficiency.count({ where: openWhere });
+        expect(openBefore).toBeGreaterThan(0);
+        const process = await startProcess();
+
+        await cancelResignationProcess({ resignationProcessId: process.id });
+
+        expect(await prisma.uniformIssued.count({ where: { fk_cadet: cadetId, fk_uniform: uniformId, dateReturned: null } })).toBe(0);
+        expect(await prisma.materialIssued.count({ where: { fk_cadet: cadetId, fk_material: materialId, dateReturned: null } })).toBe(0);
+        expect(await prisma.deficiency.count({ where: openWhere })).toBe(openBefore);
+    });
+
+    it('should allow to start a new process afterwards', async () => {
+        const first = await startProcess();
+        await cancelResignationProcess({ resignationProcessId: first.id });
+
+        const second = await startProcess();
+
+        expect(second.id).not.toBe(first.id);
+        const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: cadetId } });
+        expect(cadet.status).toBe(CadetStatus.RESIGNING);
+    });
+
+    it('should not touch other processes', async () => {
+        const process = await startProcess();
+        const where = { fk_assosiation: staticData.fk_assosiation, id: { not: process.id } };
+        const before = await prisma.resignationProcess.findMany({ where, include: { checklistItems: true }, orderBy: { id: 'asc' } });
+        expect(before.length).toBeGreaterThan(0);
+
+        await cancelResignationProcess({ resignationProcessId: process.id });
+
+        expect(await prisma.resignationProcess.findMany({ where, include: { checklistItems: true }, orderBy: { id: 'asc' } })).toEqual(before);
+    });
+
+    it('should reject a finished process and change nothing', async () => {
+        const process = await startProcess();
+        await completeResignationProcess({ resignationProcessId: process.id });
+        const itemCount = await prisma.resignationChecklistItem.count({ where: { processId: process.id } });
+        expect(itemCount).toBeGreaterThan(0);
+
+        await expect(cancelResignationProcess({ resignationProcessId: process.id }))
+            .rejects.toThrow("Resignation process is already finished");
+
+        expect(await prisma.resignationChecklistItem.count({ where: { processId: process.id } })).toBe(itemCount);
+        const cadet = await prisma.cadet.findUniqueOrThrow({ where: { id: cadetId } });
+        expect(cadet.status).toBe(CadetStatus.RESIGNED);
+    });
+
+    it('should reject and keep the process when the cadet is not RESIGNING', async () => {
+        const process = await startProcess();
+        await prisma.cadet.update({ where: { id: cadetId }, data: { status: CadetStatus.RESIGNED } });
+
+        await expect(cancelResignationProcess({ resignationProcessId: process.id }))
+            .rejects.toThrow("Cadet is not RESIGNING");
+
+        expect(await prisma.resignationProcess.findUnique({ where: { id: process.id } })).not.toBeNull();
+    });
+
+    it('should reject a process of another org', async () => {
+        const resignationProcessId = wrongOrg.ids.resignationProcessIds[0];
+
+        await expect(cancelResignationProcess({ resignationProcessId })).rejects.toThrow();
+
+        expect(await prisma.resignationProcess.findUnique({ where: { id: resignationProcessId } })).not.toBeNull();
+    });
+
+    it('should reject insufficient role', async () => {
+        const process = await startProcess();
+        global.__ROLE__ = AuthRole.inspector;
+        await expect(cancelResignationProcess({ resignationProcessId: process.id })).rejects.toThrow();
+        global.__ROLE__ = undefined;
+        expect(await prisma.resignationProcess.findUnique({ where: { id: process.id } })).not.toBeNull();
     });
 });
 

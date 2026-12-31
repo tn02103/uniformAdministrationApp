@@ -84,6 +84,37 @@ test.describe("Resignation management overview", () => {
             await expect(offcanvas).toContainText(t.offcanvas.processDetails.completed);
             await expect(offcanvas.getByRole("button", { name: "Jacke abgeben" })).toBeDisabled();
             await expect(offcanvas.getByRole("button", { name: t.offcanvas.completeProcess })).toBeHidden();
+            await expect(offcanvas.getByRole("button", { name: t.offcanvas.cancelProcess.button })).toBeHidden();
+        });
+    });
+
+    test("cancelling a running process makes the member active again", async ({ page, staticData, toast }) => {
+        const resigning = staticData.data.cadets[10];
+        const fullname = `${resigning.firstname} ${resigning.lastname}`;
+        const modal = page.getByTestId("div_messageModal_popup");
+        const cancelButton = page.getByRole("button", { name: t.offcanvas.cancelProcess.button });
+        await page.goto(OVERVIEW_URL);
+        await clickRowAction(page, fullname, "open");
+
+        await test.step("declining the confirmation keeps the process", async () => {
+            await cancelButton.click();
+            await expect(modal).toContainText(t.offcanvas.cancelProcess.returnsKept);
+            await modal.getByTestId("btn_cancel").click();
+            await expect(modal).toBeHidden();
+            await expect(cancelButton).toBeVisible();
+        });
+
+        await test.step("confirming removes the process", async () => {
+            await cancelButton.click();
+            await modal.getByTestId("btn_save").click();
+            await expect(toast.toast_success).toBeVisible();
+            await expect(page.getByTestId("div_noData")).toHaveText(t.noDataActive);
+            await expect(page.getByRole("row", { name: new RegExp(fullname) })).toBeHidden();
+        });
+
+        await test.step("the member is active", async () => {
+            await page.goto(`/de/app/cadet/${resigning.id}`);
+            await expect(page.getByTestId("div_active")).toHaveText(german.common.cadet.statusValues.ACTIVE);
         });
     });
 

@@ -1045,9 +1045,20 @@ export default {
                     materialComplete: "Materials fully returned",
                 },
                 completeProcess: "Complete club exit",
+                cancelProcess: {
+                    button: "Cancel exit process",
+                    header: "Cancel exit process of {cadet}",
+                    message: "The exit process will be cancelled and {cadet} will be active again.",
+                    processDeleted: "The process is deleted with all its checklist items and comments. A new process can be started later.",
+                    returnsKept: "Uniform parts and materials that were already returned stay returned and have to be issued again if needed.",
+                    confirm: "Cancel process",
+                    back: "Back",
+                    success: "The exit process of {cadet} has been cancelled",
+                },
                 errors: {
                     toggleTask: "An error occurred while changing the checklist item",
                     completeProcess: "An error occurred while completing the exit process",
+                    cancelProcess: "An error occurred while cancelling the exit process",
                     withdrawMaterial: "An error occurred while withdrawing the material",
                     withdrawUniform: "An error occurred while withdrawing the uniform",
                 }

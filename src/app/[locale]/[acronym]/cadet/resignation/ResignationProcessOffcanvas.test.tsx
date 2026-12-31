@@ -1,5 +1,6 @@
 import { returnMaterial } from "@/actions/controllers/CadetMaterialController";
-import { completeResignationChecklistItem, completeResignationProcess } from "@/dal/cadet/resignation/process";
+import { useModal } from "@/components/modals/modalProvider";
+import { cancelResignationProcess, completeResignationChecklistItem, completeResignationProcess } from "@/dal/cadet/resignation/process";
 import { returnUniformItem } from "@/dal/uniform/item/_index";
 import { CadetWithNonNullResignationProcess } from "@/types/resignationProcessTypes";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -10,6 +11,7 @@ import { vi } from "vitest";
 import ResignationProcessOffcanvas from "./ResignationProcessOffcanvas";
 
 vi.mock("@/dal/cadet/resignation/process", () => ({
+    cancelResignationProcess: vi.fn(),
     completeResignationChecklistItem: vi.fn(),
     completeResignationProcess: vi.fn(),
 }));
@@ -50,6 +52,7 @@ describe("<ResignationProcessOffcanvas />", () => {
         vi.mocked(useRouter).mockReturnValue({ refresh } as unknown as ReturnType<typeof useRouter>);
         vi.mocked(completeResignationChecklistItem).mockResolvedValue(undefined);
         vi.mocked(completeResignationProcess).mockResolvedValue(undefined);
+        vi.mocked(cancelResignationProcess).mockResolvedValue(undefined);
         vi.mocked(returnUniformItem).mockResolvedValue(undefined as never);
         vi.mocked(returnMaterial).mockResolvedValue(undefined as never);
     });
@@ -161,6 +164,60 @@ describe("<ResignationProcessOffcanvas />", () => {
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith("resignation.managementOverview.offcanvas.errors.completeProcess"));
         expect(onClose).not.toHaveBeenCalled();
         expect(refresh).not.toHaveBeenCalled();
+    });
+
+    describe("cancel process", () => {
+        const base = "resignation.managementOverview.offcanvas";
+        const simpleWarningModal = vi.fn<ReturnType<typeof useModal>["simpleWarningModal"]>();
+
+        beforeEach(() => {
+            vi.mocked(useModal).mockReturnValue({ simpleWarningModal } as unknown as ReturnType<typeof useModal>);
+        });
+
+        const openConfirmation = async (onClose = vi.fn()) => {
+            render(<ResignationProcessOffcanvas member={member} onClose={onClose} />);
+            await user.click(screen.getByRole("button", { name: `${base}.cancelProcess.button` }));
+            return simpleWarningModal.mock.calls[0][0];
+        };
+
+        it("asks for confirmation and explains the consequences before cancelling", async () => {
+            const props = await openConfirmation();
+
+            expect(cancelResignationProcess).not.toHaveBeenCalled();
+            render(<>{props.message}</>);
+            expect(screen.getByText(`${base}.cancelProcess.processDeleted`)).toBeInTheDocument();
+            expect(screen.getByText(`${base}.cancelProcess.returnsKept`)).toBeInTheDocument();
+        });
+
+        it("cancels the process after the confirmation and closes the offcanvas", async () => {
+            const onClose = vi.fn();
+            const props = await openConfirmation(onClose);
+
+            await props.primaryFunction();
+
+            expect(cancelResignationProcess).toHaveBeenCalledWith({ resignationProcessId: "process-1" });
+            expect(toast.success).toHaveBeenCalled();
+            expect(onClose).toHaveBeenCalled();
+            expect(refresh).toHaveBeenCalled();
+        });
+
+        it("shows an error toast and keeps the offcanvas open when cancelling fails", async () => {
+            vi.mocked(cancelResignationProcess).mockRejectedValue(new Error("failed"));
+            const onClose = vi.fn();
+            const props = await openConfirmation(onClose);
+
+            await props.primaryFunction();
+
+            expect(toast.error).toHaveBeenCalledWith(`${base}.errors.cancelProcess`);
+            expect(onClose).not.toHaveBeenCalled();
+            expect(refresh).not.toHaveBeenCalled();
+        });
+
+        it("is not offered when not editable", () => {
+            render(<ResignationProcessOffcanvas member={member} onClose={vi.fn()} editable={false} />);
+
+            expect(screen.queryByRole("button", { name: `${base}.cancelProcess.button` })).not.toBeInTheDocument();
+        });
     });
 
     describe("with equipment that is not returned yet", () => {
