@@ -178,6 +178,7 @@ export class DBQuery {
     return count;
   }
 
+  // Must use the same organisation and date rule as "activeDeficiencies" in getInspectionInformation
   getActiveDeficiencyList = (id: string, client: Prisma.TransactionClient): Promise<InspectionReviewDeficiency[]> =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     client.$queryRaw<any[]>`
@@ -193,7 +194,12 @@ export class DBQuery {
 	            dt.relation
            FROM inspection.v_deficiency_by_cadet v
            JOIN inspection.deficiency_type dt ON v."fk_deficiencyType" = dt.id
+           JOIN inspection.inspection i ON i.fk_assosiation = dt.fk_assosiation
       LEFT JOIN base.cadet c ON c.id = v.fk_cadet
+          WHERE i.id = ${id}
+            AND to_char(v."dateCreated", 'YYYY-MM-DD') <= i.date
+            AND (v."dateResolved" IS NULL
+             OR to_char(v."dateResolved", 'YYYY-MM-DD') > i.date)
         `.then((queryList) => queryList.map(d => ({
       id: d.id,
       comment: d.comment,

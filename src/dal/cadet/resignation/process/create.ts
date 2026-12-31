@@ -7,14 +7,13 @@ import { __unsecuredAnonymizeCadet } from "../../anonymization/anonymize";
 import { createResignationProcessSchema, CreateResignationProcessInput } from "@/zod/resignationProcess";
 
 /**
- * Returns selected uniform items and materials for a cadet, and resolves all open deficiencies.
+ * Returns selected uniform items and materials for a cadet.
  * Used as part of the member resignation workflow within an existing transaction.
  */
 export const __unsecuredProcessCadetEquipmentReturn = async (
     client: Prisma.TransactionClient,
     cadetId: string,
     assosiation: string,
-    username: string,
     selectedUniformIds: string[],
     selectedMaterialIds: string[],
 ) => {
@@ -54,8 +53,19 @@ export const __unsecuredProcessCadetEquipmentReturn = async (
             data: { dateReturned: now },
         });
     }
+};
 
-    // Resolve all open deficiencies for the cadet. During an inspection they count as resolved in it (#739)
+/**
+ * Resolves all open deficiencies of a cadet. Has to run whenever a resignation is finished.
+ * During an inspection they count as resolved in it (#739).
+ * While a process is only running, deficiencies stay open, so that cancelling it does not lose them.
+ */
+export const __unsecuredResolveCadetDeficiencies = async (
+    client: Prisma.TransactionClient,
+    cadetId: string,
+    assosiation: string,
+    username: string,
+) => {
     const activeInspection = await client.inspection.findFirst({
         where: {
             fk_assosiation: assosiation,
@@ -72,7 +82,7 @@ export const __unsecuredProcessCadetEquipmentReturn = async (
             type: { fk_assosiation: assosiation },
         },
         data: {
-            dateResolved: now,
+            dateResolved: new Date(),
             userResolved: username,
             fk_inspection_resolved: activeInspection?.id,
         },
@@ -83,7 +93,7 @@ export const __unsecuredProcessCadetEquipmentReturn = async (
  * Creates a new resignation process for a cadet. The checklist items of the template are copied
  * (label and sortOrder), so later changes to the template do not affect this process.
  * Soft-deleted templates are rejected by the organisation validation.
- * Also returns selected uniform items/materials and resolves all open deficiencies.
+ * Also returns selected uniform items/materials. Open deficiencies are only resolved when created as finished.
  * Sets the cadet status to RESIGNING or RESIGNED depending on the finished flag (finished also sets finishedAt).
  * A finished process anonymizes the cadet right away when the organisation's anonymizationMode is IMMEDIATELY.
  * @param data cadetId, resignationProcessTemplateId, and optional fields
@@ -129,15 +139,16 @@ export const create = (data: CreateResignationProcessInput) =>
 
             const isFinished = finished ?? false;
 
-            // Return equipment and resolve deficiencies
             await __unsecuredProcessCadetEquipmentReturn(
                 client,
                 cadetId,
                 assosiation,
-                username,
                 selectedUniformIds ?? [],
                 selectedMaterialIds ?? [],
             );
+            if (isFinished) {
+                await __unsecuredResolveCadetDeficiencies(client, cadetId, assosiation, username);
+            }
 
             const resignationProcess = await client.resignationProcess.create({
                 data: {
