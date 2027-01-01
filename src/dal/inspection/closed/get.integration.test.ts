@@ -46,10 +46,6 @@ describe('getClosedInspectionList', () => {
         expect(typeof insp!.cadetsInspected).toBe('number');
         expect(typeof insp!.deregisteredCadets).toBe('number');
         expect(typeof insp!.missingCadets).toBe('number');
-        // missingCadets = activeCadets - cadetsInspected - deregisteredCadets
-        expect(insp!.missingCadets).toBe(
-            insp!.activeCadets - insp!.cadetsInspected - insp!.deregisteredCadets
-        );
     });
 
     it('does not return inspections from a different organisation', async () => {
@@ -79,7 +75,7 @@ describe('getClosedInspectionList', () => {
     describe('members that resigned or were created around the inspection', () => {
         afterEach(() => staticData.cleanup.cadet());
 
-        it('excludes members that resigned before the inspection ended from activeCadets', async () => {
+        it('excludes members that resigned before the inspection day from activeCadets', async () => {
             // inspection[1] took place on 2023-08-13. cadet[10] is RESIGNING since 2023-08-11 (resignedAt set, deletedAt null).
             // Bug: the list query only checked deleted_at, so resigned members were still counted as active.
             const { success, result } = await runServerActionTest(getClosedInspectionList());

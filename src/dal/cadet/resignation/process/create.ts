@@ -1,5 +1,6 @@
 import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
+import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
 import { AnonymizationMode, CadetStatus, Prisma } from "@/prisma/client";
 import { __unsecuredAnonymizeCadet } from "../../anonymization/anonymize";
@@ -56,6 +57,7 @@ export const __unsecuredProcessCadetEquipmentReturn = async (
 
 /**
  * Resolves all open deficiencies of a cadet. Has to run whenever a resignation is finished.
+ * During an inspection they count as resolved in it (#739).
  * While a process is only running, deficiencies stay open, so that cancelling it does not lose them.
  */
 export const __unsecuredResolveCadetDeficiencies = async (
@@ -64,6 +66,15 @@ export const __unsecuredResolveCadetDeficiencies = async (
     assosiation: string,
     username: string,
 ) => {
+    const activeInspection = await client.inspection.findFirst({
+        where: {
+            fk_assosiation: assosiation,
+            date: dayjs().format("YYYY-MM-DD"),
+            timeStart: { not: null },
+            timeEnd: null,
+        },
+        select: { id: true },
+    });
     await client.deficiency.updateMany({
         where: {
             fk_cadet: cadetId,
@@ -73,6 +84,7 @@ export const __unsecuredResolveCadetDeficiencies = async (
         data: {
             dateResolved: new Date(),
             userResolved: username,
+            fk_inspection_resolved: activeInspection?.id,
         },
     });
 };

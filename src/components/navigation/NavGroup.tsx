@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OverlayTrigger, Tooltip } from "react-bootstrap";
 import { useSessionStorage } from "usehooks-ts";
 import { useGlobalData } from "../globalDataProvider";
+import { getNavPath } from "./getNavPath";
 import styles from "./NavItems.module.css";
 import NavLink from "./NavLink";
 import { useSidebarContext } from "./Sidebar";
@@ -36,7 +37,7 @@ const NavGroup = ({ title, item }: NavGroupProps) => {
 
     const router = useRouter();
     const pathname = usePathname();
-    const { locale } = useParams();
+    const { locale } = useParams<{ locale: string }>();
     const { userRole } = useGlobalData();
     const { collapsed, setCollapsed } = useSidebarContext();
     const [itemConfig, setItemConfig] = useSessionStorage<ItemConfig>(`"Navbar-Group"-${item.key}`, defaultItemConfig);
@@ -83,7 +84,7 @@ const NavGroup = ({ title, item }: NavGroupProps) => {
         if (!isChildSelected && !showChildren) {
             const itemToSelect = getTargetItem();
             if (itemToSelect) {
-                router.prefetch(`/${locale}/app/${itemToSelect.href}`);
+                router.prefetch(getNavPath(locale, itemToSelect.href));
             }
         }
     }, [isChildSelected, showChildren, getTargetItem, router, locale]);
@@ -111,7 +112,7 @@ const NavGroup = ({ title, item }: NavGroupProps) => {
 
             const itemToSelect = getTargetItem();
             if (itemToSelect) {
-                router.push(`/${locale}/app/${itemToSelect.href}`);
+                router.push(getNavPath(locale, itemToSelect.href));
             }
         }
     }, [showChildren, setShowChilden, collapsed, setCollapsed, isTouchEvent, getTargetItem, router, locale, isChildSelected]);

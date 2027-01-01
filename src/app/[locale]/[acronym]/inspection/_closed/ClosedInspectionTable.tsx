@@ -28,6 +28,7 @@ export function ClosedInspectionTable({ initialData }: { initialData: ClosedInsp
                         <th>{t("columns.activeCadets")}</th>
                         <th>{t("columns.cadetsInspected")}</th>
                         <th>{t("columns.deregisteredCadets")}</th>
+                        <th>{t("columns.resignedCadets")}</th>
                         <th>{t("columns.missingCadets")}</th>
                         <th>{t("columns.uniformComplete")}</th>
                         <th></th>
@@ -42,6 +43,7 @@ export function ClosedInspectionTable({ initialData }: { initialData: ClosedInsp
                             <td>{inspection.activeCadets}</td>
                             <td>{inspection.cadetsInspected}</td>
                             <td>{inspection.deregisteredCadets}</td>
+                            <td>{inspection.resignedCadets}</td>
                             <td>{inspection.missingCadets}</td>
                             <td>{isNaN(inspection.uniformCompletePercent) ? "-" : `${inspection.uniformCompletePercent}%`}</td>
                             <td className="text-nowrap">

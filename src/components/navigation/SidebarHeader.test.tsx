@@ -95,6 +95,7 @@ describe('SidebarHeader', () => {
                 inspectedCadets: 5,
                 activeCadets: 10,
                 deregistrations: 2,
+                resignedCadets: 1,
             },
         });
 
@@ -103,7 +104,7 @@ describe('SidebarHeader', () => {
         expect(screen.getByTestId('div_inspection')).toHaveTextContent('activeInspection.open');
         expect(t).toHaveBeenCalledWith('activeInspection.open', {
             controlled: 5,
-            total: 8, // 10 - 2
+            total: 8, // 10 - 2 deregistered; resigned members are not in activeCadets
         });
     });
     it('renders inspection active collapsed sidebar', () => {
@@ -122,6 +123,7 @@ describe('SidebarHeader', () => {
                 inspectedCadets: 3,
                 activeCadets: 7,
                 deregistrations: 1,
+                resignedCadets: 0,
             },
         });
 

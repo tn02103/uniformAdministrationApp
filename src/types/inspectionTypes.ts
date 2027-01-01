@@ -31,7 +31,7 @@ export type PlannedInspectionType = Prisma.InspectionGetPayload<typeof plannedIn
 export interface CadetInspectionHistoryRow {
     id: string;
     date: string;               // YYYY-MM-DD
-    attendanceState: 'inspected' | 'excused' | 'missing';
+    attendanceState: 'inspected' | 'excused' | 'resigning' | 'resigned' | 'missing';
     uniformComplete: boolean | null;  // null when not inspected
     unresolvedCount: number;
     resolvedCount: number;

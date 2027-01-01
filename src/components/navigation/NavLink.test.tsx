@@ -139,8 +139,8 @@ describe('NavLink', () => {
     });
 
     describe('Navigation Link', () => {
-        test('renders Next.js Link with correct href', () => {
-            render(<NavLink {...getNavLinkProps({ href: "custom-path" })} />);
+        test.each(["custom-path", "/custom-path"])('renders Next.js Link with correct href for %s', (href) => {
+            render(<NavLink {...getNavLinkProps({ href })} />);
             const link = screen.getByRole('link', { name: 'Test Link' });
             expect(link).toHaveAttribute('href', '/de/app/custom-path');
         });

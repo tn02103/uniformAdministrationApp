@@ -1,8 +1,11 @@
 "use client";
 
 import { useClosedInspectionReport } from "@/dataFetcher/inspection";
+import dayjs from "@/lib/dayjs";
 import { useScopedI18n } from "@/lib/locales/client";
-import { Offcanvas, Table } from "react-bootstrap";
+import { Offcanvas } from "react-bootstrap";
+import { ClosedInspectionReportCadetList } from "./ClosedInspectionReportCadetList";
+import { ClosedInspectionReportOverview } from "./ClosedInspectionReportOverview";
 
 type ClosedInspectionReportOffcanvasProps = {
     /** ID of the closed inspection to display the report for. */
@@ -17,9 +20,6 @@ export function ClosedInspectionReportOffcanvas({ inspectionId, onClose }: Close
     const t = useScopedI18n("inspection.closed");
     const { inspectionReport } = useClosedInspectionReport(inspectionId);
 
-    const attendanceLabel = (status: "inspected" | "excused" | "missing") =>
-        t(`report.attendanceStatus.${status}`);
-
     return (
         <Offcanvas
             show
@@ -27,74 +27,37 @@ export function ClosedInspectionReportOffcanvas({ inspectionId, onClose }: Close
             onHide={onClose}
             placement="end"
             scroll
-            style={{ width: "600px" }}
+            style={{ width: "700px", maxWidth: "100%" }}
             aria-labelledby="offcanvas-closed-inspection-report"
         >
-            <Offcanvas.Header closeButton>
-                <Offcanvas.Title id="offcanvas-closed-inspection-report">
-                    {t("report.title")}
-                </Offcanvas.Title>
+            <Offcanvas.Header closeButton className="border-bottom align-items-start">
+                <div className="d-flex flex-wrap flex-grow-1 justify-content-between align-items-center gap-2 me-3">
+                    <div>
+                        <Offcanvas.Title id="offcanvas-closed-inspection-report">
+                            {t("report.title")}{inspectionReport && `: ${inspectionReport.name}`}
+                        </Offcanvas.Title>
+                        {inspectionReport && (
+                            <div className="text-secondary">
+                                {`${dayjs(inspectionReport.date).format("DD.MM.YYYY")} · ${inspectionReport.timeStart} - ${inspectionReport.timeEnd}`}
+                            </div>
+                        )}
+                    </div>
+                    <a
+                        href={`/api/inspection/${inspectionId}/report`}
+                        download
+                        className="btn btn-sm btn-outline-secondary"
+                        aria-label={t("actions.downloadXlsx")}
+                    >
+                        {t("actions.downloadXlsx")}
+                    </a>
+                </div>
             </Offcanvas.Header>
-            <Offcanvas.Body>
+            <Offcanvas.Body className="d-flex flex-column">
                 {inspectionReport && (
                     <>
-                        <dl className="row mb-3">
-                            <dt className="col-sm-4">{t("columns.name")}</dt>
-                            <dd className="col-sm-8">{inspectionReport.name}</dd>
-
-                            <dt className="col-sm-4">{t("columns.date")}</dt>
-                            <dd className="col-sm-8">{inspectionReport.date}</dd>
-
-                            <dt className="col-sm-4">{t("columns.duration")}</dt>
-                            <dd className="col-sm-8">{`${inspectionReport.timeStart} - ${inspectionReport.timeEnd}`}</dd>
-
-                            <dt className="col-sm-4">{t("columns.activeCadets")}</dt>
-                            <dd className="col-sm-8">{inspectionReport.activeCadets}</dd>
-
-                            <dt className="col-sm-4">{t("columns.cadetsInspected")}</dt>
-                            <dd className="col-sm-8">{inspectionReport.cadetsInspected}</dd>
-
-                            <dt className="col-sm-4">{t("columns.deregisteredCadets")}</dt>
-                            <dd className="col-sm-8">{inspectionReport.deregisteredCadets}</dd>
-
-                            <dt className="col-sm-4">{t("report.activeDeficiencies")}</dt>
-                            <dd className="col-sm-8">{inspectionReport.activeDeficiencyList?.length ?? 0}</dd>
-                        </dl>
-
-                        <h6>{t("report.cadetList")}</h6>
-                        <Table size="sm" bordered hover>
-                            <thead>
-                                <tr>
-                                    <th>{t("columns.name")}</th>
-                                    <th>{t("report.attendance")}</th>
-                                    <th>{t("columns.uniformComplete")}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {inspectionReport.cadetList.map((entry) => (
-                                    <tr key={entry.cadet.id}>
-                                        <td>{`${entry.cadet.lastname}, ${entry.cadet.firstname}`}</td>
-                                        <td>{attendanceLabel(entry.attendanceStatus)}</td>
-                                        <td>
-                                            {entry.attendanceStatus === "inspected"
-                                                ? entry.lastInspection?.uniformComplete
-                                                    ? "✓"
-                                                    : "✗"
-                                                : "-"}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </Table>
-
-                        <a
-                            href={`/api/inspection/${inspectionId}/report`}
-                            download
-                            className="btn btn-outline-secondary"
-                            aria-label={t("actions.downloadXlsx")}
-                        >
-                            {t("actions.downloadXlsx")}
-                        </a>
+                        <ClosedInspectionReportOverview report={inspectionReport} />
+                        {/* key: start without filter when another inspection is opened */}
+                        <ClosedInspectionReportCadetList key={inspectionId} cadetList={inspectionReport.cadetList} />
                     </>
                 )}
             </Offcanvas.Body>

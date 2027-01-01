@@ -203,7 +203,7 @@ describe('CadetInspectionCard - active inspection', () => {
             unresolvedDeficiencies: mockUnresolvedDeficiencies,
         });
         vi.mocked(dataFetcherInspection.useInspectionState).mockReturnValue({
-            inspectionState: { active: true, state: 'active', id: 'insp-1', date: '2026-01-01', inspectedCadets: 0, activeCadets: 10, deregistrations: 0 },
+            inspectionState: { active: true, state: 'active', id: 'insp-1', date: '2026-01-01', inspectedCadets: 0, activeCadets: 10, deregistrations: 0, resignedCadets: 0 },
         });
         vi.mocked(dataFetcherInspection.useInspectedCadetIdList).mockReturnValue({ inspectedIdList: [] });
         vi.mocked(dataFetcherDeficiency.useDeficiencyTypes).mockReturnValue({ deficiencyTypeList: mockDeficiencyTypeList });

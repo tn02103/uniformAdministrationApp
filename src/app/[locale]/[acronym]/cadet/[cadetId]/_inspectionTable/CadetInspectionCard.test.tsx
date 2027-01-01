@@ -542,7 +542,7 @@ describe('CadetInspectionCard', () => {
         });
 
         it('should render read-only display (locked) when inspection is active', () => {
-            mockUseInspectionState.mockReturnValue({ inspectionState: { active: true, state: 'active', id: 'insp-1', date: '2026-01-01', inspectedCadets: 0, activeCadets: 10, deregistrations: 0 } });
+            mockUseInspectionState.mockReturnValue({ inspectionState: { active: true, state: 'active', id: 'insp-1', date: '2026-01-01', inspectedCadets: 0, activeCadets: 10, deregistrations: 0, resignedCadets: 0 } });
             render(<CadetInspectionCard />);
             expect(screen.getByTestId(`read-display-${mockUnresolvedDeficiencies[0].id}`)).toBeInTheDocument();
             expect(screen.queryByTestId(`standalone-row-${mockUnresolvedDeficiencies[0].id}`)).not.toBeInTheDocument();

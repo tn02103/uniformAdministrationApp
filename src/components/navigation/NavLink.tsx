@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { OverlayTrigger, Tooltip } from "react-bootstrap";
 import { useGlobalData } from "../globalDataProvider";
+import { getNavPath } from "./getNavPath";
 import styles from "./NavItems.module.css";
 import { useSidebarContext } from "./Sidebar";
 import { NavbarLink } from "./SidebarTypes";
@@ -55,7 +56,7 @@ const NavLink = ({ item, text, level, onNavigation }: NavLinkProps) => {
             >
                 <Link
                     data-testid={`lnk_nav_${item.key}`}
-                    href={`/${locale}/app/${item.href}`}
+                    href={getNavPath(locale, item.href)}
                     className={"stretched-link " + styles.navLink}
                     style={{ overflow: "hidden" }}
                     onClick={handleClick}
