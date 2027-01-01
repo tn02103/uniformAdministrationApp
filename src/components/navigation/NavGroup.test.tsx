@@ -69,7 +69,7 @@ const defaultGroup = {
     links: [
         {
             key: 'child-item',
-            href: 'child-item',
+            href: '/child-item',
             defaultLink: true,
             isRoute: (pathname: string) => pathname.includes('child-item1'),
             requiredRole: AuthRole.user,
