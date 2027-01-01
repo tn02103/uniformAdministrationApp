@@ -1,4 +1,4 @@
-import { InspectionReview, InspectionReviewCadet, InspectionReviewDeficiency } from "@/types/deficiencyTypes";
+import { InspectionReview, InspectionReviewCadet, InspectionReviewDeficiency, InspectionReviewDeficiencyType } from "@/types/deficiencyTypes";
 import { Prisma } from "@/prisma/client";
 import { inspectionAttendanceQuery, localDay } from "./_attendance";
 
@@ -9,17 +9,25 @@ export class DBQuery {
    */
   getInspectionReviewData = async (fk_assosiation: string, id: string, client: Prisma.TransactionClient) => {
     const insp = await this.getInspectionInformation(id, client).then(d => d[0]);
-    const [activeDeficiencieList, cadetList, resignations, uniformFigures, missingTwiceCadets] = await Promise.all([
+    const [activeDeficiencieList, attendanceList, resignations, uniformList, missingFigures, deficiencyTypeCounts] = await Promise.all([
       this.getActiveDeficiencyList(id, client),
       this.getInspectionReviewCadetList(fk_assosiation, id, insp.date, client),
       this.getResignationFigures(fk_assosiation, insp.date, client),
-      this.getUniformFigures(fk_assosiation, id, insp.date, client),
-      this.getMissingTwiceCount(fk_assosiation, id, insp.date, client),
+      this.getUniformStates(fk_assosiation, id, insp.date, client),
+      this.getMissingInARow(fk_assosiation, id, insp.date, client),
+      this.getDeficiencyTypeCounts(fk_assosiation, id, insp.date, client),
     ]);
+    const uniformByCadet = new Map(uniformList.map(u => [u.cadetId, u]));
+    const cadetList: InspectionReviewCadet[] = attendanceList.map(c => ({
+      ...c,
+      uniformState: uniformByCadet.get(c.cadet.id)!.state,
+    }));
     // members resigning that day who did not attend only count as resignations
     const activeCadetList = cadetList.filter(c => c.attendanceStatus !== 'resigned');
     const countAttendance = (status: InspectionReviewCadet['attendanceStatus']) =>
       cadetList.filter(c => c.attendanceStatus === status).length;
+    const sumActive = (dependent: InspectionReviewDeficiencyType['dependent']) =>
+      deficiencyTypeCounts.filter(t => t.dependent === dependent).reduce((sum, t) => sum + t.active, 0);
     return {
       id: id,
       date: insp.date,
@@ -31,12 +39,16 @@ export class DBQuery {
       deregisteredCadets: countAttendance('excused'),
       resignedCadets: countAttendance('resigned'),
       missingCadets: countAttendance('missing'),
-      missingTwiceCadets,
-      ...uniformFigures,
+      ...missingFigures,
+      incompleteUniformCadets: activeCadetList.filter(c => uniformByCadet.get(c.cadet.id)!.incomplete).length,
+      reserveItemsIssued: activeCadetList.reduce((sum, c) => sum + uniformByCadet.get(c.cadet.id)!.reserveItems, 0),
       ...resignations,
       newDeficiencies: Number(insp.newDeficiencies) ?? 0,
       activeDeficiencies: Number(insp.activeDeficiencies) ?? 0,
       resolvedDeficiencies: Number(insp.newlyResolvedDeficiencies) ?? 0,
+      activeUniformDeficiencies: sumActive('uniform'),
+      activeCadetDeficiencies: sumActive('cadet'),
+      deficiencyTypeCounts,
       cadetsWithOpenDeficiencies: activeCadetList.filter(c => c.activeDeficiencyCount > 0).length,
       cadetList: cadetList,
       activeDeficiencyList: activeDeficiencieList,
@@ -79,12 +91,15 @@ export class DBQuery {
     ;
 
   /**
-   * Resignations as of the end of the given day (YYYY-MM-DD):
-   * started that day (with or without a process), processes still running, and how many of those members still hold items.
+   * Resignations around the given day (YYYY-MM-DD): processes open before it, resignations started and finished on it
+   * (direct ones without a process count as both), processes open after it, and how many of those members still hold items.
+   * So openBefore + started = finished + active. Cancelled processes are deleted and not counted at all.
    */
   private getResignationFigures = async (organisationId: string, date: string, client: Prisma.TransactionClient) => {
     const [figures] = await client.$queryRaw<{
+      resignationsOpenBefore: number,
       resignationsStarted: number,
+      resignationsFinished: number,
       resignationsActive: number,
       resignationsWithOpenItems: number,
     }[]>`
@@ -96,6 +111,18 @@ export class DBQuery {
              AND (p."finishedAt" IS NULL OR ${localDay('p."finishedAt"')} > ${date}::date)
       )
       SELECT (SELECT COUNT(*)::int
+                FROM base.resignation_process p
+               WHERE p.fk_assosiation = ${organisationId}
+                 AND ${localDay('p."createdAt"')} < ${date}::date
+                 AND (p."finishedAt" IS NULL OR ${localDay('p."finishedAt"')} >= ${date}::date)) AS "resignationsOpenBefore",
+             (SELECT COUNT(*)::int
+                FROM base.cadet c
+           LEFT JOIN base.resignation_process p ON p."cadetId" = c.id
+               WHERE c.fk_assosiation = ${organisationId}
+                 AND CASE WHEN p.id IS NULL
+                          THEN ${localDay('c.resigned_at')}
+                          ELSE ${localDay('p."finishedAt"')} END = ${date}::date) AS "resignationsFinished",
+             (SELECT COUNT(*)::int
                 FROM base.cadet c
                WHERE c.fk_assosiation = ${organisationId}
                  AND ${localDay('c.resigned_at')} = ${date}::date) AS "resignationsStarted",
@@ -117,19 +144,22 @@ export class DBQuery {
   }
 
   /**
-   * Uniform of the active members as of the end of the given day (YYYY-MM-DD). Same rules as `getUniformCountByType`:
-   * a member misses items if any type has fewer issued than `issued_default`; the generation's reserve flag counts too.
+   * Uniform of every member in the inspection as of the end of the given day (YYYY-MM-DD), calculated from the issued items.
+   * Same rules as `getUniformCountByType`: a member misses items if any type has fewer issued than `issued_default`;
+   * the generation's reserve flag counts too.
    * `issued_default` and the reserve flags have no history, changing them also changes the figures of old reports.
    */
-  private getUniformFigures = async (organisationId: string, inspectionId: string, date: string, client: Prisma.TransactionClient) => {
-    const [figures] = await client.$queryRaw<{
-      incompleteUniformCadets: number,
-      reserveItemsIssued: number,
+  private getUniformStates = async (organisationId: string, inspectionId: string, date: string, client: Prisma.TransactionClient) => {
+    const list = await client.$queryRaw<{
+      cadetId: string,
+      incomplete: boolean,
+      reserveItems: number,
+      hasItems: boolean,
+      hadItems: boolean,
     }[]>`
       WITH members AS (
           SELECT a."cadetId"
             FROM (${inspectionAttendanceQuery(organisationId, { inspectionId })}) a
-           WHERE a."status" <> 'resigned'
       ), types AS (
           SELECT ut.id, ut.issued_default, ut.using_generation
             FROM base.uniform_type ut
@@ -148,35 +178,75 @@ export class DBQuery {
              AND ui.date_issued <= ${date}::date
              AND (ui.date_returned IS NULL OR ui.date_returned > ${date}::date)
       )
-      SELECT (SELECT COUNT(*)::int
-                FROM members m
-               WHERE EXISTS (SELECT 1
-                               FROM types t
-                              WHERE t.issued_default > (SELECT COUNT(*)
-                                                          FROM issued i
-                                                         WHERE i.fk_cadet = m."cadetId"
-                                                           AND i.fk_uniform_type = t.id))) AS "incompleteUniformCadets",
-             (SELECT COUNT(*)::int FROM issued WHERE "isReserve") AS "reserveItemsIssued"`;
-    return figures;
+      SELECT m."cadetId",
+             EXISTS (SELECT 1
+                       FROM types t
+                      WHERE t.issued_default > (SELECT COUNT(*)
+                                                  FROM issued i
+                                                 WHERE i.fk_cadet = m."cadetId"
+                                                   AND i.fk_uniform_type = t.id)) AS "incomplete",
+             (SELECT COUNT(*)::int FROM issued i WHERE i.fk_cadet = m."cadetId" AND i."isReserve") AS "reserveItems",
+             EXISTS (SELECT 1 FROM issued i WHERE i.fk_cadet = m."cadetId") AS "hasItems",
+             EXISTS (SELECT 1 FROM base.uniform_issued ui
+                      WHERE ui.fk_cadet = m."cadetId" AND ui.date_issued <= ${date}::date) AS "hadItems"
+        FROM members m`;
+
+    return list.map(({ cadetId, incomplete, reserveItems, hasItems, hadItems }) => ({
+      cadetId,
+      incomplete,
+      reserveItems,
+      // without any item now or before, nothing was returned
+      state: (!hasItems && hadItems ? 'returned' : incomplete ? 'incomplete' : 'complete') as InspectionReviewCadet['uniformState'],
+    }));
   }
 
-  /** Members missing in this inspection and in the closed one before it. 0 if there is no earlier inspection. */
-  private getMissingTwiceCount = async (organisationId: string, inspectionId: string, date: string, client: Prisma.TransactionClient) => {
-    const previous = await client.inspection.findFirst({
+  /**
+   * Members missing in this inspection and in at least the 1, 2 and 3 closed ones before it.
+   * Deregistered, or not a member yet, ends the row. 0 if there are not enough earlier inspections.
+   */
+  private getMissingInARow = async (organisationId: string, inspectionId: string, date: string, client: Prisma.TransactionClient) => {
+    const previous = await client.inspection.findMany({
       where: { fk_assosiation: organisationId, date: { lt: date }, timeEnd: { not: null } },
       orderBy: { date: 'desc' },
+      take: 3,
       select: { id: true },
     });
-    if (!previous) return 0;
+    const inspectionIds = [inspectionId, ...previous.map(i => i.id)];
 
-    const [{ count }] = await client.$queryRaw<{ count: number }[]>`
-      SELECT COUNT(*)::int AS "count"
-        FROM (${inspectionAttendanceQuery(organisationId, { inspectionId })}) a
-        JOIN (${inspectionAttendanceQuery(organisationId, { inspectionId: previous.id })}) b ON b."cadetId" = a."cadetId"
-       WHERE a."status" = 'missing'
-         AND b."status" = 'missing'`;
-    return count;
+    const missing = await client.$queryRaw<{ cadetId: string, inspectionId: string }[]>`
+      SELECT a."cadetId", a."inspectionId"
+        FROM (${inspectionAttendanceQuery(organisationId)}) a
+       WHERE a."inspectionId" IN (${Prisma.join(inspectionIds)})
+         AND a."status" = 'missing'`;
+    const missingIn = inspectionIds.map(id => new Set(missing.filter(m => m.inspectionId === id).map(m => m.cadetId)));
+    const count = (times: number) => missingIn.length < times
+      ? 0
+      : [...missingIn[0]].filter(cadetId => missingIn.slice(0, times).every(set => set.has(cadetId))).length;
+
+    return {
+      missingTwiceCadets: count(2),
+      missingThreeTimesCadets: count(3),
+      missingFourTimesCadets: count(4),
+    };
   }
+
+  /** Deficiencies per type, most open ones first. Same rules as the totals in getInspectionInformation, so they add up to them. */
+  private getDeficiencyTypeCounts = (organisationId: string, inspectionId: string, date: string, client: Prisma.TransactionClient) =>
+    client.$queryRaw<InspectionReviewDeficiencyType[]>`
+      SELECT *
+        FROM (SELECT dt.id,
+                     dt.name,
+                     dt.dependent::text AS "dependent",
+                     COUNT(*) FILTER (WHERE d.date_created <= ${date}::date
+                                        AND (d.date_resolved IS NULL OR d.date_resolved > ${date}::date))::int AS "active",
+                     COUNT(*) FILTER (WHERE d.fk_inspection_created = ${inspectionId})::int AS "created",
+                     COUNT(*) FILTER (WHERE d.fk_inspection_resolved = ${inspectionId})::int AS "resolved"
+                FROM inspection.deficiency d
+                JOIN inspection.deficiency_type dt ON dt.id = d.fk_deficiency_type
+               WHERE dt.fk_assosiation = ${organisationId}
+            GROUP BY dt.id) t
+       WHERE t."active" + t."created" + t."resolved" > 0
+    ORDER BY t."active" DESC, t.name`;
 
   // Must use the same organisation and date rule as "activeDeficiencies" in getInspectionInformation
   getActiveDeficiencyList = (id: string, client: Prisma.TransactionClient): Promise<InspectionReviewDeficiency[]> =>
@@ -219,14 +289,13 @@ export class DBQuery {
       } : undefined
     })));
 
-  getInspectionReviewCadetList = (fk_assosiation: string, inspectionId: string, date: string, client: Prisma.TransactionClient): Promise<InspectionReviewCadet[]> =>
+  getInspectionReviewCadetList = (fk_assosiation: string, inspectionId: string, date: string, client: Prisma.TransactionClient): Promise<Omit<InspectionReviewCadet, 'uniformState'>[]> =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     client.$queryRaw<any[]>`
          SELECT c."id" as "cadetId",
                 c."firstname",
                 c."lastname",
 	 		          lci."date" as "lastInspectionDate",
-                lci."uniform_complete" as "uniformComplete",
                 lci."id" as "lastInspectionId",
                 counts."openDeficiencies",
                 counts."overalClosedDeficiencies",
@@ -234,7 +303,7 @@ export class DBQuery {
                 attendance."status" AS "attendanceStatus"
            FROM (${inspectionAttendanceQuery(fk_assosiation, { inspectionId })}) attendance
            JOIN base.cadet c ON c.id = attendance."cadetId"
-      LEFT JOIN (SELECT i."date", i."id", ci.uniform_complete, ci.fk_cadet
+      LEFT JOIN (SELECT i."date", i."id", ci.fk_cadet
                    FROM inspection.cadet_inspection ci
                    JOIN inspection.inspection i
                      ON ci.fk_inspection = i.id
@@ -277,7 +346,6 @@ export class DBQuery {
       lastInspection: d.lastInspectionId ? {
         id: d.lastInspectionId,
         date: d.lastInspectionDate,
-        uniformComplete: d.uniformComplete,
       } : undefined,
       activeDeficiencyCount: Number(d.openDeficiencies),
       newlyClosedDeficiencyCount: Number(d.newlyClosedDeficiencies),

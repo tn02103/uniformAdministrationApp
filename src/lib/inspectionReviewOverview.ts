@@ -32,12 +32,16 @@ export const getInspectionReviewOverview = (review: InspectionReview) => [
             { label: 'deregisteredCadets', value: review.deregisteredCadets },
             { label: 'missingCadets', value: review.missingCadets },
             { label: 'missingTwiceCadets', value: review.missingTwiceCadets, sub: true },
+            { label: 'missingThreeTimesCadets', value: review.missingThreeTimesCadets, sub: true },
+            { label: 'missingFourTimesCadets', value: review.missingFourTimesCadets, sub: true },
         ],
     },
     {
         title: 'deficiencies',
         rows: [
             { label: 'activeDeficiencies', value: review.activeDeficiencies },
+            { label: 'activeCadetDeficiencies', value: review.activeCadetDeficiencies, sub: true },
+            { label: 'activeUniformDeficiencies', value: review.activeUniformDeficiencies, sub: true },
             { label: 'newDeficiencies', value: review.newDeficiencies },
             { label: 'resolvedDeficiencies', value: review.resolvedDeficiencies },
             { label: 'cadetsWithOpenDeficiencies', value: review.cadetsWithOpenDeficiencies },
@@ -53,7 +57,9 @@ export const getInspectionReviewOverview = (review: InspectionReview) => [
     {
         title: 'resignations',
         rows: [
+            { label: 'resignationsOpenBefore', value: review.resignationsOpenBefore },
             { label: 'resignationsStarted', value: review.resignationsStarted },
+            { label: 'resignationsFinished', value: review.resignationsFinished },
             { label: 'resignationsActive', value: review.resignationsActive },
             { label: 'resignationsWithOpenItems', value: review.resignationsWithOpenItems, sub: true },
             { label: 'resignationsAllReturned', value: review.resignationsActive - review.resignationsWithOpenItems, sub: true },

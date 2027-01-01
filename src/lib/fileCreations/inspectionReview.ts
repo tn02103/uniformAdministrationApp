@@ -1,4 +1,4 @@
-import { InspectionReview, InspectionReviewCadet, InspectionReviewDeficiency } from "@/types/deficiencyTypes";
+import { InspectionReview, InspectionReviewCadet, InspectionReviewDeficiency, InspectionReviewDeficiencyType } from "@/types/deficiencyTypes";
 import dayjs from "@/lib/dayjs";
 import { Alignment, Cell, CellValue, Worksheet } from "exceljs";
 import ExcelJS from 'exceljs';
@@ -117,52 +117,21 @@ type ListColumn<T> = {
 
 /**
  * Lines a text needs in a column. Excel would only fit the row to the text without any space above and below.
- * Column widths are in characters; a few are left out for the padding and for words that do not fit in the line.
+ * Column widths are in digits. Most letters are narrower, which makes up for the padding and for words that do not fit in the line.
  */
 const countLines = (value: CellValue, columnWidth: number) => typeof value !== 'string' ? 1 : value
     .split('\n')
-    .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / (columnWidth - 5))), 0);
+    .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / columnWidth)), 0);
 
-/** A sheet with a title and one table that can be filtered. The header stays visible and is repeated on every printed page. */
-function createList<T>(
-    workSheet: Worksheet,
-    review: InspectionReview,
-    { title, tableName, emptyText, columns, entries }: {
-        title: string,
-        /** Excel does not allow spaces in it */
-        tableName: string,
-        emptyText: string,
-        columns: ListColumn<T>[],
-        entries: T[],
-    },
-) {
-    setupSheet(workSheet, review, `${title} (${entries.length})`, columns.map(c => c.width));
-    const top = START + 3;
-
-    // Excel reports a file with an empty table as damaged
-    if (entries.length === 0) {
-        const cell = workSheet.getCell(top, START);
-        cell.value = emptyText;
-        cell.font = { ...FONT, color: { argb: COLOR.secondary } };
-        return;
-    }
-
-    workSheet.addTable({
-        name: tableName,
-        ref: workSheet.getCell(top, START).address,
-        headerRow: true,
-        totalsRow: false,
-        // no theme, the cells are styled below
-        style: { theme: null as never },
-        columns: columns.map(({ name }) => ({ name, filterButton: true })),
-        rows: entries.map(entry => columns.map(c => c.value(entry))),
-    });
-
+/** Values, borders and row heights of a table with a header. Returns the row after it. */
+function drawTable<T>(workSheet: Worksheet, top: number, columns: ListColumn<T>[], entries: T[]) {
     const lastRow = top + entries.length;
     for (let row = top; row <= lastRow; row++) {
         const isHeader = row === top;
+        const entry = entries[row - top - 1];
         columns.forEach((column, index) => {
             const cell = workSheet.getCell(row, START + index);
+            cell.value = isHeader ? column.name : column.value(entry);
             cell.border = {
                 top: isHeader ? BORDER : undefined,
                 bottom: isHeader || row === lastRow ? BORDER : ROW_BORDER,
@@ -177,71 +146,127 @@ function createList<T>(
                 styleHeaderCell(cell);
             } else {
                 if (cell.value instanceof Date) cell.numFmt = 'dd.mm.yyyy';
-                if (column.danger?.(entries[row - top - 1])) cell.font = { ...FONT, color: { argb: COLOR.danger } };
+                if (column.danger?.(entry)) cell.font = { ...FONT, color: { argb: COLOR.danger } };
             }
         });
+        const lines = isHeader ? 2 : Math.max(...columns.map(column => countLines(column.value(entry), column.width)));
+        workSheet.getRow(row).height = ROW_HEIGHT + (lines - 1) * LINE_HEIGHT;
     }
-    workSheet.getRow(top).height = 2 * ROW_HEIGHT;
-    entries.forEach((entry, index) => {
-        const lines = Math.max(...columns.map(column => countLines(column.value(entry), column.width)));
-        workSheet.getRow(top + 1 + index).height = ROW_HEIGHT + (lines - 1) * LINE_HEIGHT;
+    return lastRow + 1;
+}
+
+/** A table that can be filtered, its header is repeated on every printed page. Writes a text if there are no entries. */
+function createList<T>(
+    workSheet: Worksheet,
+    top: number,
+    { tableName, emptyText, columns, entries }: {
+        /** Excel does not allow spaces in it */
+        tableName: string,
+        emptyText: string,
+        columns: ListColumn<T>[],
+        entries: T[],
+    },
+) {
+    // Excel reports a file with an empty table as damaged
+    if (entries.length === 0) {
+        const cell = workSheet.getCell(top, START);
+        cell.value = emptyText;
+        cell.font = { ...FONT, color: { argb: COLOR.secondary } };
+        return;
+    }
+
+    workSheet.addTable({
+        name: tableName,
+        ref: workSheet.getCell(top, START).address,
+        headerRow: true,
+        totalsRow: false,
+        // no theme, the cells are styled in drawTable
+        style: { theme: null as never },
+        columns: columns.map(({ name }) => ({ name, filterButton: true })),
+        rows: entries.map(entry => columns.map(c => c.value(entry))),
     });
-    workSheet.views = [{ showGridLines: false, state: 'frozen', ySplit: top }];
+    drawTable(workSheet, top, columns, entries);
     workSheet.pageSetup.printTitlesRow = `${top}:${top}`;
 }
 
 const attendanceLabels = de.inspection.closed.report.attendanceStatus;
 
+const uniformStateLabels = de.inspection.closed.report.uniformState;
+
 function createCadetTable(workSheet: Worksheet, review: InspectionReview) {
-    createList<InspectionReviewCadet>(workSheet, review, {
-        title: 'Kadetten',
-        tableName: 'Kadetten',
-        emptyText: 'Keine Personen',
-        entries: review.cadetList.toSorted((a, b) =>
-            a.cadet.lastname.localeCompare(b.cadet.lastname) || a.cadet.firstname.localeCompare(b.cadet.firstname)),
-        columns: [
-            { name: 'Nachname', width: 22, value: c => c.cadet.lastname },
-            { name: 'Vorname', width: 22, value: c => c.cadet.firstname },
-            { name: 'Anwesenheit', width: 18, value: c => attendanceLabels[c.attendanceStatus], danger: c => c.attendanceStatus === 'missing' },
-            {
-                name: 'Letzte Kontrolle',
-                width: 19,
-                value: c => c.lastInspection?.date ? new Date(c.lastInspection.date) : 'nicht kontrolliert',
-            },
-            {
-                name: 'Uniform (letzte Kontrolle)',
-                width: 21,
-                value: c => {
-                    const complete = c.lastInspection?.uniformComplete;
-                    return typeof complete !== 'boolean' ? '?' : complete ? 'Vollständig' : 'Unvollständig';
-                },
-                danger: c => c.lastInspection?.uniformComplete === false,
-            },
-            { name: 'Offene Mängel', width: 15, align: 'center', value: c => +(c.activeDeficiencyCount ?? 0), danger: c => c.activeDeficiencyCount > 0 },
-            { name: 'Behobene Mängel (diese Kontrolle)', width: 23, align: 'center', value: c => +(c.newlyClosedDeficiencyCount ?? 0) },
-            { name: 'Behobene Mängel (insgesamt)', width: 23, align: 'center', value: c => +(c.overalClosedDeficiencyCount ?? 0) },
-        ],
-    });
+    const columns: ListColumn<InspectionReviewCadet>[] = [
+        { name: 'Nachname', width: 22, value: c => c.cadet.lastname },
+        { name: 'Vorname', width: 22, value: c => c.cadet.firstname },
+        { name: 'Anwesenheit', width: 18, value: c => attendanceLabels[c.attendanceStatus], danger: c => c.attendanceStatus === 'missing' },
+        {
+            name: 'Letzte Kontrolle',
+            width: 19,
+            value: c => c.lastInspection?.date ? new Date(c.lastInspection.date) : 'nicht kontrolliert',
+        },
+        { name: 'Uniform', width: 19, value: c => uniformStateLabels[c.uniformState], danger: c => c.uniformState === 'incomplete' },
+        { name: 'Offene Mängel', width: 15, align: 'center', value: c => +(c.activeDeficiencyCount ?? 0), danger: c => c.activeDeficiencyCount > 0 },
+        { name: 'Behobene Mängel (diese Kontrolle)', width: 23, align: 'center', value: c => +(c.newlyClosedDeficiencyCount ?? 0) },
+        { name: 'Behobene Mängel (insgesamt)', width: 23, align: 'center', value: c => +(c.overalClosedDeficiencyCount ?? 0) },
+    ];
+    const entries = review.cadetList.toSorted((a, b) =>
+        a.cadet.lastname.localeCompare(b.cadet.lastname) || a.cadet.firstname.localeCompare(b.cadet.firstname));
+    const top = START + 3;
+
+    setupSheet(workSheet, review, `Kadetten (${entries.length})`, columns.map(c => c.width));
+    createList(workSheet, top, { tableName: 'Kadetten', emptyText: 'Keine Personen', columns, entries });
+    workSheet.views = [{ showGridLines: false, state: 'frozen', ySplit: top }];
 }
 
+/** The numbers by type on top, below them the list of the active deficiencies. Both share the column widths. */
 function createDeficiencyTable(workSheet: Worksheet, review: InspectionReview) {
     const entityLabels: Record<string, string> = { cadet: 'Person', uniform: 'Uniform', material: 'Material' };
     const entityLabel = (entity?: string | null) => entity ? entityLabels[entity] ?? entity : null;
 
-    createList<InspectionReviewDeficiency>(workSheet, review, {
-        title: 'Aktive Mängel',
-        tableName: 'AktiveMaengel',
-        emptyText: 'Keine aktiven Mängel',
+    const columns: ListColumn<InspectionReviewDeficiency>[] = [
+        { name: 'Typ', width: 24, value: d => d.deficiencyType.name },
+        { name: 'Abhängig von', width: 16, value: d => entityLabel(d.deficiencyType.dependent) },
+        { name: 'Bezieht sich auf', width: 18, value: d => entityLabel(d.deficiencyType.relation) },
+        { name: 'Neu', width: 14, value: d => d.new ? 'Neu' : 'Alt' },
+        { name: 'Erstellt am', width: 15, value: d => d.dateCreated },
+        { name: 'Person', width: 26, value: d => d.cadet ? `${d.cadet.firstname} ${d.cadet.lastname}` : null },
+        { name: 'Beschreibung', width: 28, value: d => d.description },
+        { name: 'Kommentar', width: 56, value: d => d.comment },
+    ];
+    setupSheet(workSheet, review, 'Mängel', columns.map(c => c.width));
+    const addHeading = (row: number, text: string) => {
+        const cell = workSheet.getCell(row, START);
+        cell.value = text;
+        cell.font = { ...FONT, bold: true, size: 13 };
+        workSheet.getRow(row).height = ROW_HEIGHT;
+    };
+    let top = START + 3;
+
+    if (review.deficiencyTypeCounts.length > 0) {
+        addHeading(top, 'Nach Typ');
+        const total = {
+            name: 'Gesamt',
+            dependent: null,
+            active: review.activeDeficiencies,
+            created: review.newDeficiencies,
+            resolved: review.resolvedDeficiencies,
+        };
+        const typeColumns: ListColumn<Omit<InspectionReviewDeficiencyType, 'id' | 'dependent'> & { dependent: string | null }>[] = [
+            { name: 'Typ', width: columns[0].width, value: t => t.name },
+            { name: 'Abhängig von', width: columns[1].width, value: t => entityLabel(t.dependent) },
+            { name: 'Offen', width: columns[2].width, align: 'center', value: t => t.active },
+            { name: 'Neu erstellt', width: columns[3].width, align: 'center', value: t => t.created },
+            { name: 'Behoben', width: columns[4].width, align: 'center', value: t => t.resolved },
+        ];
+        const next = drawTable(workSheet, top + 1, typeColumns, [...review.deficiencyTypeCounts, total]);
+        typeColumns.forEach((_, index) => styleHeaderCell(workSheet.getCell(next - 1, START + index)));
+        top = next + 1;
+    }
+
+    addHeading(top, `Offene Mängel (${review.activeDeficiencyList.length})`);
+    createList(workSheet, top + 1, {
+        tableName: 'OffeneMaengel',
+        emptyText: 'Keine offenen Mängel',
+        columns,
         entries: review.activeDeficiencyList,
-        columns: [
-            { name: 'Neu', width: 10, value: d => d.new ? 'Neu' : 'Alt' },
-            { name: 'Typ', width: 20, value: d => d.deficiencyType.name },
-            { name: 'Person', width: 26, value: d => d.cadet ? `${d.cadet.firstname} ${d.cadet.lastname}` : null },
-            { name: 'Beschreibung', width: 28, value: d => d.description },
-            { name: 'Kommentar', width: 48, value: d => d.comment },
-            { name: 'Erstellt am', width: 15, value: d => d.dateCreated },
-            { name: 'Abhängig von', width: 14, value: d => entityLabel(d.deficiencyType.dependent) },
-            { name: 'Bezieht sich auf', width: 14, value: d => entityLabel(d.deficiencyType.relation) },
-        ],
     });
 }

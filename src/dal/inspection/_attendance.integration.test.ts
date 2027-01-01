@@ -119,6 +119,42 @@ describe('resignation figures of the report', () => {
         expect((await getReport()).resignationsActive).toBe(0);
     });
 
+    describe('open before, started, finished and open after the inspection day', () => {
+        const figures = async () => {
+            const { resignationsOpenBefore: before, resignationsStarted: started, resignationsFinished: finished, resignationsActive: after } = await getReport();
+            expect(before + started).toBe(finished + after);
+            return [before, started, finished, after];
+        };
+        const day = (date: string) => new Date(`${date}T10:00:00.000Z`);
+        const finishOn = (date: string) => prisma.resignationProcess.update({ where: { id: processId }, data: { finishedAt: day(date) } });
+
+        it('process from before', async () => {
+            expect(await figures()).toEqual([1, 0, 0, 1]);
+            await finishOn('2023-08-13');
+            expect(await figures()).toEqual([1, 0, 1, 0]);
+            await finishOn('2023-08-14');
+            expect(await figures()).toEqual([1, 0, 0, 1]);
+            await finishOn('2023-08-12');
+            expect(await figures()).toEqual([0, 0, 0, 0]);
+        });
+
+        it('process started on the day, still running or finished directly', async () => {
+            const { templateId } = await prisma.resignationProcess.findUniqueOrThrow({ where: { id: processId } });
+            await setResignedAt('2023-08-13T10:00:00.000Z');
+            const { id } = await prisma.resignationProcess.create({
+                data: { cadetId, templateId, fk_assosiation: ids.fk_assosiation, createdAt: day('2023-08-13') },
+            });
+            expect(await figures()).toEqual([1, 1, 0, 2]);
+            await prisma.resignationProcess.update({ where: { id }, data: { finishedAt: day('2023-08-13') } });
+            expect(await figures()).toEqual([1, 1, 1, 1]);
+        });
+
+        it('direct resignation without a process', async () => {
+            await prisma.cadet.update({ where: { id: cadetId }, data: { status: 'RESIGNED', resignedAt: day('2023-08-13') } });
+            expect(await figures()).toEqual([1, 1, 1, 1]);
+        });
+    });
+
     it('counts running processes with items that were issued at the inspection', async () => {
         expect((await getReport()).resignationsWithOpenItems).toBe(0);
 
@@ -208,6 +244,27 @@ describe('uniform figures of the report', () => {
         expect((await getReport()).reserveItemsIssued).toBe(1);
     });
 
+    it('uniform state of a member: complete, incomplete or returned', async () => {
+        const getState = async () => (await getReport()).cadetList.find(c => c.cadet.id === cadetId)?.uniformState;
+        expect(await getState()).toBe('complete'); // nothing required, never had an item
+
+        await setDefault(plainType, 1);
+        expect(await getState()).toBe('incomplete'); // never had an item
+
+        const { id } = await issue(plainItem);
+        expect(await getState()).toBe('complete');
+
+        await prisma.uniformIssued.update({ where: { id }, data: { dateReturned: new Date('2023-08-13') } });
+        expect(await getState()).toBe('returned');
+
+        await issue(genItem);
+        expect(await getState()).toBe('incomplete'); // still has an item, but not the required one
+
+        // the value stored by the inspection is not used
+        await setInspected();
+        expect(await getState()).toBe('incomplete');
+    });
+
     it('does not count members who resigned on the inspection day', async () => {
         await setDefault(genType, 1);
         await prisma.uniform.update({ where: { id: plainItem }, data: { isReserve: true } });
@@ -262,6 +319,52 @@ describe('members missing twice in a row', () => {
         const { result } = await runServerActionTest(getClosedInspectionReport({ inspectionId: previousId }));
         expect((result as InspectionReview).missingCadets).toBeGreaterThan(0);
         expect((result as InspectionReview).missingTwiceCadets).toBe(0);
+    });
+});
+
+describe('members missing three and four times in a row', () => {
+    it('needs every one of the last inspections', async () => {
+        await prisma.cadet.update({ where: { id: cadetId }, data: { createdAt: new Date('2020-01-01') } });
+        await prisma.cadetInspection.deleteMany({ where: { fk_cadet: cadetId } });
+        const getCounts = async () => {
+            const { missingTwiceCadets, missingThreeTimesCadets, missingFourTimesCadets } = await getReport();
+            return [missingTwiceCadets, missingThreeTimesCadets, missingFourTimesCadets];
+        };
+        const [twice, three, four] = await getCounts();
+        expect([three, four]).toEqual([0, 0]); // only two inspections so far
+
+        const addInspection = (date: string) => prisma.inspection.create({
+            data: { fk_assosiation: ids.fk_assosiation, date, name: date, timeStart: '08:00', timeEnd: '10:00' },
+        });
+        // only this member existed at that time
+        await prisma.cadet.updateMany({
+            where: { fk_assosiation: ids.fk_assosiation, id: { not: cadetId } },
+            data: { createdAt: new Date('2023-06-01') },
+        });
+        const third = await addInspection('2022-05-01');
+        expect(await getCounts()).toEqual([twice, 1, 0]);
+        await addInspection('2022-04-01');
+        expect(await getCounts()).toEqual([twice, 1, 1]);
+
+        await prisma.deregistration.create({ data: { fk_cadet: cadetId, fk_inspection: third.id } });
+        expect(await getCounts()).toEqual([twice, 0, 0]);
+    });
+});
+
+describe('deficiencies by type', () => {
+    it.each([0, 1])('add up to the totals for inspection %i, without other organisations', async (index) => {
+        const { result } = await runServerActionTest(getClosedInspectionReport({ inspectionId: ids.inspectionIds[index] }));
+        const report = result as InspectionReview;
+        const sum = (key: 'active' | 'created' | 'resolved') => report.deficiencyTypeCounts.reduce((total, t) => total + t[key], 0);
+
+        expect(report.activeDeficiencies).toBeGreaterThan(0);
+        expect(sum('active')).toBe(report.activeDeficiencies);
+        expect(sum('created')).toBe(report.newDeficiencies);
+        expect(sum('resolved')).toBe(report.resolvedDeficiencies);
+        expect(report.activeUniformDeficiencies + report.activeCadetDeficiencies).toBe(report.activeDeficiencies);
+        expect(report.activeUniformDeficiencies)
+            .toBe(report.activeDeficiencyList.filter(d => d.deficiencyType.dependent === 'uniform').length);
+        expect(report.deficiencyTypeCounts.every(t => ids.deficiencyTypeIds.includes(t.id))).toBe(true);
     });
 });
 

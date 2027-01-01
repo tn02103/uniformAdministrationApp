@@ -21,6 +21,13 @@ const mockReport: InspectionReview = {
     resignedCadets: 1,
     missingCadets: 1,
     missingTwiceCadets: 11,
+    missingThreeTimesCadets: 31,
+    missingFourTimesCadets: 32,
+    resignationsOpenBefore: 33,
+    resignationsFinished: 34,
+    activeUniformDeficiencies: 35,
+    activeCadetDeficiencies: 36,
+    deficiencyTypeCounts: [],
     incompleteUniformCadets: 12,
     reserveItemsIssued: 13,
     cadetsWithOpenDeficiencies: 14,
@@ -34,7 +41,8 @@ const mockReport: InspectionReview = {
         {
             cadet: { id: "c1", firstname: "Max", lastname: "Mustermann" },
             attendanceStatus: "inspected",
-            lastInspection: { id: "li1", date: "2026-01-15", uniformComplete: true },
+            uniformState: "complete",
+            lastInspection: { id: "li1", date: "2026-01-15" },
             activeDeficiencyCount: 0,
             newlyClosedDeficiencyCount: 0,
             overalClosedDeficiencyCount: 0,
@@ -42,6 +50,7 @@ const mockReport: InspectionReview = {
         {
             cadet: { id: "c2", firstname: "Anna", lastname: "Schmidt" },
             attendanceStatus: "excused",
+            uniformState: "incomplete",
             lastInspection: undefined,
             activeDeficiencyCount: 1,
             newlyClosedDeficiencyCount: 0,
@@ -50,6 +59,7 @@ const mockReport: InspectionReview = {
         {
             cadet: { id: "c3", firstname: "Tom", lastname: "Klein" },
             attendanceStatus: "missing",
+            uniformState: "complete",
             lastInspection: undefined,
             activeDeficiencyCount: 0,
             newlyClosedDeficiencyCount: 0,
@@ -58,6 +68,7 @@ const mockReport: InspectionReview = {
         {
             cadet: { id: "c4", firstname: "Lea", lastname: "Gross" },
             attendanceStatus: "resigned",
+            uniformState: "returned",
             lastInspection: undefined,
             activeDeficiencyCount: 0,
             newlyClosedDeficiencyCount: 0,
@@ -114,6 +125,9 @@ describe("<ClosedInspectionReportOffcanvas />", () => {
         const attendance = screen.getAllByRole("row").slice(1)
             .map((row) => within(row).getAllByRole("cell")[1].textContent?.split(".").pop());
         expect(attendance).toEqual(["resigned", "missing", "inspected", "excused"]);
+        const uniform = screen.getAllByRole("row").slice(1)
+            .map((row) => within(row).getAllByRole("cell")[2].textContent?.split(".").pop());
+        expect(uniform).toEqual(["returned", "complete", "complete", "incomplete"]);
     });
 
     it("filters the cadet list by attendance", async () => {
@@ -163,11 +177,11 @@ describe("<ClosedInspectionReportOffcanvas />", () => {
         const values = (block: string) =>
             within(screen.getByRole("region", { name: new RegExp(`overview.${block}$`) }))
                 .getAllByRole("definition").map(e => e.textContent);
-        expect(values("members")).toEqual(["1 (33 %)", "1", "1", "11"]);
+        expect(values("members")).toEqual(["1 (33 %)", "1", "1", "11", "31", "32"]);
         expect(values("uniform")).toEqual(["12", "13"]);
-        expect(values("resignations")).toEqual(["1", "6", "5", "1"]);
+        expect(values("resignations")).toEqual(["33", "1", "34", "6", "5", "1"]);
         // open deficiencies as of the inspection day, not the length of today's list (2)
-        expect(values("deficiencies")).toEqual(["7", "1", "0", "14"]);
+        expect(values("deficiencies")).toEqual(["7", "36", "35", "1", "0", "14"]);
     });
 
     it("shows no percentage without active members", () => {

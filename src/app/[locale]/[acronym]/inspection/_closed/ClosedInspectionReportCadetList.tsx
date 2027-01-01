@@ -47,7 +47,7 @@ export function ClosedInspectionReportCadetList({ cadetList }: { cadetList: Insp
                         <tr>
                             <th>{t("columns.name")}</th>
                             <th>{t("report.attendance")}</th>
-                            <th>{t("report.uniformComplete")}</th>
+                            <th>{t("report.uniform")}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -55,13 +55,7 @@ export function ClosedInspectionReportCadetList({ cadetList }: { cadetList: Insp
                             <tr key={entry.cadet.id}>
                                 <td>{`${entry.cadet.lastname}, ${entry.cadet.firstname}`}</td>
                                 <td>{t(`report.attendanceStatus.${entry.attendanceStatus}`)}</td>
-                                <td>
-                                    {entry.attendanceStatus === "inspected"
-                                        ? entry.lastInspection?.uniformComplete
-                                            ? "✓"
-                                            : "✗"
-                                        : "-"}
-                                </td>
+                                <td>{t(`report.uniformState.${entry.uniformState}`)}</td>
                             </tr>
                         ))}
                     </tbody>

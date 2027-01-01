@@ -50,7 +50,7 @@ test.describe("Abgeschlossene Kontrollen", () => {
             reportTable.locator("thead").getByText(/Anwesenheit/i)
         ).toBeVisible();
         await expect(
-            reportTable.locator("thead").getByText(/Uniform vollst/i)
+            reportTable.locator("thead").getByText(/^Uniform$/)
         ).toBeVisible();
     });
 
