@@ -96,7 +96,7 @@ export const getInspectionState = async (): Promise<InspectionStatus | null> => 
         inspectedCadets: count('inspected'),
         activeCadets: count('inspected') + count('excused') + count('missing'),
         deregistrations: count('excused'),
-        resignedCadets: count('resigned'),
+        resignedCadets: count('resigning') + count('resigned'),
     }
 }, [`serverA.inspectionState.${assosiation}`], {
     revalidate: process.env.STAGE === "DEV" ? 0.0000001 : 30,

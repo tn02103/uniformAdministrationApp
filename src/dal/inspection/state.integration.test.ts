@@ -45,21 +45,27 @@ describe('getInspectionState', () => {
         expect(result.activeCadets).toBe(9);
         expect(result.deregistrations).toBe(3);
     })
-    it('active: members resigning today stay counted if excused, else they are no longer active', async () => {
-        // SETUP: deregistered cadet[9] starts resigning, cadet[0] resigned
+    it('active: members resigning today are no longer active, also if excused or inspected', async () => {
+        // SETUP: deregistered cadet[9] starts resigning, cadet[0] resigned, cadet[1] starts resigning after the inspection
         await prisma.inspection.update({
             where: { id: inspectionIds[4] },
             data: { timeStart: "14:00" }
         });
         await prisma.cadet.update({ where: { id: staticData.ids.cadetIds[9] }, data: { status: 'RESIGNING', resignedAt: new Date() } });
         await prisma.cadet.update({ where: { id: staticData.ids.cadetIds[0] }, data: { status: 'RESIGNED', resignedAt: new Date() } });
+        await prisma.cadet.update({ where: { id: staticData.ids.cadetIds[1] }, data: { status: 'RESIGNING', resignedAt: new Date() } });
+        await prisma.cadetInspection.create({
+            data: { fk_cadet: staticData.ids.cadetIds[1], fk_inspection: inspectionIds[4], uniformComplete: true, inspector: 'mana' },
+        });
 
         try {
             const result: any = await getInspectionState();
-            expect(result.activeCadets).toBe(8);
-            // cadet[6], cadet[7] and cadet[9]; cadet[8] was deleted before today
-            expect(result.deregistrations).toBe(3);
-            expect(result.resignedCadets).toBe(1);
+            expect(result.activeCadets).toBe(6);
+            expect(result.inspectedCadets).toBe(0);
+            // cadet[6] and cadet[7]; cadet[8] was deleted before today
+            expect(result.deregistrations).toBe(2);
+            // the three above and cadet[10], whose process is still running
+            expect(result.resignedCadets).toBe(4);
         } finally {
             await staticData.cleanup.cadet();
         }

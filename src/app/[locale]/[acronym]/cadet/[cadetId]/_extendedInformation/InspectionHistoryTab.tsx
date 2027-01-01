@@ -36,7 +36,8 @@ export const InspectionHistoryTab = ({ cadetId }: Props) => {
         switch (state) {
             case "inspected": return "success";
             case "excused": return "warning";
-            case "resigned": return "info";
+            case "resigning": return "info";
+            case "resigned": return "dark";
             case "missing": return "secondary";
         }
     };

@@ -22,8 +22,8 @@ export class DBQuery {
       ...c,
       uniformState: uniformByCadet.get(c.cadet.id)!.state,
     }));
-    // members resigning that day who did not attend only count as resignations
-    const activeCadetList = cadetList.filter(c => c.attendanceStatus !== 'resigned');
+    // resigning and resigned members only count as resignations, also if they were inspected or excused
+    const activeCadetList = cadetList.filter(c => c.attendanceStatus !== 'resigning' && c.attendanceStatus !== 'resigned');
     const countAttendance = (status: InspectionReviewCadet['attendanceStatus']) =>
       cadetList.filter(c => c.attendanceStatus === status).length;
     const sumActive = (dependent: InspectionReviewDeficiencyType['dependent']) =>
@@ -37,7 +37,7 @@ export class DBQuery {
       activeCadets: activeCadetList.length,
       cadetsInspected: countAttendance('inspected'),
       deregisteredCadets: countAttendance('excused'),
-      resignedCadets: countAttendance('resigned'),
+      resignedCadets: countAttendance('resigning') + countAttendance('resigned'),
       missingCadets: countAttendance('missing'),
       ...missingFigures,
       incompleteUniformCadets: activeCadetList.filter(c => uniformByCadet.get(c.cadet.id)!.incomplete).length,

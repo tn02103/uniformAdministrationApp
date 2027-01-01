@@ -374,6 +374,7 @@ export default {
                 attendanceState: {
                     inspected: "Inspected",
                     excused: "Excused",
+                    resigning: "Resigning",
                     resigned: "Resigned",
                     missing: "Missing",
                 },
@@ -847,7 +848,7 @@ export default {
                 activeCadets: 'Active Cadets',
                 cadetsInspected: 'Inspected',
                 deregisteredCadets: 'Deregistered',
-                resignedCadets: 'Resigned',
+                resignedCadets: 'Resignations',
                 missingCadets: 'Missing',
                 uniformComplete: 'Uniform Complete %',
             },
@@ -898,6 +899,7 @@ export default {
                 attendanceStatus: {
                     inspected: 'Inspected',
                     excused: 'Excused',
+                    resigning: 'Resigning',
                     resigned: 'Resigned',
                     missing: 'Missing',
                 },

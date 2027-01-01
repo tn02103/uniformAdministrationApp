@@ -5,7 +5,7 @@ import { Button, ButtonGroup, Table } from "react-bootstrap";
 import style from "./ClosedInspectionReport.module.css";
 
 type AttendanceStatus = InspectionReviewCadet["attendanceStatus"];
-const statusOrder: AttendanceStatus[] = ["inspected", "excused", "missing", "resigned"];
+const statusOrder: AttendanceStatus[] = ["inspected", "excused", "missing", "resigning", "resigned"];
 
 /**
  * Member list of an inspection report, sorted by name, with a filter for the attendance.
@@ -34,7 +34,7 @@ export function ClosedInspectionReportCadetList({ cadetList }: { cadetList: Insp
 
     return (
         <>
-            <h6 id="report-cadet-list" className="mt-3 mb-2">{t("report.cadetList")}</h6>
+            <h4 id="report-cadet-list" className="mt-3 mb-2">{t("report.cadetList")}</h4>
             <ButtonGroup size="sm" className="mb-2 flex-wrap align-self-start" aria-label={t("report.filter.label")}>
                 {filterButton(null, t("report.filter.all"), cadetList.length)}
                 {statusOrder

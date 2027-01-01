@@ -17,6 +17,15 @@ const setResignedAt = (date: string) => prisma.cadet.update({
     where: { id: cadetId },
     data: { status: 'RESIGNING', resignedAt: new Date(date) },
 });
+const createProcess = (createdAt: string, finishedAt?: string) => prisma.resignationProcess.create({
+    data: {
+        cadetId,
+        templateId: ids.resignationProcessTemplateIds[0],
+        fk_assosiation: ids.fk_assosiation,
+        createdAt: new Date(createdAt),
+        finishedAt: finishedAt ? new Date(finishedAt) : null,
+    },
+});
 const setInspected = () => prisma.cadetInspection.create({
     data: { fk_cadet: cadetId, fk_inspection: inspectionId, uniformComplete: true, inspector: 'mana' },
 });
@@ -41,6 +50,7 @@ const getHistoryState = async () => {
 };
 
 afterEach(async () => {
+    await prisma.resignationProcess.deleteMany({ where: { cadetId } });
     await staticData.cleanup.inspection();
     await staticData.cleanup.cadet();
 });
@@ -51,20 +61,21 @@ describe('inspection attendance rule', () => {
     const after = '2023-08-14T10:00:00.000Z';
 
     it.each([
-        { name: 'before the day, inspected', resignedAt: before, setup: setInspected, expected: 'inspected' },
-        { name: 'before the day, excused', resignedAt: before, setup: setExcused, expected: undefined },
-        { name: 'before the day, neither', resignedAt: before, setup: undefined, expected: undefined },
-        { name: 'on the day, inspected', resignedAt: sameDay, setup: setInspected, expected: 'inspected' },
-        { name: 'on the day, excused', resignedAt: sameDay, setup: setExcused, expected: 'excused' },
-        { name: 'on the day, neither', resignedAt: sameDay, setup: undefined, expected: 'resigned' },
+        { name: 'before the day, inspected', resignedAt: before, setup: setInspected, expected: 'resigning' },
+        { name: 'before the day, excused', resignedAt: before, setup: setExcused, expected: 'resigning' },
+        { name: 'before the day, neither', resignedAt: before, setup: undefined, expected: 'resigning' },
+        { name: 'on the day, inspected', resignedAt: sameDay, setup: setInspected, expected: 'resigning' },
+        { name: 'on the day, excused', resignedAt: sameDay, setup: setExcused, expected: 'resigning' },
+        { name: 'on the day, neither', resignedAt: sameDay, setup: undefined, expected: 'resigning' },
         { name: 'after the day, inspected', resignedAt: after, setup: setInspected, expected: 'inspected' },
         { name: 'after the day, excused', resignedAt: after, setup: setExcused, expected: 'excused' },
         { name: 'after the day, neither', resignedAt: after, setup: undefined, expected: 'missing' },
         // timestamps are stored in UTC, the inspection date is the German day (UTC+2 in summer)
-        { name: '00:30 local time on the day', resignedAt: '2023-08-12T22:30:00.000Z', setup: undefined, expected: 'resigned' },
+        { name: '00:30 local time on the day', resignedAt: '2023-08-12T22:30:00.000Z', setup: undefined, expected: 'resigning' },
         { name: '00:30 local time on the next day', resignedAt: '2023-08-13T22:30:00.000Z', setup: undefined, expected: 'missing' },
     ])('resigned $name: $expected in report, list and history', async ({ resignedAt, setup, expected }) => {
         await setResignedAt(resignedAt);
+        await createProcess(resignedAt);
         await setup?.();
 
         const report = await getReport();
@@ -76,6 +87,78 @@ describe('inspection attendance rule', () => {
         expect(cadetsInspected + deregisteredCadets + missingCadets).toBe(activeCadets);
         expect(report.cadetList).toHaveLength(activeCadets + resignedCadets);
         expect(await getSummary()).toMatchObject({ activeCadets, cadetsInspected, deregisteredCadets, resignedCadets, missingCadets });
+    });
+
+    it.each([
+        { name: 'process finished before the day', finishedAt: before, expected: undefined },
+        { name: 'process finished on the day', finishedAt: sameDay, expected: 'resigned' },
+        { name: 'process finished after the day', finishedAt: after, expected: 'resigning' },
+        { name: 'direct resignation without a process', finishedAt: undefined, expected: undefined },
+    ])('resigned before the day, $name: $expected, also if inspected or excused', async ({ finishedAt, expected }) => {
+        const getStates = async () => [
+            (await getReport()).cadetList.find(c => c.cadet.id === cadetId)?.attendanceStatus,
+            await getHistoryState(),
+        ];
+        await setResignedAt('2023-08-11T10:00:00.000Z');
+        if (finishedAt) await createProcess('2023-08-11T10:00:00.000Z', finishedAt);
+
+        expect(await getStates()).toEqual([expected, expected]);
+        await setExcused();
+        expect(await getStates()).toEqual([expected, expected]);
+        await setInspected();
+        expect(await getStates()).toEqual([expected, expected]);
+    });
+
+    it.each([
+        { name: 'inspected', setup: setInspected },
+        { name: 'excused', setup: setExcused },
+        { name: 'neither', setup: undefined },
+    ])('resigned directly on the day, $name: resigned', async ({ setup }) => {
+        await setResignedAt(sameDay);
+        await setup?.();
+        const report = await getReport();
+        expect(report.cadetList.find(c => c.cadet.id === cadetId)?.attendanceStatus).toBe('resigned');
+        expect(report.cadetList).toHaveLength(report.activeCadets + report.resignedCadets);
+        expect(await getHistoryState()).toBe('resigned');
+    });
+
+    it('an inspected member who starts resigning that day leaves all numbers of the active members', async () => {
+        // the process in the test data starts on the day its member does, as in the app
+        await prisma.resignationProcess.update({
+            where: { id: ids.resignationProcessIds[0] },
+            data: { createdAt: new Date('2023-08-11T09:45:25.000Z') },
+        });
+        await setInspected();
+        const [reportBefore, summaryBefore] = [await getReport(), await getSummary()];
+
+        await setResignedAt(sameDay);
+        await createProcess(sameDay);
+        const report = await getReport();
+        expect(report).toMatchObject({
+            activeCadets: reportBefore.activeCadets - 1,
+            cadetsInspected: reportBefore.cadetsInspected - 1,
+            missingCadets: reportBefore.missingCadets,
+            resignedCadets: reportBefore.resignedCadets + 1,
+        });
+        // the members listed as resigning are the ones in the resignation figures
+        const listed = (r: InspectionReview, status: string) => r.cadetList.filter(c => c.attendanceStatus === status).length;
+        expect(report.resignedCadets).toBe(report.resignationsOpenBefore + report.resignationsStarted);
+        expect([listed(report, 'resigning'), listed(report, 'resigned')]).toEqual([report.resignationsActive, report.resignationsFinished]);
+
+        // finished on the same day
+        await prisma.resignationProcess.update({ where: { cadetId }, data: { finishedAt: new Date(sameDay) } });
+        const finished = await getReport();
+        expect(finished).toMatchObject({ resignedCadets: report.resignedCadets, activeCadets: report.activeCadets, resignationsFinished: 1 });
+        expect([listed(finished, 'resigning'), listed(finished, 'resigned')]).toEqual([finished.resignationsActive, 1]);
+
+        // the stored uniform state does not count for the percentage any more
+        const complete = (s: ClosedInspectionSummary) => Math.round(s.uniformCompletePercent * s.cadetsInspected / 100);
+        const summary = await getSummary();
+        expect(complete(summaryBefore)).toBeGreaterThan(0);
+        expect(summary.cadetsInspected > 0 ? complete(summary) : 0).toBe(complete(summaryBefore) - 1);
+
+        const { result: history } = await runServerActionTest(getInspectionsByCadet({ cadetId }));
+        expect((history as CadetInspectionHistoryRow[]).find(i => i.id === inspectionId)?.uniformComplete).toBeNull();
     });
 
     it('does not contain members of another organisation', async () => {

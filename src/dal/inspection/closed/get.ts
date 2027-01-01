@@ -27,10 +27,10 @@ export const getClosedInspectionList = async (): Promise<ClosedInspectionSummary
                        i.date,
                        i.time_start,
                        i.time_end,
-                       COUNT(*) FILTER (WHERE a."status" <> 'resigned')::int AS "activeCadets",
+                       COUNT(*) FILTER (WHERE a."status" NOT IN ('resigning', 'resigned'))::int AS "activeCadets",
                        COUNT(*) FILTER (WHERE a."status" = 'inspected')::int AS "cadetsInspected",
                        COUNT(*) FILTER (WHERE a."status" = 'excused')::int AS "deregisteredCadets",
-                       COUNT(*) FILTER (WHERE a."status" = 'resigned')::int AS "resignedCadets",
+                       COUNT(*) FILTER (WHERE a."status" IN ('resigning', 'resigned'))::int AS "resignedCadets",
                        COUNT(*) FILTER (WHERE a."status" = 'missing')::int AS "missingCadets",
                        COUNT(*) FILTER (WHERE a."uniformComplete")::int AS "uniformCompleteCount"
                   FROM inspection.inspection i
