@@ -14,7 +14,7 @@ const COMMANDS = {
     types: ["npx", "tsc", "--noEmit"],
     build: ["npm", "run", "build:test"],
 };
-const PORT = 3021;
+const PORT = 3019; // same as in playwright.config.ts
 const MAX_FAILURES = 15;
 const MAX_LINES = 14;
 
@@ -114,9 +114,9 @@ function newestChange(target) {
 
 function runE2e() {
     const folder = serverFolder();
-    // Playwright would reuse it: another folder, a dev server or a build from before the last change
+    // Playwright always starts its own server
     if (folder) {
-        refuse(`port ${PORT} is already used by a server (folder: ${folder}). Playwright must start its own to test the current build. Stop it first`);
+        refuse(`port ${PORT} is already in use (folder: ${folder}), probably by another E2E run. Wait for it or stop it first`);
     }
     const buildTime = fs.existsSync("build/BUILD_ID") ? fs.statSync("build/BUILD_ID").mtimeMs : 0;
     const sources = ["src", "public/locales", "prisma/schema.prisma", "next.config.js", "package-lock.json"];

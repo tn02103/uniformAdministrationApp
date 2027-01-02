@@ -3,6 +3,9 @@ import { defineConfig, devices } from 'playwright/test';
 import { viewports } from './tests/_playwrightConfig/global/helper';
 import 'dotenv/config';
 
+/** Own port for the tests: 3020-3022 are reserved for manually started servers. */
+const PORT = 3019;
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -35,7 +38,7 @@ export default defineConfig({
     /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
     use: {
         /* Base URL to use in actions like `await page.goto('/')`. */
-        baseURL: 'http://localhost:3021',
+        baseURL: `http://localhost:${PORT}`,
 
         /* Collect trace and video when retrying a failed test. See https://playwright.dev/docs/trace-viewer */
         trace: 'on-first-retry',
@@ -69,10 +72,10 @@ export default defineConfig({
           },*/
     ],
 
-    /* Run your local dev server before starting the tests */
+    /* Always starts its own server from the current build, never reuses a running one */
     webServer: {
-        command: 'npm run start',
-        url: 'http://127.0.0.1:3021',
-        reuseExistingServer: true
+        command: `npx next start -p ${PORT}`,
+        url: `http://127.0.0.1:${PORT}`,
+        reuseExistingServer: false
     },
 });

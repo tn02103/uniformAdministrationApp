@@ -9,7 +9,7 @@ user-invocable: true
 Use this skill for deterministic browser login and route navigation in this repository.
 
 ## Source of Truth
-- Base URL: `http://localhost:3021`
+- Base URL: `http://localhost:3019`, your own server. Ports 3020-3022 are reserved for the user: use a server there only if they ask, never start or stop one
 - Playwright config: `playwright.config.ts`
 - Auth fixture: `tests/_playwrightConfig/setup.ts`
 - Test IDs and tenant IDs: `tests/_playwrightConfig/testData/staticDataIds.ts`
@@ -38,7 +38,7 @@ Association is deterministic from worker index.
 3. Reuse the same role-account mapping as above.
 
 ## Navigation Checklist
-1. Confirm server is reachable at `http://localhost:3021`.
+1. Start your own server from a current build: `npx next start -p 3019`. Stop it afterwards, E2E runs need the port.
 2. Authenticate with the desired role.
 3. Start from dashboard and follow the target feature route.
 4. Capture route + key selector notes while exploring.

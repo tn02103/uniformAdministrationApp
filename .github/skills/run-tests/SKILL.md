@@ -22,5 +22,6 @@ Examples: `run.mjs integration resignation`, `run.mjs components -t "shows error
 ## Rules
 - Run the affected files first, then the whole suite of the changed layer once at the end.
 - `unit`, `lint`, `types` and `components` can run at the same time. `integration` and `e2e` share the database: never run them at the same time.
-- `e2e` starts its own server. It refuses to run if port 3021 is in use or the build is outdated. Do not work around it: stop only a server you started, else ask.
+- `e2e` starts its own server on port 3019. It refuses to run if that port is in use or the build is outdated. Do not work around it: stop only a server you started, else ask.
+- Ports 3020-3022 are reserved for the user: never start or stop a server there.
 - Report a check as passed only if it printed `PASS`.

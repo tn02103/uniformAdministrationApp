@@ -5,9 +5,9 @@ import { StaticData } from './testData/staticDataLoader';
 setup.use({ storageState: { cookies: [], origins: [] } });
 export type authenticatedFixture = { page: Page, staticData: StaticData }
 
-async function loginWithRetry(request: APIRequestContext, baseURL: string = 'http://localhost:3021', body: object, maxRetries = 3): Promise<void> {
+async function loginWithRetry(request: APIRequestContext, baseURL: string = 'http://localhost:3019', body: object, maxRetries = 3): Promise<void> {
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
-        const response = await request.post(`${baseURL ?? 'http://localhost:3021'}/api/auth/login`, {
+        const response = await request.post(`${baseURL}/api/auth/login`, {
             data: JSON.stringify(body),
             headers: { 'content-type': 'application/json' },
         });
