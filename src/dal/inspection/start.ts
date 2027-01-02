@@ -6,6 +6,7 @@ import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import dayjs from "@/lib/dayjs";
 import { revalidateTag } from "next/cache";
+import { __unsecuredResetInspectionResult } from "./_result";
 
 export const startInspection = async () => genericSANoDataValidator(
     AuthRole.materialManager
@@ -40,6 +41,7 @@ export const startInspection = async () => genericSANoDataValidator(
                 timeEnd: null,
             }
         });
+        await __unsecuredResetInspectionResult(assosiation, i.id, client);
     } else {
         await client.inspection.update({
             where: { id: i.id },

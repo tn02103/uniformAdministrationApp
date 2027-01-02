@@ -127,8 +127,8 @@ export default class StaticDataGenerator {
     resignationProcesses() {
         const { resignationProcessIds, resignationProcessTemplateIds, cadetIds, fk_assosiation } = this.ids;
         return [
-            { id: resignationProcessIds[0], cadetId: cadetIds[10], templateId: resignationProcessTemplateIds[0], fk_assosiation, inspectorComment: null, finishedAt: null },
-            { id: resignationProcessIds[1], cadetId: cadetIds[11], templateId: resignationProcessTemplateIds[0], fk_assosiation, inspectorComment: null, finishedAt: new Date('2023-11-20T09:45:25.000Z') },
+            { id: resignationProcessIds[0], cadetId: cadetIds[10], templateId: resignationProcessTemplateIds[0], fk_assosiation, inspectorComment: null, createdAt: new Date('2023-08-11T09:45:25.000Z'), finishedAt: null },
+            { id: resignationProcessIds[1], cadetId: cadetIds[11], templateId: resignationProcessTemplateIds[0], fk_assosiation, inspectorComment: null, createdAt: new Date('2023-11-16T09:45:25.000Z'), finishedAt: new Date('2023-11-20T09:45:25.000Z') },
         ];
     }
 
@@ -680,16 +680,16 @@ export default class StaticDataGenerator {
     }
     cadetInspection() {
         return [
-            { fk_inspection: this.ids.inspectionIds[0], fk_cadet: this.ids.cadetIds[1], uniformComplete: true, inspector: 'test2' },
-            { fk_inspection: this.ids.inspectionIds[0], fk_cadet: this.ids.cadetIds[2], uniformComplete: false, inspector: 'test2' },
-            { fk_inspection: this.ids.inspectionIds[0], fk_cadet: this.ids.cadetIds[3], uniformComplete: true, inspector: 'test2' },
-            { fk_inspection: this.ids.inspectionIds[0], fk_cadet: this.ids.cadetIds[6], uniformComplete: false, inspector: 'test2' },
-            { fk_inspection: this.ids.inspectionIds[0], fk_cadet: this.ids.cadetIds[9], uniformComplete: false, inspector: 'test2' },
-            { fk_inspection: this.ids.inspectionIds[1], fk_cadet: this.ids.cadetIds[1], uniformComplete: true, inspector: 'test2' },
-            { fk_inspection: this.ids.inspectionIds[1], fk_cadet: this.ids.cadetIds[3], uniformComplete: true, inspector: 'test2' },
-            { fk_inspection: this.ids.inspectionIds[1], fk_cadet: this.ids.cadetIds[5], uniformComplete: true, inspector: 'test2' },
-            { fk_inspection: this.ids.inspectionIds[1], fk_cadet: this.ids.cadetIds[7], uniformComplete: true, inspector: 'test2' },
-            { fk_inspection: this.ids.inspectionIds[1], fk_cadet: this.ids.cadetIds[9], uniformComplete: false, inspector: 'test2' },
+            { fk_inspection: this.ids.inspectionIds[0], fk_cadet: this.ids.cadetIds[1], inspector: 'test2' },
+            { fk_inspection: this.ids.inspectionIds[0], fk_cadet: this.ids.cadetIds[2], inspector: 'test2' },
+            { fk_inspection: this.ids.inspectionIds[0], fk_cadet: this.ids.cadetIds[3], inspector: 'test2' },
+            { fk_inspection: this.ids.inspectionIds[0], fk_cadet: this.ids.cadetIds[6], inspector: 'test2' },
+            { fk_inspection: this.ids.inspectionIds[0], fk_cadet: this.ids.cadetIds[9], inspector: 'test2' },
+            { fk_inspection: this.ids.inspectionIds[1], fk_cadet: this.ids.cadetIds[1], inspector: 'test2' },
+            { fk_inspection: this.ids.inspectionIds[1], fk_cadet: this.ids.cadetIds[3], inspector: 'test2' },
+            { fk_inspection: this.ids.inspectionIds[1], fk_cadet: this.ids.cadetIds[5], inspector: 'test2' },
+            { fk_inspection: this.ids.inspectionIds[1], fk_cadet: this.ids.cadetIds[7], inspector: 'test2' },
+            { fk_inspection: this.ids.inspectionIds[1], fk_cadet: this.ids.cadetIds[9], inspector: 'test2' },
         ];
     }
     deregistrations() {

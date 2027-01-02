@@ -55,7 +55,7 @@ describe('getInspectionState', () => {
         await prisma.cadet.update({ where: { id: staticData.ids.cadetIds[0] }, data: { status: 'RESIGNED', resignedAt: new Date() } });
         await prisma.cadet.update({ where: { id: staticData.ids.cadetIds[1] }, data: { status: 'RESIGNING', resignedAt: new Date() } });
         await prisma.cadetInspection.create({
-            data: { fk_cadet: staticData.ids.cadetIds[1], fk_inspection: inspectionIds[4], uniformComplete: true, inspector: 'mana' },
+            data: { fk_cadet: staticData.ids.cadetIds[1], fk_inspection: inspectionIds[4], inspector: 'mana' },
         });
 
         try {

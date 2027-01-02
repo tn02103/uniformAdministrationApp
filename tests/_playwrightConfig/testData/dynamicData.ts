@@ -21,7 +21,6 @@ export const svenKellerFirstInspectionData = (i: number) => {
         id: staticData.ids.dynamic.firstInspection.id,
         fk_cadet: staticData.ids.cadetIds[2],
         fk_inspection: staticData.ids.inspectionIds[4],
-        uniformComplete: false,
         newDeficiencyList: [
             {
                 id: staticData.ids.dynamic.firstInspection.newDefIds[0],
@@ -126,7 +125,6 @@ export async function insertSvenKellerFirstInspection(i: number) {
     await prisma.cadetInspection.create({
         data: {
             id: svenKellerFirstInspectionData(i).id,
-            uniformComplete: svenKellerFirstInspectionData(i).uniformComplete,
             fk_cadet: svenKellerFirstInspectionData(i).fk_cadet,
             fk_inspection: staticData.ids.inspectionIds[4],
             inspector: 'test3'

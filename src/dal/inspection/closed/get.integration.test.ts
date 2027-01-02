@@ -92,6 +92,7 @@ describe('getClosedInspectionList', () => {
                 where: { id: staticData.ids.cadetIds[0] },
                 data: { createdAt: new Date('2023-08-14T10:00:00.000Z') },
             });
+            await staticData.fill.regenerateInspectionResults();
 
             const { success, result } = await runServerActionTest(getClosedInspectionList());
             expect(success).toBeTruthy();

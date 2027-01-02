@@ -11,6 +11,11 @@ vi.mock("./get", () => ({
     unsecuredGetActiveInspection: vi.fn(),
 }));
 
+const UNIFORM_RESULT = vi.hoisted(() => ({ uniformState: "incomplete", missingItems: 2, reserveItems: 1 }));
+vi.mock("../_uniformState", () => ({
+    calculateUniformResults: vi.fn(async (_org: string, [id]: string[]) => new Map([[id, UNIFORM_RESULT]])),
+}));
+
 // Global test data sets
 const TEST_IDS = {
     cadetId: "cadet-123",
@@ -38,7 +43,6 @@ const MOCK_INSPECTION = {
 
 const BASE_CADET_INSPECTION_PROPS: CadetInspectionFormSchema = {
     cadetId: TEST_IDS.cadetId,
-    uniformComplete: true,
     oldDeficiencyList: [],
     newDeficiencyList: [],
 };
@@ -153,6 +157,8 @@ describe("saveCadetInspection", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         // Setup default successful mocks
+        // the lock on the inspection: still running
+        vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: TEST_IDS.inspectionId }]);
         mockUnsecuredGetActiveInspection.mockResolvedValue(MOCK_INSPECTION as any);
 
         // Setup global test values
@@ -741,13 +747,8 @@ describe("saveCadetInspection", () => {
 
         it("should call cadetInspection.upsert with correct create/update data", async () => {
             // Arrange
-            const props = {
-                ...BASE_CADET_INSPECTION_PROPS,
-                uniformComplete: false,
-            };
-
             // Act
-            await saveCadetInspection(props);
+            await saveCadetInspection(BASE_CADET_INSPECTION_PROPS);
 
             // Assert
             expect(prisma.cadetInspection.upsert).toHaveBeenCalledWith({
@@ -758,13 +759,13 @@ describe("saveCadetInspection", () => {
                     }
                 },
                 update: {
-                    uniformComplete: false,
+                    ...UNIFORM_RESULT,
                     inspector: TEST_USER.username,
                 },
                 create: {
                     fk_cadet: TEST_IDS.cadetId,
                     fk_inspection: TEST_IDS.inspectionId,
-                    uniformComplete: false,
+                    ...UNIFORM_RESULT,
                     inspector: TEST_USER.username,
                 },
             });

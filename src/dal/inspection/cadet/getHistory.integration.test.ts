@@ -48,7 +48,8 @@ describe('getInspectionsByCadet', () => {
             const row = rows.find(r => r.id === ids.inspectionIds[0]);
             expect(row).toBeDefined();
             expect(row!.attendanceState).toBe('inspected');
-            expect(row!.uniformComplete).toBe(true);
+            // the saved result counts, not the value entered by the inspector: an item of Typ1 is missing
+            expect(row!.uniformComplete).toBe(false);
         });
 
         it('is "missing" when neither a cadet_inspection nor a deregistration exists', async () => {
@@ -73,6 +74,7 @@ describe('getInspectionsByCadet', () => {
                     date: new Date('2023-06-10'),
                 },
             });
+            await staticData.fill.regenerateInspectionResults();
 
             const { success, result } = await runServerActionTest(
                 getInspectionsByCadet({ cadetId: ids.cadetIds[4] })
@@ -172,6 +174,7 @@ describe('getInspectionsByCadet', () => {
                 where: { id: ids.cadetIds[0] },
                 data: { createdAt: new Date('2023-07-01') },
             });
+            await staticData.fill.regenerateInspectionResults();
 
             const { success, result } = await runServerActionTest(
                 getInspectionsByCadet({ cadetId: ids.cadetIds[0] })
@@ -190,6 +193,7 @@ describe('getInspectionsByCadet', () => {
                 where: { id: ids.cadetIds[0] },
                 data: { createdAt: new Date('2000-01-01') },
             });
+            await staticData.fill.regenerateInspectionResults();
 
             const { success, result } = await runServerActionTest(
                 getInspectionsByCadet({ cadetId: ids.cadetIds[0] })

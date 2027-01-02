@@ -55,6 +55,11 @@ describe('manager tests', () => {
         delete global.__USERNAME__;
     });
     it('manager data', async () => {
+        // no member of the static data has all items
+        await prisma.cadetInspection.updateMany({
+            where: { fk_cadet: cadetIds[5], fk_inspection: ids.inspectionIds[1] },
+            data: { uniformState: 'complete', missingItems: 0 },
+        });
         const { success, result } = await runServerActionTest(getPersonnelListOverviewData(defaultProps));
         expect(success).toBeTruthy();
 
@@ -93,6 +98,7 @@ describe('manager tests', () => {
         expect(compareDates('2023-06-18', result[4].lastInspection!)).toBeTruthy();
         expect(result[4].uniformComplete).toBeFalsy();
         expect(result[4].activeDeficiencyCount).toBe(6);
+        await cleanup.inspection();
     });
     runSortOrderTests();
     describe('filter tests', () => {

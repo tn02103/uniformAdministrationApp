@@ -1,56 +1,49 @@
-import { Prisma } from "@/prisma/client";
-
-/** One row of `inspectionAttendanceQuery` */
-export type InspectionAttendanceStatus = 'inspected' | 'excused' | 'resigning' | 'resigned' | 'missing';
-
-/** Calendar day in Germany of a timestamp column. Prisma stores timestamps in UTC, `inspection.date` is the local day. */
-export const localDay = (column: string) =>
-    Prisma.raw(`(${column} AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin')::date`);
-
-// deleted_at is only the fallback for members deleted without a resignation
-const resignationDay = localDay('COALESCE(c.resigned_at, c.deleted_at)');
-// NULL while the process is running. Without a process the resignation is finished on the day it started
-const resignationEndDay = Prisma.sql`CASE WHEN rp.id IS NULL THEN ${resignationDay} ELSE ${localDay('rp."finishedAt"')} END`;
+import { InspectionAttendanceStatus, Prisma } from "@/prisma/client";
+import { getInspectionDay } from "./_day";
 
 /**
- * The one rule for who counts in an inspection, and how (#739). Every attendance list and number has to use it.
- * Returns one row per member and inspection: `inspectionId`, `cadetId`, `status`, `uniformComplete`.
+ * The one rule for who counts in an inspection, and how. The first match decides:
+ * 1. Resignation finished before the inspection day: not listed
+ * 2. Resignation finished on that day: `resigned`; started by then, but not finished: `resigning`
+ * 3. Otherwise `inspected`, `excused` or `missing`
  *
- * | Resignation                               | inspected  | excused    | neither    |
- * |-------------------------------------------|------------|------------|------------|
- * | finished before the inspection day        | not listed | not listed | not listed |
- * | finished on it                            | resigned   | resigned   | resigned   |
- * | started before or on it, and still open   | resigning  | resigning  | resigning  |
- * | started after it, or never                | inspected  | excused    | missing    |
- *
- * A resignation always wins: `resigning` and `resigned` members are listed, but never count as active, inspected or excused.
- * Both are the state at the end of the inspection day: a process finished later stays `resigning` in that inspection.
- *
- * Uses the dates and not `cadet.status`, so later changes of the member do not change past inspections.
+ * Only for running inspections and for closing one. Closed inspections are read from `cadet_inspection`.
  */
-export const inspectionAttendanceQuery = (
-    organisationId: string,
-    filter: { inspectionId?: string, cadetId?: string } = {},
-) => Prisma.sql`
-    SELECT i.id AS "inspectionId",
-           c.id AS "cadetId",
-           CASE
-               WHEN ${resignationDay} <= i.date::date AND ${resignationEndDay} <= i.date::date THEN 'resigned'
-               WHEN ${resignationDay} <= i.date::date THEN 'resigning'
-               WHEN ci.id IS NOT NULL THEN 'inspected'
-               WHEN dr.fk_inspection IS NOT NULL THEN 'excused'
-               ELSE 'missing'
-           END AS "status",
-           CASE WHEN ${resignationDay} <= i.date::date THEN NULL ELSE ci.uniform_complete END AS "uniformComplete"
-      FROM inspection.inspection i
-      JOIN base.cadet c ON c.fk_assosiation = i.fk_assosiation
- LEFT JOIN base.resignation_process rp ON rp."cadetId" = c.id AND rp.fk_assosiation = i.fk_assosiation
- LEFT JOIN inspection.cadet_inspection ci ON ci.fk_inspection = i.id AND ci.fk_cadet = c.id
- LEFT JOIN inspection.deregistration dr ON dr.fk_inspection = i.id AND dr.fk_cadet = c.id
-     WHERE i.fk_assosiation = ${organisationId}
-       ${filter.inspectionId ? Prisma.sql`AND i.id = ${filter.inspectionId}` : Prisma.empty}
-       ${filter.cadetId ? Prisma.sql`AND c.id = ${filter.cadetId}` : Prisma.empty}
-       AND CASE
-               WHEN ${resignationDay} <= i.date::date THEN COALESCE(${resignationEndDay} >= i.date::date, true)
-               ELSE ci.id IS NOT NULL OR c.date_created <= i.date::date
-           END`;
+export const getInspectionAttendance = async (
+    fk_assosiation: string,
+    inspection: { id: string, date: string },
+    client: Prisma.TransactionClient,
+) => {
+    const day = getInspectionDay(inspection.date);
+    const cadets = await client.cadet.findMany({
+        where: { fk_assosiation },
+        select: {
+            id: true,
+            createdAt: true,
+            resignedAt: true,
+            deletedAt: true,
+            resignationProcess: { select: { finishedAt: true } },
+            cadetInspection: { where: { fk_inspection: inspection.id, status: 'inspected' }, select: { id: true } },
+            deregistrations: { where: { fk_inspection: inspection.id }, select: { fk_cadet: true } },
+        },
+    });
+
+    const getStatus = (cadet: typeof cadets[number]): InspectionAttendanceStatus | null => {
+        // deletedAt is only the fallback for members deleted without a resignation
+        const resignedAt = cadet.resignedAt ?? cadet.deletedAt;
+        if (resignedAt && resignedAt < day.end) {
+            // without a process the resignation is finished on the day it started
+            const finishedAt = cadet.resignationProcess ? cadet.resignationProcess.finishedAt : resignedAt;
+            if (!finishedAt || finishedAt >= day.end) return 'resigning';
+            return finishedAt >= day.start ? 'resigned' : null;
+        }
+        if (cadet.cadetInspection.length > 0) return 'inspected';
+        if (cadet.createdAt > day.date) return null;
+        return cadet.deregistrations.length > 0 ? 'excused' : 'missing';
+    };
+
+    return cadets.flatMap(cadet => {
+        const status = getStatus(cadet);
+        return status ? [{ cadetId: cadet.id, status }] : [];
+    });
+};

@@ -40,13 +40,6 @@ export interface UniformDeficiency extends Deficiency {
     fk_uniform: string;
 }
 
-export type CadetInspection = {
-    id?: string,
-    uniformComplete: boolean,
-    oldCadetDeficiencies: Deficiency[],
-    newCadetDeficiencies: Deficiency[],
-}
-
 export type InspectionStatus = {
     active: false,
     state: 'none' | 'planned' | 'finished'
@@ -175,7 +168,7 @@ export type InspectionReviewDeficiency = {
         id: string,
         name?: string,
         dependent: string,
-        relation: string;
+        relation: string | null;
     },
     comment: string,
     dateCreated?: Date,

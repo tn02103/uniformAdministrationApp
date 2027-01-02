@@ -1,3 +1,4 @@
+import { __unsecuredResetInspectionResult, __unsecuredSaveInspectionResult } from "@/dal/inspection/_result";
 import { prisma } from "@/lib/db";
 import { AnonymizationMode, Assosiation, AssosiationConfiguration, Cadet, CadetStatus, DeficiencyType, Material, MaterialGroup, Prisma, ResignationChecklistItemTemplate, StorageUnit, Uniform, UniformGeneration, UniformSize, UniformSizelist, UniformType } from "@/prisma/client";
 import bcrypt from 'bcrypt';
@@ -220,6 +221,7 @@ class StaticDataCleanup {
         await this.loader.deregistration();
         await this.loader.deficiencyTypes();
         await this.loader.deficiencies();
+        await this.loader.regenerateInspectionResults();
     }
     /** Reset only deficiency records — does NOT touch inspection or cadetInspection rows. */
     async deficiencies() {
@@ -248,6 +250,7 @@ class StaticDataCleanup {
         await this.loader.materialIssued();
         await this.loader.cadetInspections();
         await this.loader.deficiencies();
+        await this.loader.regenerateInspectionResults();
     }
     async uniformIssued() {
         await this.deleteUniformIssued();
@@ -485,6 +488,7 @@ class StaticDataLoader {
         await this.deficiencyTypes();
         await this.deficiencies();
         await this.cadetInspections();
+        await this.regenerateInspectionResults();
         await this.redirects();
     }
     async assosiation() {
@@ -607,6 +611,23 @@ class StaticDataLoader {
     async cadetInspections() {
         await prisma.cadetInspection.createMany({
             data: this.data.cadetInspections,
+        });
+    }
+    /**
+     * Saves the result of all closed inspections from the current data, as if they were reopened and closed again.
+     * Call it after changing data that a closed inspection should show.
+     */
+    async regenerateInspectionResults() {
+        const fk_assosiation = this.data.assosiation.id;
+        const closed = await prisma.inspection.findMany({
+            where: { fk_assosiation, timeEnd: { not: null } },
+            select: { id: true },
+        });
+        await prisma.$transaction(async (client) => {
+            for (const { id } of closed) {
+                await __unsecuredResetInspectionResult(fk_assosiation, id, client);
+                await __unsecuredSaveInspectionResult(fk_assosiation, id, client);
+            }
         });
     }
     async deregistration() {

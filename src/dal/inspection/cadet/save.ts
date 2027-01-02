@@ -5,6 +5,7 @@ import { IronSessionUser } from "@/lib/ironSession";
 import { CadetInspectionFormSchema, getCadetInspectionFormSchema } from "@/zod/deficiency";
 import { v4 as uuid } from "uuid";
 import { __usecuredGetDeficiencyTypeList } from "../deficiency/type/get";
+import { calculateUniformResults } from "../_uniformState";
 import { unsecuredGetActiveInspection } from "./get";
 
 const getSchema = async ({ assosiation }: IronSessionUser) => {
@@ -17,7 +18,7 @@ export const saveCadetInspection = async (props: CadetInspectionFormSchema) => g
     props,
     getSchema,
     { cadetId: props.cadetId }
-).then(async ([{ assosiation, username }, { oldDeficiencyList, newDeficiencyList, uniformComplete, cadetId }]) => {
+).then(async ([{ assosiation, username }, { oldDeficiencyList, newDeficiencyList, cadetId }]) => {
     // Check if Inspection is active
     const inspection = await unsecuredGetActiveInspection(cadetId, assosiation);
     if (!inspection) {
@@ -25,6 +26,18 @@ export const saveCadetInspection = async (props: CadetInspectionFormSchema) => g
     }
 
     await prisma.$transaction(async (client) => {
+        // Closing the inspection waits for this lock. Without it, a member saved at the same moment would miss in the saved result
+        const running = await client.$queryRaw<{ id: string }[]>`
+            SELECT id FROM inspection.inspection
+             WHERE id = ${inspection.id} AND fk_assosiation = ${assosiation} AND time_end IS NULL
+               FOR SHARE`;
+        if (running.length === 0) {
+            throw new Error("Could not save CadetInspection since the inspection was closed");
+        }
+
+        // Calculated again when the inspection is closed. Until then it is shown in the personnel list
+        const uniformResult = (await calculateUniformResults(assosiation, [cadetId], inspection.date, client)).get(cadetId);
+
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const dbPromises: Promise<any>[] = [];
         // DEREGISTRATIONS
@@ -47,13 +60,13 @@ export const saveCadetInspection = async (props: CadetInspectionFormSchema) => g
                     }
                 },
                 update: {
-                    uniformComplete: uniformComplete,
+                    ...uniformResult,
                     inspector: username,
                 },
                 create: {
                     fk_cadet: cadetId,
                     fk_inspection: inspection.id,
-                    uniformComplete: uniformComplete,
+                    ...uniformResult,
                     inspector: username,
                 },
             })

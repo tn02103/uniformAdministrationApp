@@ -52,7 +52,6 @@ describe('saveCadetInspection Integration Tests', () => {
 
             const props: CadetInspectionFormSchema = {
                 cadetId,
-                uniformComplete: true,
                 oldDeficiencyList: [],
                 newDeficiencyList: []
             };
@@ -69,7 +68,8 @@ describe('saveCadetInspection Integration Tests', () => {
             });
 
             expect(savedCadetInspection).toBeTruthy();
-            expect(savedCadetInspection?.uniformComplete).toBe(true);
+            // calculated from the issued items: the only one of Typ2 is deleted and does not count
+            expect(savedCadetInspection).toMatchObject({ uniformState: 'incomplete', missingItems: 1 });
             expect(savedCadetInspection?.inspector).toBe('aabb');
 
             // Assert - Verify deregistrations were cleaned up
@@ -97,7 +97,6 @@ describe('saveCadetInspection Integration Tests', () => {
 
             const props: CadetInspectionFormSchema = {
                 cadetId,
-                uniformComplete: true,
                 oldDeficiencyList: [],
                 newDeficiencyList: [invalidDeficiency]
             };
@@ -130,15 +129,16 @@ describe('saveCadetInspection Integration Tests', () => {
             // First save - create initial record
             await saveCadetInspection({
                 cadetId,
-                uniformComplete: true,
                 oldDeficiencyList: [],
                 newDeficiencyList: []
             });
 
+            // nothing is missing any more
+            await prisma.uniformType.update({ where: { id: ids.uniformTypeIds[1] }, data: { issuedDefault: 0 } });
+
             // Second save - update existing record
             await saveCadetInspection({
                 cadetId,
-                uniformComplete: false,
                 oldDeficiencyList: [],
                 newDeficiencyList: []
             });
@@ -152,8 +152,9 @@ describe('saveCadetInspection Integration Tests', () => {
             });
 
             expect(cadetInspections).toHaveLength(1);
-            expect(cadetInspections[0].uniformComplete).toBe(false);
+            expect(cadetInspections[0].uniformState).toBe('complete');
             expect(cadetInspections[0].inspector).toBe('aabb');
+            await prisma.uniformType.update({ where: { id: ids.uniformTypeIds[1] }, data: { issuedDefault: 1 } });
         });
     });
 
@@ -174,7 +175,6 @@ describe('saveCadetInspection Integration Tests', () => {
 
             const props: CadetInspectionFormSchema = {
                 cadetId,
-                uniformComplete: false,
                 oldDeficiencyList: [],
                 newDeficiencyList: [newDeficiency]
             };
@@ -218,7 +218,6 @@ describe('saveCadetInspection Integration Tests', () => {
 
             const props: CadetInspectionFormSchema = {
                 cadetId,
-                uniformComplete: false,
                 oldDeficiencyList: [],
                 newDeficiencyList: [newDeficiency]
             };
@@ -261,7 +260,6 @@ describe('saveCadetInspection Integration Tests', () => {
 
             const props: CadetInspectionFormSchema = {
                 cadetId,
-                uniformComplete: false,
                 oldDeficiencyList: [],
                 newDeficiencyList: [newDeficiency]
             };
@@ -320,7 +318,6 @@ describe('saveCadetInspection Integration Tests', () => {
             const existingDeficiency = await createExistingDeficiency("cadet");
             const props: CadetInspectionFormSchema = {
                 cadetId,
-                uniformComplete: true,
                 oldDeficiencyList: [{
                     id: existingDeficiency.id,
                     typeId: existingDeficiency.fk_deficiencyType,
@@ -352,7 +349,6 @@ describe('saveCadetInspection Integration Tests', () => {
             const existingDeficiency = await createExistingDeficiency("cadet");
             const props: CadetInspectionFormSchema = {
                 cadetId,
-                uniformComplete: true,
                 oldDeficiencyList: [{
                     id: existingDeficiency.id,
                     typeId: existingDeficiency.fk_deficiencyType,
@@ -390,7 +386,6 @@ describe('saveCadetInspection Integration Tests', () => {
         it('should only create deficiencies scoped to the current association', async () => {
             const props: CadetInspectionFormSchema = {
                 cadetId,
-                uniformComplete: true,
                 oldDeficiencyList: [],
                 newDeficiencyList: [{
                     typeId: ids.deficiencyTypeIds[1],
@@ -447,7 +442,6 @@ describe('saveCadetInspection Integration Tests', () => {
 
             const props: CadetInspectionFormSchema = {
                 cadetId,
-                uniformComplete: true,
                 oldDeficiencyList: [
                     {
                         id: ourDeficiency.id,
@@ -490,7 +484,6 @@ describe('saveCadetInspection Integration Tests', () => {
         it('should only operate on cadets within the current association scope', async () => {
             const props: CadetInspectionFormSchema = {
                 cadetId: otherCadetId, // Cadet from other association
-                uniformComplete: false,
                 oldDeficiencyList: [{
                     id: otherDeficiencyId,
                     typeId: ids.deficiencyTypeIds[1],
