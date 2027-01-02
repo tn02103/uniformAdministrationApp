@@ -62,13 +62,8 @@ export const getUniformTypeList = () =>
 ```
 
 ### Org-scoping validation keys
-Pass an object with any of these keys to have the validator confirm the IDs belong to the caller's assosiation. Each accepts a single `string` or `string[]`:
-```
-userId, cadetId, uniformId, uniformTypeId, uniformGenerationId,
-uniformSizelistId, uniformSizeId, materialId, materialGroupId,
-deficiencytypeId, deficiencyId, inspectionId, storageUnitId
-```
-Also: `resignationProcessId`, `resignationProcessTemplateId`. The type `AssosiationValidationDataType` in `src/actions/validations.ts` is the full list.
+Pass an object with the IDs to have the validator confirm they belong to the caller's assosiation. Each key accepts a single `string` or `string[]`.
+The available keys are defined in the type [`AssosiationValidationDataType`](../../src/actions/validations.ts).
 
 ## Unsecured (internal) helpers
 Used when one DAL function needs to call another — avoids double session checks.
