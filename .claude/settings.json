@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(node .github/skills/run-tests/scripts/run.mjs *)",
+      "Bash(node .github/skills/playwright-results/scripts/analyze.js *)",
+      "Bash(node .github/skills/playwright-results/scripts/failures.js *)",
+      "Bash(bash .github/skills/db-inspector/scripts/schema.sh)",
+      "Bash(bash .github/skills/db-inspector/scripts/migration-verify.sh)",
+      "Bash(bash .github/skills/db-inspector/scripts/query.sh *)",
+      "Bash(bash .github/skills/local-env/scripts/setup.sh)",
+      "Bash(bash .github/skills/branch-manager/scripts/start-branch.sh *)",
+      "Bash(bash .github/skills/branch-manager/scripts/ticket-status.sh *)",
+      "Bash(npm run lint)",
+      "Bash(npm run build)",
+      "Bash(npm run build:test)",
+      "Bash(npm run test:components *)",
+      "Bash(npm run test:dal *)",
+      "Bash(npm run test:dal:unit *)",
+      "Bash(npm run test:dal:integration *)",
+      "Bash(npx tsc --noEmit)",
+      "Bash(npx prisma generate)",
+      "Bash(npx prisma validate)",
+      "Bash(npx prisma migrate status)",
+      "Bash(git fetch *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(gh issue view *)",
+      "Bash(gh issue list *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh run view *)",
+      "Bash(gh run list *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

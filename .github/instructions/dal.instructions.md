@@ -1,5 +1,6 @@
 ---
 applyTo: "src/dal/**"
+paths: ["src/dal/**"]
 ---
 
 # DAL (Data Access Layer) — Rules & Patterns
@@ -67,6 +68,7 @@ userId, cadetId, uniformId, uniformTypeId, uniformGenerationId,
 uniformSizelistId, uniformSizeId, materialId, materialGroupId,
 deficiencytypeId, deficiencyId, inspectionId, storageUnitId
 ```
+Also: `resignationProcessId`, `resignationProcessTemplateId`. The type `AssosiationValidationDataType` in `src/actions/validations.ts` is the full list.
 
 ## Unsecured (internal) helpers
 Used when one DAL function needs to call another — avoids double session checks.
@@ -99,10 +101,10 @@ export type CreateUniformInput = z.infer<typeof createUniformSchema>;
 
 ## AuthRole values
 ```
-User (1)      — read-only access
-Inspector (2) — CRUD cadets/uniforms/materials
-Manager (3)   — settings, inspections
-Admin (4)     — users, org config
+user (1)            — read-only access
+inspector (2)       — CRUD cadets/uniforms/materials
+materialManager (3) — settings, inspections
+admin (4)           — users, org config
 ```
 Set the minimum required role — never use a higher role than necessary.
 

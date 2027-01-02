@@ -1,5 +1,6 @@
 ---
 applyTo: src/dal/**/*.test.ts, src/dal/**/*.integration.test.ts
+paths: ["src/dal/**/*.test.ts"]
 ---
 
 # DAL Testing — Unit & Integration

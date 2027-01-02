@@ -1,6 +1,6 @@
 ---
 name: app-browser-navigation
-description: "Project-specific Playwright MCP login and navigation guide for uniformAdministrationApp2. Use when validating UI flows, reproducing browser bugs, or exploring app routes before writing e2e tests."
+description: "Login and navigation guide for this app in a browser. Use when validating UI flows, reproducing browser bugs, or exploring app routes before writing e2e tests."
 user-invocable: true
 ---
 
@@ -14,7 +14,11 @@ Use this skill for deterministic browser login and route navigation in this repo
 - Auth fixture: `tests/_playwrightConfig/setup.ts`
 - Test IDs and tenant IDs: `tests/_playwrightConfig/testData/staticDataIds.ts`
 
-## Test Accounts
+## Dev Accounts (dev server with seeded database)
+Organisation "Verkehrskadetten" (acronym `vkme`): `admin` (role 4), `mana` (3), `insp` (2), `user` (1).
+Password: `USER_PASSWORD` from `.env`, default `Test!234`. Never print it.
+
+## Test Accounts (only while Playwright or integration tests run)
 From the shared fixture data:
 - `test4` = admin (role 4)
 - `test3` = material manager (role 3)

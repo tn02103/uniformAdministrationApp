@@ -9,7 +9,7 @@ function usageAndExit(msg) {
   process.exit(1);
 }
 
-const input = process.argv[2] || "test-results.json";
+const input = process.argv[2] || "playwright-report/json/report.json";
 const filePath = path.resolve(process.cwd(), input);
 if (!fs.existsSync(filePath)) usageAndExit(`File not found: ${filePath}`);
 
