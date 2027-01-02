@@ -4,9 +4,9 @@ exports[`<UniformgenerationOffcanvas> > with generation > renders the component 
 <div
   aria-labelledby="generation-offcanvas-header"
   aria-modal="true"
-  class="offcanvas offcanvas-end offcanvas-toggling show"
+  class="offcanvas offcanvas-end show"
   role="dialog"
-  style="width: 500px; visibility: visible;"
+  style="width: 500px;"
   tabindex="-1"
 >
   <div
@@ -181,9 +181,9 @@ exports[`<UniformgenerationOffcanvas> > without generation > renders in editable
 <div
   aria-labelledby="generation-offcanvas-header"
   aria-modal="true"
-  class="offcanvas offcanvas-end offcanvas-toggling show"
+  class="offcanvas offcanvas-end show"
   role="dialog"
-  style="width: 500px; visibility: visible;"
+  style="width: 500px;"
   tabindex="-1"
 >
   <div

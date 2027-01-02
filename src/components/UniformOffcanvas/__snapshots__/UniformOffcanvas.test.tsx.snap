@@ -4,9 +4,9 @@ exports[`UniformOffcanvas > should render correctly 1`] = `
 <div
   aria-labelledby="offcanvas-uniform-header"
   aria-modal="true"
-  class="offcanvas offcanvas-end offcanvas-toggling show"
+  class="offcanvas offcanvas-end show"
   role="dialog"
-  style="width: 576px; visibility: visible;"
+  style="width: 576px;"
   tabindex="-1"
 >
   <div
