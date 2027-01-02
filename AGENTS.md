@@ -45,7 +45,14 @@ While working, run only the affected test files. The full E2E suite runs in CI.
 Plan and write code in the main session, across all layers. Delegate only this, without asking first:
 - `test-runner`: broad test runs, or failures that need long logs
 - `reviewer`: once before a PR is opened or updated, and to re-check its findings
+<!-- DISABLED until the public docs are revised, do not use it for now:
 - `docs-writer`: when a change is visible to users of the app
+-->
+
+The public docs in `src/app/[locale]/docs` are outdated. Do not update them as part of other work.
+
+## Workflows
+Started by the user: `/refine-ticket <n>`, `/implement-ticket <n>`, `/update-pr <pr>`, `/fix-conflicts [pr]`, `/security-patch`. If the user asks for one of these in other words, follow the matching file `.claude/skills/<name>/SKILL.md`.
 
 ## Shared configuration
-Rules and tool skills live in `.github/instructions/` and `.github/skills/`; `.claude/rules/` and `.claude/skills/` link to them. Edit the files in `.github/`. A new rule needs `applyTo` (Copilot) and `paths` (Claude) with the same patterns, and a link.
+Rules and tool skills live in `.github/instructions/` and `.github/skills/`; `.claude/rules/` and `.claude/skills/` link to them. Edit the files in `.github/`. Only the workflows are real folders in `.claude/skills/`. A new rule needs `applyTo` (Copilot) and `paths` (Claude) with the same patterns, and a link.
