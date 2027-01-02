@@ -37,9 +37,10 @@ if (command === "update") {
     list("sub-issues", issue.subIssues.nodes);
     // GitHub links only PRs against the default branch. Find open ones against an epic or release branch too
     const linked = issue.closedByPullRequestsReferences.nodes;
-    const closes = new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+#${ticket}\\b`, "i");
+    const closes = (body) => [...(body ?? "").matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi)]
+        .some((match) => match[1] === ticket);
     const open = api([`repos/${REPO}/pulls?state=open&per_page=100`])
-        .filter((pr) => pr.head.ref.includes(`/#${ticket}-`) || closes.test(pr.body ?? ""))
+        .filter((pr) => pr.head.ref.includes(`/#${ticket}-`) || closes(pr.body))
         .filter((pr) => !linked.some((other) => other.number === pr.number))
         .map((pr) => ({ number: pr.number, title: pr.title, state: "OPEN" }));
     list("pull requests", [...linked, ...open]);
