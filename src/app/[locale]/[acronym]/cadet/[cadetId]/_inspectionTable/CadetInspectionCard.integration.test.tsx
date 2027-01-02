@@ -70,7 +70,6 @@ const mockUnresolvedDeficiencies = [
 
 const mockFormData = {
     cadetId: mockCadetId,
-    uniformComplete: true,
     oldDeficiencyList: [
         {
             id: 'c023d77a-4175-4d5d-b202-5defec4ebc7c',
@@ -87,7 +86,6 @@ const mockFormData = {
 
 const mockFormDataNoOldDefs = {
     cadetId: mockCadetId,
-    uniformComplete: true,
     oldDeficiencyList: [],
     newDeficiencyList: [],
 };

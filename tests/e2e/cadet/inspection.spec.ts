@@ -225,7 +225,6 @@ test.describe("<CadetInspectionCard />", () => {
                     id: ids.dynamic.firstInspection.id,
                     fk_inspection: testData.inspectionId,
                     fk_cadet: ids.cadetIds[2],
-                    uniformComplete: false,
                     inspector: 'test4'
                 }
             });

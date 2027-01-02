@@ -221,7 +221,7 @@ class StaticDataCleanup {
         await this.loader.deregistration();
         await this.loader.deficiencyTypes();
         await this.loader.deficiencies();
-        await this.loader.inspectionResults();
+        await this.loader.regenerateInspectionResults();
     }
     /** Reset only deficiency records — does NOT touch inspection or cadetInspection rows. */
     async deficiencies() {
@@ -250,7 +250,7 @@ class StaticDataCleanup {
         await this.loader.materialIssued();
         await this.loader.cadetInspections();
         await this.loader.deficiencies();
-        await this.loader.inspectionResults();
+        await this.loader.regenerateInspectionResults();
     }
     async uniformIssued() {
         await this.deleteUniformIssued();
@@ -488,7 +488,7 @@ class StaticDataLoader {
         await this.deficiencyTypes();
         await this.deficiencies();
         await this.cadetInspections();
-        await this.inspectionResults();
+        await this.regenerateInspectionResults();
         await this.redirects();
     }
     async assosiation() {
@@ -617,7 +617,7 @@ class StaticDataLoader {
      * Saves the result of all closed inspections from the current data, as if they were reopened and closed again.
      * Call it after changing data that a closed inspection should show.
      */
-    async inspectionResults() {
+    async regenerateInspectionResults() {
         const fk_assosiation = this.data.assosiation.id;
         const closed = await prisma.inspection.findMany({
             where: { fk_assosiation, timeEnd: { not: null } },

@@ -4,8 +4,7 @@ import { genericSAValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { CadetInspectionHistoryRow } from "@/types/inspectionTypes";
-import { InspectionUniformState } from "@/prisma/client";
-import { savedAttendanceQuery } from "../_result";
+import { savedResultWhere } from "../_result";
 import { getInspectionsByCadetSchema } from "@/zod/inspection";
 
 export const getInspectionsByCadet = async (data: { cadetId: string }): Promise<CadetInspectionHistoryRow[]> =>
@@ -15,25 +14,19 @@ export const getInspectionsByCadet = async (data: { cadetId: string }): Promise<
         getInspectionsByCadetSchema,
         { cadetId: data.cadetId },
     ).then(async ([{ assosiation }, { cadetId }]) => {
-        const rows = await prisma.$queryRaw<(Omit<CadetInspectionHistoryRow, 'uniformComplete'> & {
-            uniformState: InspectionUniformState;
-        })[]>`
-            SELECT i.id,
-                   i.date,
-                   a."status" AS "attendanceState",
-                   a."uniformState",
-                   a."activeDeficiencies" AS "unresolvedCount",
-                   a."resolvedDeficiencies" AS "resolvedCount",
-                   a."createdDeficiencies" AS "newlyCreatedCount"
-              FROM inspection.inspection i
-              JOIN (${savedAttendanceQuery(assosiation, { cadetId })}) a ON a."inspectionId" = i.id
-             WHERE i.fk_assosiation = ${assosiation}
-               AND i.time_end IS NOT NULL
-             ORDER BY i.date DESC
-        `;
+        const results = await prisma.cadetInspection.findMany({
+            where: { ...savedResultWhere(assosiation), fk_cadet: cadetId },
+            include: { inspection: { select: { date: true } } },
+            orderBy: { inspection: { date: 'desc' } },
+        });
 
-        return rows.map(({ uniformState, ...row }): CadetInspectionHistoryRow => ({
-            ...row,
-            uniformComplete: row.attendanceState === 'inspected' ? uniformState === 'complete' : null,
+        return results.map((result): CadetInspectionHistoryRow => ({
+            id: result.fk_inspection,
+            date: result.inspection.date,
+            attendanceState: result.status,
+            uniformComplete: result.status === 'inspected' ? result.uniformState === 'complete' : null,
+            unresolvedCount: result.activeDeficiencies!,
+            resolvedCount: result.resolvedDeficiencies!,
+            newlyCreatedCount: result.createdDeficiencies!,
         }));
     });

@@ -6,7 +6,7 @@ import { InspectionStatus } from "@/types/deficiencyTypes";
 import dayjs from "@/lib/dayjs";
 import { unstable_cache } from "next/cache";
 import { InspectionAttendanceStatus } from "@/prisma/client";
-import { inspectionAttendanceQuery } from "./_attendance";
+import { getInspectionAttendance } from "./_attendance";
 
 export const unsecuredGetActiveInspection = async ({ assosiation }: { assosiation: string }) => {
     const activeInspection = await prisma.inspection.findFirst({
@@ -85,11 +85,8 @@ export const getInspectionState = async (): Promise<InspectionStatus | null> => 
         };
     }
 
-    const attendance = await prisma.$queryRaw<{ status: InspectionAttendanceStatus, count: number }[]>`
-        SELECT a."status", COUNT(*)::int AS "count"
-          FROM (${inspectionAttendanceQuery(assosiation, { inspectionId: inspection.id })}) a
-      GROUP BY a."status"`;
-    const count = (status: InspectionAttendanceStatus) => attendance.find(a => a.status === status)?.count ?? 0;
+    const attendance = await getInspectionAttendance(assosiation, inspection, prisma);
+    const count = (status: InspectionAttendanceStatus) => attendance.filter(a => a.status === status).length;
 
     return {
         ...inspection,

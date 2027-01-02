@@ -28,8 +28,8 @@ const createProcess = (createdAt: string, finishedAt?: string) => prisma.resigna
 });
 const setInspected = () => prisma.cadetInspection.upsert({
     where: { fk_inspection_fk_cadet: { fk_cadet: cadetId, fk_inspection: inspectionId } },
-    create: { fk_cadet: cadetId, fk_inspection: inspectionId, uniformComplete: true, inspector: 'mana' },
-    update: { uniformComplete: true, inspector: 'mana' },
+    create: { fk_cadet: cadetId, fk_inspection: inspectionId, inspector: 'mana' },
+    update: { inspector: 'mana' },
 });
 const setExcused = () => prisma.deregistration.create({
     data: { fk_cadet: cadetId, fk_inspection: inspectionId },
@@ -38,19 +38,19 @@ const setExcused = () => prisma.deregistration.create({
 // The results are saved when an inspection is closed, so they are saved anew before reading them:
 // these tests are about the rules, _result.integration.test.ts checks that saved results do not change
 const getReport = async () => {
-    await staticData.fill.inspectionResults();
+    await staticData.fill.regenerateInspectionResults();
     const { success, result } = await runServerActionTest(getClosedInspectionReport({ inspectionId }));
     expect(success).toBeTruthy();
     return result as InspectionReview;
 };
 const getSummary = async () => {
-    await staticData.fill.inspectionResults();
+    await staticData.fill.regenerateInspectionResults();
     const { success, result } = await runServerActionTest(getClosedInspectionList());
     expect(success).toBeTruthy();
     return (result as ClosedInspectionSummary[]).find(i => i.id === inspectionId)!;
 };
 const getHistoryState = async () => {
-    await staticData.fill.inspectionResults();
+    await staticData.fill.regenerateInspectionResults();
     const { success, result } = await runServerActionTest(getInspectionsByCadet({ cadetId }));
     expect(success).toBeTruthy();
     return (result as CadetInspectionHistoryRow[]).find(i => i.id === inspectionId)?.attendanceState;

@@ -102,7 +102,6 @@ export const oldDeficiencyFormSchema = z.object({
 
 export const getCadetInspectionFormSchema = (typeList: TypelistItem[], pathPrefix: string[] = []) => z.object({
     cadetId: z.uuid(),
-    uniformComplete: z.boolean(),
     oldDeficiencyList: z.array(oldDeficiencyFormSchema),
     newDeficiencyList: getNewCadetDeficiencyFormSchema(typeList, [...pathPrefix, "newDeficiencyList"]).array(),
 });

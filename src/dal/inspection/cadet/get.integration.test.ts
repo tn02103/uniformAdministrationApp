@@ -59,23 +59,21 @@ describe('getCadetInspectionFormData Integration Tests', () => {
     });
 
     describe('Success Cases', () => {
-        it('should return correct data structure with complete uniform', async () => {
+        it('should return correct data structure', async () => {
             const result = await getCadetInspectionFormData(ids.cadetIds[0]);
 
             expect(result).toMatchObject({
                 cadetId: ids.cadetIds[0],
-                uniformComplete: true,
                 oldDeficiencyList: expect.any(Array),
                 newDeficiencyList: expect.any(Array),
             });
         });
 
-        it('should return correct data structure with incomplete uniform', async () => {
+        it('should return correct data structure for another member', async () => {
             const result = await getCadetInspectionFormData(ids.cadetIds[9]);
 
             expect(result).toMatchObject({
                 cadetId: ids.cadetIds[9],
-                uniformComplete: false,
                 oldDeficiencyList: expect.any(Array),
                 newDeficiencyList: expect.any(Array),
             });

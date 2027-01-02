@@ -65,25 +65,6 @@ export class CadetInspectionDBHandler {
         include: { materialGroup: true }
     }).then(d => `${d.materialGroup.description}-${d.typename}`);
 
-    upsertCadetInspection = (cadetId: string, inspectionId: string, uniformComplete: boolean, username: string, client: Prisma.TransactionClient) => client.cadetInspection.upsert({
-        where: {
-            fk_inspection_fk_cadet: {
-                fk_inspection: inspectionId,
-                fk_cadet: cadetId,
-            }
-        },
-        update: {
-            uniformComplete: uniformComplete,
-            inspector: username,
-        },
-        create: {
-            fk_cadet: cadetId,
-            fk_inspection: inspectionId,
-            uniformComplete: uniformComplete,
-            inspector: username,
-        }
-    });
-
     removeDeregistration = (fk_cadet: string, fk_inspection: string, client: Prisma.TransactionClient) =>
         client.deregistration.deleteMany({
             where: {

@@ -31,40 +31,8 @@ export const getCadetInspectionFormData = async (props: string): Promise<CadetIn
         activeInspection.id
     )
 
-    const [issuedCounts, uniformTypes] = await prisma.$transaction([
-        prisma.uniform.groupBy({
-            by: ['fk_uniformType'],
-            where: {
-                issuedEntries: {
-                    some: {
-                        fk_cadet: cadetId,
-                        dateReturned: null,
-                    },
-                },
-            },
-            _count: true,
-            orderBy: {
-                fk_uniformType: 'asc',
-            }
-        }),
-        prisma.uniformType.findMany({
-            where: {
-                fk_assosiation: assosiation,
-                recdelete: null,
-            }
-        }),
-    ]);
-    const uniformComplete = uniformTypes.every(type => {
-        const count = issuedCounts.find(count => count.fk_uniformType === type.id);
-        if (!count || typeof count._count !== 'number')
-            return false;
-
-        return count._count >= type.issuedDefault;
-    });
-
     return {
         cadetId,
-        uniformComplete,
         oldDeficiencyList: oldDeficiencies.map(def => ({
             id: def.id,
             typeId: def.type.id,

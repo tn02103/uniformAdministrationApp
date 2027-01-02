@@ -25,7 +25,7 @@ test('E2E0101: validate Data', async ({ cadetListPage, staticData: { ids } }) =>
         expect.soft(cadetListPage.div_cadet_lastInspection(ids.cadetIds[2]))
             .toHaveText('18.06.2023'), // Sven Keller
         expect.soft(cadetListPage.div_cadet_uniformComplete(ids.cadetIds[1]))
-            .toHaveText('Ja'),//Marie Becker
+            .toHaveText('Nein'),//Marie Becker
         expect.soft(cadetListPage.div_cadet_uniformComplete(ids.cadetIds[0]))
             .toHaveText('-'), //Fried Antje
         expect.soft(cadetListPage.div_cadet_uniformComplete(ids.cadetIds[2]))

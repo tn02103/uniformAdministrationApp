@@ -33,7 +33,7 @@ const unwrap = async <T>(promise: Promise<T>): Promise<T> => {
     return result;
 };
 const inspect = (cadetId: string) => unwrap(saveCadetInspection({
-    cadetId, uniformComplete: true, oldDeficiencyList: [], newDeficiencyList: [],
+    cadetId, oldDeficiencyList: [], newDeficiencyList: [],
 }));
 const start = () => unwrap(startInspection());
 const close = () => unwrap(stopInspection({ id: inspectionId, time: '23:59' }));
@@ -64,7 +64,7 @@ afterEach(() => staticData.resetData());
 describe('closing an inspection', () => {
     it('saves one row with a result for every member who counts, not only for the inspected ones', async () => {
         await inspect(inspectedId);
-        expect(await getRows()).toMatchObject([{ fk_cadet: inspectedId, status: 'inspected', uniformState: null }]);
+        expect(await getRows()).toMatchObject([{ fk_cadet: inspectedId, status: 'inspected', activeDeficiencies: null }]);
 
         await close();
 
@@ -73,8 +73,8 @@ describe('closing an inspection', () => {
         expect(rows).toHaveLength(cadetList.length);
         expect(rows.every(r => r.uniformState !== null && r.missingItems !== null && r.reserveItems !== null
             && r.activeDeficiencies !== null && r.createdDeficiencies !== null && r.resolvedDeficiencies !== null)).toBe(true);
-        expect(await getRow(inspectedId)).toMatchObject({ status: 'inspected', inspector: 'mana', uniformComplete: true });
-        const notInspected = { inspector: null, uniformComplete: null };
+        expect(await getRow(inspectedId)).toMatchObject({ status: 'inspected', inspector: 'mana' });
+        const notInspected = { inspector: null };
         expect(await getRow(missingId)).toMatchObject({ status: 'missing', ...notInspected });
         expect(await getRow(excusedId)).toMatchObject({ status: 'excused', ...notInspected });
         expect(await getRow(resigningId)).toMatchObject({ status: 'resigning', ...notInspected });
@@ -142,7 +142,7 @@ describe('closing an inspection', () => {
         await prisma.$transaction(async (client) => {
             await client.inspection.update({ where: { id: inspectionId }, data: { timeEnd: '23:59' } });
             save = runServerActionTest(saveCadetInspection({
-                cadetId: inspectedId, uniformComplete: true, oldDeficiencyList: [], newDeficiencyList: [],
+                cadetId: inspectedId, oldDeficiencyList: [], newDeficiencyList: [],
             }));
             // still sees the running inspection, and then has to wait for this transaction
             await new Promise(resolve => setTimeout(resolve, 500));
@@ -194,7 +194,7 @@ describe('a closed inspection does not change any more', () => {
 });
 
 describe('reopening an inspection', () => {
-    it('keeps only the rows of inspected members, without a result', async () => {
+    it('keeps only the rows of inspected members', async () => {
         await inspect(inspectedId);
         const before = await getRow(inspectedId);
         await close();
@@ -274,6 +274,13 @@ describe('members who were not inspected', () => {
             expect((await getHistory(id)).find(i => i.id === inspectionId))
                 .toMatchObject({ attendanceState: status, uniformComplete: null });
         }
+    });
+
+    it.each([[0, true], [99, false]])('the personnel list shows the calculated uniform while the inspection is running (%i items required)', async (issuedDefault, expected) => {
+        await prisma.uniformType.updateMany({ where: { fk_assosiation: org }, data: { issuedDefault } });
+        await inspect(missingId);
+        expect((await getList({ inspected: true, deregistered: true })).find(c => c.id === missingId))
+            .toMatchObject({ lastInspection: today, uniformComplete: expected });
     });
 
     it('an inspection during a resignation that is cancelled later still is the last inspection', async () => {

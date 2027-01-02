@@ -4,49 +4,46 @@ import { genericSANoDataValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { ClosedInspectionSummary } from "@/types/deficiencyTypes";
-import { savedAttendanceQuery } from "../_result";
+import { InspectionAttendanceStatus, InspectionUniformState } from "@/prisma/client";
+import { savedResultWhere } from "../_result";
 
 export const getClosedInspectionList = async (): Promise<ClosedInspectionSummary[]> =>
     genericSANoDataValidator(AuthRole.materialManager)
         .then(async ([user]) => {
-            const rows = await prisma.$queryRaw<{
-                id: string;
-                name: string;
-                date: string;
-                time_start: string;
-                time_end: string;
-                activeCadets: number;
-                cadetsInspected: number;
-                deregisteredCadets: number;
-                resignedCadets: number;
-                missingCadets: number;
-                uniformCompleteCount: number;
-            }[]>`
-                SELECT i.id,
-                       i.name,
-                       i.date,
-                       i.time_start,
-                       i.time_end,
-                       COUNT(*) FILTER (WHERE a."status" NOT IN ('resigning', 'resigned'))::int AS "activeCadets",
-                       COUNT(*) FILTER (WHERE a."status" = 'inspected')::int AS "cadetsInspected",
-                       COUNT(*) FILTER (WHERE a."status" = 'excused')::int AS "deregisteredCadets",
-                       COUNT(*) FILTER (WHERE a."status" IN ('resigning', 'resigned'))::int AS "resignedCadets",
-                       COUNT(*) FILTER (WHERE a."status" = 'missing')::int AS "missingCadets",
-                       COUNT(*) FILTER (WHERE a."status" = 'inspected' AND a."uniformState" = 'complete')::int AS "uniformCompleteCount"
-                  FROM inspection.inspection i
-             LEFT JOIN (${savedAttendanceQuery(user.assosiation)}) a ON a."inspectionId" = i.id
-                 WHERE i.fk_assosiation = ${user.assosiation}
-                   AND i.time_end IS NOT NULL
-              GROUP BY i.id
-              ORDER BY i.date DESC
-            `;
+            const [inspections, groups] = await Promise.all([
+                prisma.inspection.findMany({
+                    where: { fk_assosiation: user.assosiation, timeEnd: { not: null } },
+                    orderBy: { date: 'desc' },
+                }),
+                prisma.cadetInspection.groupBy({
+                    by: ['fk_inspection', 'status', 'uniformState'],
+                    where: savedResultWhere(user.assosiation),
+                    _count: true,
+                }),
+            ]);
 
-            return rows.map(({ time_start, time_end, uniformCompleteCount, ...row }): ClosedInspectionSummary => ({
-                ...row,
-                timeStart: time_start,
-                timeEnd: time_end,
-                uniformCompletePercent: row.cadetsInspected > 0
-                    ? Math.round(uniformCompleteCount / row.cadetsInspected * 1000) / 10
-                    : NaN,
-            }));
+            return inspections.map((inspection): ClosedInspectionSummary => {
+                const count = (status: InspectionAttendanceStatus, uniformState?: InspectionUniformState) => groups
+                    .filter(g => g.fk_inspection === inspection.id && g.status === status && (!uniformState || g.uniformState === uniformState))
+                    .reduce((sum, g) => sum + g._count, 0);
+                const cadetsInspected = count('inspected');
+                const deregisteredCadets = count('excused');
+                const missingCadets = count('missing');
+
+                return {
+                    id: inspection.id,
+                    name: inspection.name,
+                    date: inspection.date,
+                    timeStart: inspection.timeStart!,
+                    timeEnd: inspection.timeEnd!,
+                    activeCadets: cadetsInspected + deregisteredCadets + missingCadets,
+                    cadetsInspected,
+                    deregisteredCadets,
+                    resignedCadets: count('resigning') + count('resigned'),
+                    missingCadets,
+                    uniformCompletePercent: cadetsInspected > 0
+                        ? Math.round(count('inspected', 'complete') / cadetsInspected * 1000) / 10
+                        : NaN,
+                };
+            });
         });

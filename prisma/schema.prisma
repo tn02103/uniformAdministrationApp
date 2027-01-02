@@ -385,11 +385,10 @@ model CadetInspection {
     fk_inspection        String                     @db.Char(36)
     fk_cadet             String                     @db.Char(36)
     status               InspectionAttendanceStatus @default(inspected)
-    /// Entered by the inspector. null if the member was not inspected
-    uniformComplete      Boolean?                   @map("uniform_complete")
     /// null if the member was not inspected
     inspector            String?                    @db.VarChar(10)
-    /// The saved result, calculated when the inspection is closed. null until then
+    /// The saved result. Always calculated, never entered: the uniform when the member is inspected, and everything when the
+    /// inspection is closed. null for members who did not count in the closed inspection
     uniformState         InspectionUniformState?    @map("uniform_state")
     missingItems         Int?                       @map("missing_items")
     reserveItems         Int?                       @map("reserve_items")

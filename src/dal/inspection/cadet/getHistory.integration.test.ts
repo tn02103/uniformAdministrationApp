@@ -74,7 +74,7 @@ describe('getInspectionsByCadet', () => {
                     date: new Date('2023-06-10'),
                 },
             });
-            await staticData.fill.inspectionResults();
+            await staticData.fill.regenerateInspectionResults();
 
             const { success, result } = await runServerActionTest(
                 getInspectionsByCadet({ cadetId: ids.cadetIds[4] })
@@ -174,7 +174,7 @@ describe('getInspectionsByCadet', () => {
                 where: { id: ids.cadetIds[0] },
                 data: { createdAt: new Date('2023-07-01') },
             });
-            await staticData.fill.inspectionResults();
+            await staticData.fill.regenerateInspectionResults();
 
             const { success, result } = await runServerActionTest(
                 getInspectionsByCadet({ cadetId: ids.cadetIds[0] })
@@ -193,7 +193,7 @@ describe('getInspectionsByCadet', () => {
                 where: { id: ids.cadetIds[0] },
                 data: { createdAt: new Date('2000-01-01') },
             });
-            await staticData.fill.inspectionResults();
+            await staticData.fill.regenerateInspectionResults();
 
             const { success, result } = await runServerActionTest(
                 getInspectionsByCadet({ cadetId: ids.cadetIds[0] })

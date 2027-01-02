@@ -63,4 +63,5 @@ export const stopInspection = async (props: stopInspectionPropShema) => genericS
     // compute inspection review for email
     const inspreview = await dbHandler.getInspectionReviewData(user.assosiation, data.id, client);
     await sendInspectionReviewMail(config.inspectionReportEmails, inspreview);
-}));
+    // saving the results of 500 members takes 1-2 s, and the mail is sent in the transaction too. The default is 5 s
+}, { timeout: 15000 }));

@@ -71,7 +71,6 @@ const TestWrapper: React.FC<TestWrapperProps> = ({ children, defaultValues = {} 
     const methods = useForm<CadetInspectionFormSchema>({
         defaultValues: {
             cadetId: 'test-cadet-id',
-            uniformComplete: false,
             oldDeficiencyList: [],
             newDeficiencyList: [
                 {
