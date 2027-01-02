@@ -38,14 +38,22 @@ While working, run only the affected test files. The full E2E suite runs in CI.
 ## Git
 - Branches: `feature/#<n>-<slug>`, `bugfix/#<n>-<slug>` from `develop` or the epic branch (`branch-manager` skill)
 - Commits and PR titles: `feat:#<n> ...` / `bugfix:#<n> ...`, in English
+- Stage files by name, never `git add -A` or `git add .`: the folder may contain private untracked files
 - Never push to `main`, `develop`, `release` or `releases/*`, never merge a PR
 - A PR description lists only checks that really ran, with their result
 
 ## Agents
 Plan and write code in the main session, across all layers. Delegate only this, without asking first:
 - `test-runner`: broad test runs, or failures that need long logs
-- `reviewer`: once before a PR is opened or updated, and to re-check its findings
+- `reviewer`: once before a PR is opened, and to re-check its findings. For updates of a PR only if logic in the DAL, permissions or migrations changed
+<!-- DISABLED until the public docs are revised, do not use it for now:
 - `docs-writer`: when a change is visible to users of the app
+-->
+
+The public docs in `src/app/[locale]/docs` are outdated. Do not update them as part of other work.
+
+## Workflows
+Started by the user: `/refine-ticket <n>`, `/implement-ticket <n>`, `/update-pr <pr>`, `/fix-conflicts [pr]`, `/security-patch`. If the user asks for one of these in other words, follow the matching file `.claude/skills/<name>/SKILL.md`.
 
 ## Shared configuration
-Rules and tool skills live in `.github/instructions/` and `.github/skills/`; `.claude/rules/` and `.claude/skills/` link to them. Edit the files in `.github/`. A new rule needs `applyTo` (Copilot) and `paths` (Claude) with the same patterns, and a link.
+Rules and tool skills live in `.github/instructions/` and `.github/skills/`; `.claude/rules/` and `.claude/skills/` link to them. Edit the files in `.github/`. Only the workflows are real folders in `.claude/skills/`. A new rule needs `applyTo` (Copilot) and `paths` (Claude) with the same patterns, and a link.

@@ -14,7 +14,7 @@ jsdom, config `vitest.frontend.config.ts`, setup file `vitest/setup-components.t
 - User interactions: clicks, input changes, form submissions
 - Form validation messages appear for invalid input
 - Server Actions are called with correct arguments on submit and handle responses correctly
-- New features: each acceptance criterion has at least one component-level test
+- New features: each acceptance criterion that shows in the UI has at least one component-level test
 - Changed requirements: existing tests updated to reflect new expected behaviour
 
 ## What NOT to Test

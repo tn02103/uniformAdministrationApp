@@ -1,6 +1,6 @@
 ---
 name: docs-writer
-description: Updates the public user documentation in src/app/[locale]/docs to match a change. Use when a change is visible to users of the app. Decides itself whether an update is needed.
+description: "Updates the public user documentation in src/app/[locale]/docs to match a change. Use ONLY when the user explicitly asks for a docs update: automatic updates are disabled until the docs are revised."
 tools: Bash, Read, Grep, Glob, Edit, Write
 model: sonnet
 ---

@@ -12,7 +12,7 @@ paths: ["src/dal/**/*.test.ts"]
 | DB | Mocked (prisma-mock) | Real PostgreSQL |
 | Speed | ~1000× faster | Slower |
 | Parallelism | `fileParallelism: true` | Parallel forks, one org per worker (`MAX_FORKS`) |
-| Command | `npm run test:dal:unit` | `npm run test:dal:integration` |
+| `run-tests` suite | `unit` | `integration` |
 | Config | `vitest.dal-unit.config.ts` | `vitest.dal-integration.config.ts` |
 | Setup file | `vitest/setup-dal-unit.ts` | `vitest/setup-dal-integration.ts` |
 

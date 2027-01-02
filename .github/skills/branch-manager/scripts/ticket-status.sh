@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: ticket-status.sh [--dry-run] <ticket> [status]
-# Shows or sets the status of an issue on the GitHub project board (#4).
+# Shows or sets the status of an issue on the GitHub project board (#4). Setting it adds a missing issue to the board.
 set -euo pipefail
 
 DRY_RUN=""
@@ -11,13 +11,22 @@ if [[ ! "$TICKET" =~ ^[0-9]+$ ]]; then
   exit 2
 fi
 
-DATA="$(gh api graphql -F number="$TICKET" -f query='query($number: Int!) {
+load() {
+  gh api graphql -F number="$TICKET" -f query='query($number: Int!) {
   repository(owner: "tn02103", name: "uniformAdministrationApp") { issue(number: $number) {
     projectItems(first: 20) { nodes { id
       project { id number field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } } }
       fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } } } }' \
-  --jq '.data.repository.issue.projectItems.nodes[] | select(.project.number == 4)')"
-[[ -n "$DATA" ]] || { echo "Issue #${TICKET} is not on the project board." >&2; exit 1; }
+  --jq '.data.repository.issue.projectItems.nodes[] | select(.project.number == 4)'
+}
+DATA="$(load)"
+if [[ -z "$DATA" ]]; then
+  echo "Issue #${TICKET} is not on the project board."
+  [[ -z "$STATUS" || -n "$DRY_RUN" ]] && exit 0
+  gh project item-add 4 --owner tn02103 --url "https://github.com/tn02103/uniformAdministrationApp/issues/${TICKET}" > /dev/null
+  echo "Added it."
+  DATA="$(load)"
+fi
 
 node -e '
   const [data, ticket, status, dryRun] = process.argv.slice(1);

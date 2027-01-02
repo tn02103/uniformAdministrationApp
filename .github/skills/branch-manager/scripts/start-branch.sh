@@ -39,6 +39,15 @@ else
   git rev-parse --verify --quiet "refs/remotes/origin/${BASE}" >/dev/null || { echo "Base origin/${BASE} does not exist." >&2; exit 1; }
 fi
 
+# Scripts, rules and the safety hook are part of the branch. Without them the work cannot continue after the switch
+if [[ "$ACTION" == "create" ]]; then START="origin/${BASE}"
+elif git rev-parse --verify --quiet "refs/remotes/origin/${BRANCH}" >/dev/null; then START="origin/${BRANCH}"
+else START="$BRANCH"; fi
+if ! git cat-file -e "${START}:.claude/hooks/guard-bash.mjs" 2>/dev/null; then
+  echo "${START} does not contain the Claude Code setup. Nothing was switched. Merge develop (or the base of the branch) into it first." >&2
+  exit 1
+fi
+
 echo "${ACTION}: ${BRANCH}${BASE:+ (base: ${BASE})}"
 [[ -n "$DRY_RUN" ]] && exit 0
 
