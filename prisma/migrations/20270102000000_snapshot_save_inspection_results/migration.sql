@@ -16,30 +16,8 @@ ADD COLUMN "resolved_deficiencies" INTEGER,
 ALTER COLUMN "uniform_complete" DROP NOT NULL,
 ALTER COLUMN "inspector" DROP NOT NULL;
 
--- UpdateView: a row does not mean "was inspected" any more, the last inspection is the last one with status 'inspected'
-CREATE OR REPLACE VIEW "base"."v_cadet_generaloverview" AS
-SELECT c.id,
-    c.fk_assosiation,
-    c.firstname,
-    c.lastname,
-    ci.fk_inspection,
-    ci.uniform_complete AS "uniformComplete",
-    i.date AS "lastInspection",
-    count(vdbc.id) AS "activeDeficiencyCount"
-   FROM base.cadet c
-     LEFT JOIN inspection.cadet_inspection ci ON c.id = ci.fk_cadet AND ci.fk_inspection = (( SELECT ii.id
-           FROM inspection.inspection ii
-             JOIN inspection.cadet_inspection ici ON ii.id = ici.fk_inspection
-          WHERE ici.fk_cadet = c.id AND ici.status = 'inspected'
-          ORDER BY ii.date DESC
-         LIMIT 1))
-     LEFT JOIN inspection.inspection i ON i.id = ci.fk_inspection
-     LEFT JOIN inspection.v_deficiency_by_cadet vdbc ON vdbc.fk_cadet = c.id AND vdbc."dateResolved" IS NULL
-  WHERE c.status = 'ACTIVE'
-  GROUP BY c.id, ci.fk_inspection, ci.uniform_complete, i.date;
-
 -- DataMigration: save the result of all inspections that are closed already, once.
--- Copy of __unsecuredSaveInspectionResult (src/dal/inspection/_result.ts) for all organisations.
+-- Same rules as __unsecuredSaveInspectionResult (src/dal/inspection/_result.ts), for all organisations.
 -- "issued_default" and the reserve flags have no history, so today's values are used.
 WITH members AS (
             SELECT a."inspectionId", a."cadetId", a."status", i.date::date AS "day", i.fk_assosiation
@@ -137,3 +115,40 @@ UPDATE "inspection"."cadet_inspection" ci
  WHERE i.id = ci.fk_inspection
    AND i.time_end IS NOT NULL
    AND ci.uniform_state IS NULL;
+
+-- DataMigration: members inspected in an inspection that is running right now keep their value until it is closed.
+-- The results of closed inspections are calculated above.
+UPDATE "inspection"."cadet_inspection" ci
+   SET "uniform_state" = CASE WHEN ci.uniform_complete THEN 'complete' ELSE 'incomplete' END::"inspection"."InspectionUniformState"
+  FROM "inspection"."inspection" i
+ WHERE i.id = ci.fk_inspection
+   AND i.time_end IS NULL
+   AND ci.uniform_complete IS NOT NULL;
+
+-- UpdateView: use the calculated state, and only inspections in which the member really was inspected.
+-- A row does not mean that any more, so the inspector decides. The status is 'resigning' for members
+-- inspected during a resignation, also if it was cancelled later.
+CREATE OR REPLACE VIEW "base"."v_cadet_generaloverview" AS
+SELECT c.id,
+    c.fk_assosiation,
+    c.firstname,
+    c.lastname,
+    ci.fk_inspection,
+    ci.uniform_state = 'complete' AS "uniformComplete",
+    i.date AS "lastInspection",
+    count(vdbc.id) AS "activeDeficiencyCount"
+   FROM base.cadet c
+     LEFT JOIN inspection.cadet_inspection ci ON c.id = ci.fk_cadet AND ci.fk_inspection = (( SELECT ii.id
+           FROM inspection.inspection ii
+             JOIN inspection.cadet_inspection ici ON ii.id = ici.fk_inspection
+          WHERE ici.fk_cadet = c.id AND ici.inspector IS NOT NULL
+          ORDER BY ii.date DESC
+         LIMIT 1))
+     LEFT JOIN inspection.inspection i ON i.id = ci.fk_inspection
+     LEFT JOIN inspection.v_deficiency_by_cadet vdbc ON vdbc.fk_cadet = c.id AND vdbc."dateResolved" IS NULL
+  WHERE c.status = 'ACTIVE'
+  GROUP BY c.id, ci.fk_inspection, ci.uniform_state, i.date;
+
+-- AlterTable: the state of the uniform is only calculated now. "uniform_complete" was calculated in the browser
+-- and saved unchecked. This deletes the values entered so far.
+ALTER TABLE "inspection"."cadet_inspection" DROP COLUMN "uniform_complete";
