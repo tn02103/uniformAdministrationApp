@@ -1,7 +1,13 @@
 ﻿import React from "react";
 import { vi } from "vitest";
+import { config as transitionConfig } from "react-transition-group";
 import { AuthRole } from "@/lib/AuthRoles";
 import "@testing-library/jest-dom/vitest";
+
+// --- Transitions ---
+// react-bootstrap (Offcanvas, Modal, Collapse, ...) starts a timer for every transition and does not cancel it on
+// unmount. If a test file ends before the timer fires, it fails the run with "document is not defined".
+transitionConfig.disabled = true;
 
 // ---- Jest compatibility shim ----
 // _mockStore is exposed globally so that test helper files can also register

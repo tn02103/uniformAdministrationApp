@@ -4,9 +4,9 @@ exports[`<UniformTypeOffcanvas /> > handles editable state correctly 1`] = `
 <div
   aria-labelledby="typeCanvasHeader"
   aria-modal="true"
-  class="offcanvas offcanvas-end offcanvas-toggling show"
+  class="offcanvas offcanvas-end show"
   role="dialog"
-  style="width: 500px; visibility: visible;"
+  style="width: 500px;"
   tabindex="-1"
 >
   <div
@@ -329,9 +329,9 @@ exports[`<UniformTypeOffcanvas /> > renders correct layout when no uniformType i
 <div
   aria-labelledby="typeCanvasHeader"
   aria-modal="true"
-  class="offcanvas offcanvas-end offcanvas-toggling show"
+  class="offcanvas offcanvas-end show"
   role="dialog"
-  style="width: 500px; visibility: visible;"
+  style="width: 500px;"
   tabindex="-1"
 >
   <div
@@ -557,9 +557,9 @@ exports[`<UniformTypeOffcanvas /> > renders the component and handles setEditabl
 <div
   aria-labelledby="typeCanvasHeader"
   aria-modal="true"
-  class="offcanvas offcanvas-end offcanvas-toggling show"
+  class="offcanvas offcanvas-end show"
   role="dialog"
-  style="width: 500px; visibility: visible;"
+  style="width: 500px;"
   tabindex="-1"
 >
   <div
