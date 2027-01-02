@@ -85,8 +85,10 @@ function runVitest() {
     for (const failure of failures.slice(0, MAX_FAILURES)) console.log(`--- ${failure}`);
     if (failures.length > MAX_FAILURES) console.log(`... and ${failures.length - MAX_FAILURES} more failures`);
     if (status !== 0 && !failures.length) printLogTail();
-    if (report.numTotalTests === 0) finish(1, "no tests found");
-    finish(status, `${report.numPassedTests} passed, ${report.numFailedTests} failed, ${report.numTotalTests} total`);
+    // Tests filtered out with -t count as total, but did not run
+    const notRun = report.numTotalTests - report.numPassedTests - report.numFailedTests;
+    if (status === 0 && report.numPassedTests === 0) finish(1, "no test ran, check the filter");
+    finish(status, `${report.numPassedTests} passed, ${report.numFailedTests} failed, ${notRun} not run`);
 }
 
 /** Folder of the process that listens on the app port: null = port free, "unknown" = not readable. */
@@ -112,8 +114,9 @@ function newestChange(target) {
 
 function runE2e() {
     const folder = serverFolder();
-    if (folder && folder !== fs.realpathSync(process.cwd())) {
-        refuse(`port ${PORT} is used by a server from another folder (${folder}). Its code would be tested, not this one. Stop it first`);
+    // Playwright would reuse it: another folder, a dev server or a build from before the last change
+    if (folder) {
+        refuse(`port ${PORT} is already used by a server (folder: ${folder}). Playwright must start its own to test the current build. Stop it first`);
     }
     const buildTime = fs.existsSync("build/BUILD_ID") ? fs.statSync("build/BUILD_ID").mtimeMs : 0;
     const sources = ["src", "public/locales", "prisma/schema.prisma", "next.config.js", "package-lock.json"];
@@ -132,6 +135,7 @@ function runE2e() {
         console.log(stdout.split("\n---\n").slice(0, MAX_FAILURES + 1).join("\n---\n").trim());
     }
     const { stats } = JSON.parse(fs.readFileSync("playwright-report/json/report.json", "utf8"));
+    if (status === 0 && !stats.expected && !stats.flaky) finish(1, "no test ran, check the filter");
     finish(status, `${stats.expected} passed, ${stats.unexpected} failed, ${stats.flaky} flaky, ${stats.skipped} skipped`);
 }
 

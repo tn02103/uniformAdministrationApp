@@ -71,14 +71,14 @@ All components accept `control` from react-hook-form and render error messages a
 ### DataFetcher layer (`src/dataFetcher/`)
 All SWR hooks (`use*` functions) live in `src/dataFetcher/`, organised by domain. **Components never call `useSWR` directly** — they always consume a hook from this layer. Each hook:
 - Uses a DAL server action as the SWR fetcher
-- Takes its SWR key from `src/dataFetcher/swrKeys.ts` (dot-separated, e.g. `cadet.${cadetId}.uniform`)
+- Takes its SWR key from `swrKeys` in `src/dataFetcher/swrKeys.ts`, never a literal. New keys are dot-separated (`cadet.${cadetId}.inspection.history`); some older ones use slashes
 - Accepts optional `initialData` as `fallbackData` so the client renders without a loading flash
 
 ```typescript
 // src/dataFetcher/cadet.ts
 export function useCadetUniformMap(cadetId: string, initialData?: CadetUniformMap) {
     const { data, mutate } = useSWR(
-        `cadet.${cadetId}.uniform`,
+        swrKeys.cadetUniformMap(cadetId),
         () => getCadetUniformMap(cadetId),
         { fallbackData: initialData },
     );
@@ -96,9 +96,9 @@ return <CadetUniformTable cadetId={cadetId} initialData={initialData} />;
 const { map, mutate } = useCadetUniformMap(cadetId, initialData);
 ```
 
-After a mutation, call `mutate()` from the hook. To revalidate multiple related keys use a predicate:
+After a mutation, call `mutate()` from the hook. To revalidate several related keys, use a matcher from `swrKeys` and check that it covers the real keys:
 ```typescript
-mutate((key) => typeof key === 'string' && key.startsWith(`cadet.${cadetId}.`), data, options);
+mutate(swrKeys.uniformDefieicncyMutateMatcher(uniformId));
 ```
 
 ### Strategy 2: Server-only (rarely changed / admin pages)
