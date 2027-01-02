@@ -1,6 +1,6 @@
 ---
 name: app-browser-navigation
-description: "Project-specific Playwright MCP login and navigation guide for uniformAdministrationApp2. Use when validating UI flows, reproducing browser bugs, or exploring app routes before writing e2e tests."
+description: "Login and navigation guide for this app in a browser. Use when validating UI flows, reproducing browser bugs, or exploring app routes before writing e2e tests."
 user-invocable: true
 ---
 
@@ -9,12 +9,16 @@ user-invocable: true
 Use this skill for deterministic browser login and route navigation in this repository.
 
 ## Source of Truth
-- Base URL: `http://localhost:3021`
+- Base URL: `http://localhost:3019`, your own server. Ports 3020-3022 are reserved for the user: use a server there only if they ask, never start or stop one
 - Playwright config: `playwright.config.ts`
 - Auth fixture: `tests/_playwrightConfig/setup.ts`
 - Test IDs and tenant IDs: `tests/_playwrightConfig/testData/staticDataIds.ts`
 
-## Test Accounts
+## Dev Accounts (dev server with seeded database)
+Organisation "Verkehrskadetten" (acronym `vkme`): `admin` (role 4), `mana` (3), `insp` (2), `user` (1).
+Password: `USER_PASSWORD` from `.env`, default `Test!234`. Never print it.
+
+## Test Accounts (only while Playwright or integration tests run)
 From the shared fixture data:
 - `test4` = admin (role 4)
 - `test3` = material manager (role 3)
@@ -34,7 +38,7 @@ Association is deterministic from worker index.
 3. Reuse the same role-account mapping as above.
 
 ## Navigation Checklist
-1. Confirm server is reachable at `http://localhost:3021`.
+1. Start your own server from a current build: `npx next start -p 3019`. Stop it afterwards, E2E runs need the port.
 2. Authenticate with the desired role.
 3. Start from dashboard and follow the target feature route.
 4. Capture route + key selector notes while exploring.

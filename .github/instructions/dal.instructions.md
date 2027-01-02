@@ -1,5 +1,6 @@
 ---
 applyTo: "src/dal/**"
+paths: ["src/dal/**"]
 ---
 
 # DAL (Data Access Layer) — Rules & Patterns
@@ -61,12 +62,8 @@ export const getUniformTypeList = () =>
 ```
 
 ### Org-scoping validation keys
-Pass an object with any of these keys to have the validator confirm the IDs belong to the caller's assosiation. Each accepts a single `string` or `string[]`:
-```
-userId, cadetId, uniformId, uniformTypeId, uniformGenerationId,
-uniformSizelistId, uniformSizeId, materialId, materialGroupId,
-deficiencytypeId, deficiencyId, inspectionId, storageUnitId
-```
+Pass an object with the IDs to have the validator confirm they belong to the caller's assosiation. Each key accepts a single `string` or `string[]`.
+The available keys are defined in the type [`AssosiationValidationDataType`](../../src/actions/validations.ts).
 
 ## Unsecured (internal) helpers
 Used when one DAL function needs to call another — avoids double session checks.
@@ -99,10 +96,10 @@ export type CreateUniformInput = z.infer<typeof createUniformSchema>;
 
 ## AuthRole values
 ```
-User (1)      — read-only access
-Inspector (2) — CRUD cadets/uniforms/materials
-Manager (3)   — settings, inspections
-Admin (4)     — users, org config
+user (1)            — read-only access
+inspector (2)       — CRUD cadets/uniforms/materials
+materialManager (3) — settings, inspections
+admin (4)           — users, org config
 ```
 Set the minimum required role — never use a higher role than necessary.
 

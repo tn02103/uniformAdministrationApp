@@ -1,5 +1,6 @@
 ---
 applyTo: src/app/**, src/components/**, src/dataFetcher/**
+paths: ["src/app/**", "src/components/**", "src/dataFetcher/**"]
 ---
 
 # Frontend — Rules & Patterns
@@ -50,41 +51,17 @@ InputFormField.tsx            — text / email / password
 NumberInputFormField.tsx      — numeric
 SelectFormField.tsx           — dropdown
 TextareaFormField.tsx         — multiline text
-ToggleFormField.tsx           — checkbox / toggle switch
-AutocompleteField.tsx         — autocomplete with suggestions
+CheckboxFormField.tsx         — checkbox
+ToggleFormField.tsx           — toggle switch
+AutocompleteFormField.tsx     — autocomplete with suggestions
 InlineEditInputFormField.tsx  — inline editable label → input
 ```
 All components accept `control` from react-hook-form and render error messages automatically with i18n support.
 
-### Form Pattern
-```typescript
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { mySchema, MySchemaType } from '@/zod/myDomain';
-import { InputFormField } from '@/components/fields/InputFormField';
-
-const MyForm = () => {
-    const form = useForm<MySchemaType>({
-        resolver: zodResolver(mySchema),
-        defaultValues: { ... },
-    });
-
-    const onSubmit = async (data: MySchemaType) => {
-        await myDalAction(data); // DAL server action, same schema
-    };
-
-    return (
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-            <InputFormField name="fieldName" label="Label" control={form.control} required />
-        </form>
-    );
-};
-```
-
 ## Internationalisation (i18n)
 - **No hardcoded UI strings** in components — all visible text must use translation keys
-- Use `next-intl`'s `useTranslations` hook in client components; use `useScopedI18n` from `@/lib/locales/client` when a component only references keys under one scope
-- Translation files live in `public/locales/`
+- The library is `next-international`. Client components: `useI18n`, or `useScopedI18n` for one scope, from `@/lib/locales/client`. Server components: `getI18n` / `getScopedI18n` from `@/lib/locales/config`
+- Translations live in `public/locales/de.ts` and `en.ts`: always add a key to both
 - Never write string literals like `"Speichern"` or `"Save"` directly in JSX — always `t('save')` or equivalent
 - **i18n keys must be English** — never use German or other non-English words as translation keys (the translated values may be in any language, but the key identifiers must be English)
 - Error messages from DAL/Zod are handled by the field components automatically
@@ -94,14 +71,14 @@ const MyForm = () => {
 ### DataFetcher layer (`src/dataFetcher/`)
 All SWR hooks (`use*` functions) live in `src/dataFetcher/`, organised by domain. **Components never call `useSWR` directly** — they always consume a hook from this layer. Each hook:
 - Uses a DAL server action as the SWR fetcher
-- Uses a human-readable dot-separated SWR key (e.g. `cadet.${cadetId}.uniform`)
+- Takes its SWR key from `swrKeys` in `src/dataFetcher/swrKeys.ts`, never a literal. New keys are dot-separated (`cadet.${cadetId}.inspection.history`); some older ones use slashes
 - Accepts optional `initialData` as `fallbackData` so the client renders without a loading flash
 
 ```typescript
 // src/dataFetcher/cadet.ts
 export function useCadetUniformMap(cadetId: string, initialData?: CadetUniformMap) {
     const { data, mutate } = useSWR(
-        `cadet.${cadetId}.uniform`,
+        swrKeys.cadetUniformMap(cadetId),
         () => getCadetUniformMap(cadetId),
         { fallbackData: initialData },
     );
@@ -119,9 +96,9 @@ return <CadetUniformTable cadetId={cadetId} initialData={initialData} />;
 const { map, mutate } = useCadetUniformMap(cadetId, initialData);
 ```
 
-After a mutation, call `mutate()` from the hook. To revalidate multiple related keys use a predicate:
+After a mutation, call `mutate()` from the hook. To revalidate several related keys, use a matcher from `swrKeys` and check that it covers the real keys:
 ```typescript
-mutate((key) => typeof key === 'string' && key.startsWith(`cadet.${cadetId}.`), data, options);
+mutate(swrKeys.uniformDefieicncyMutateMatcher(uniformId));
 ```
 
 ### Strategy 2: Server-only (rarely changed / admin pages)

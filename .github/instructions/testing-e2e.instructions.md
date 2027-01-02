@@ -1,24 +1,13 @@
 ---
 applyTo: tests/e2e/**
+paths: ["tests/e2e/**"]
 ---
 
 # E2E Testing — Playwright
 
-## Setup
-- **Config**: `playwright.config.ts`
-- **Command**: `npm run test:e2e`
-- **Location**: `tests/e2e/`
-- **Prerequisite**: production build (`npm run build`) must exist before running
-
-## Skill usage
-- Use `app-browser-navigation` for project-specific login and route exploration.
-- Use `playwright-results` scripts for JSON reporter analysis; avoid ad-hoc inline parsing commands.
-
-Preferred commands:
-```bash
-node .github/skills/playwright-results/scripts/analyze.js
-node .github/skills/playwright-results/scripts/failures.js
-```
+## Running
+- Use the `run-tests` skill (suite `e2e`). It needs a current build. Playwright starts the server itself
+- Use `app-browser-navigation` for login and routes when exploring the app
 
 ## Worker Isolation
 Each Playwright worker gets its own organisation in the database via `StaticData`. Workers run in parallel without interfering with each other because every organisation's data is fully isolated.
@@ -29,7 +18,7 @@ Each worker is assigned an index (0–N). The worker's `StaticData` instance man
 const staticData = new StaticData(workerIndex);
 await staticData.resetData();
 // After all tests in the worker:
-await staticData.cleanup.removeOrganisation();
+await staticData.cleanup.removeAssosiation();
 ```
 Access known IDs through `staticData.ids` for reliable selectors and assertions.
 

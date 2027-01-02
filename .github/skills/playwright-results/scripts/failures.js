@@ -9,7 +9,7 @@ function usageAndExit(msg) {
   process.exit(1);
 }
 
-const input = process.argv[2] || "test-results.json";
+const input = process.argv[2] || "playwright-report/json/report.json";
 const filePath = path.resolve(process.cwd(), input);
 if (!fs.existsSync(filePath)) usageAndExit(`File not found: ${filePath}`);
 
@@ -73,5 +73,7 @@ for (const item of failures) {
   console.log(`[${item.project}] ${item.title}`);
   console.log(`status=${item.status} durationMs=${item.duration}`);
   console.log(`file=${item.file}`);
-  console.log(`error=${item.error.split("\n")[0]}`);
+  // eslint-disable-next-line no-control-regex
+  const message = item.error.replace(/\u001b\[[0-9;]*m/g, "");
+  console.log(`error=${message.split("\n").slice(0, 12).join("\n")}`);
 }

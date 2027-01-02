@@ -1,26 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ -f .env.local ]]; then
-  set -a
-  source .env.local
-  set +a
-fi
-if [[ -f .env ]]; then
-  set -a
-  source .env
-  set +a
-fi
-
-if [[ -z "${DATABASE_URL:-}" ]]; then
-  echo "DATABASE_URL is not set (.env.local/.env/env)." >&2
-  exit 1
-fi
-
-if ! command -v psql >/dev/null 2>&1; then
-  echo "psql is not installed or not in PATH." >&2
-  exit 1
-fi
+source "$(dirname "${BASH_SOURCE[0]}")/_db-url.sh"
 
 echo "== Prisma migration status =="
 if command -v npx >/dev/null 2>&1; then

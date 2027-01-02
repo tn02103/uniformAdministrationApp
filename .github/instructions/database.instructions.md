@@ -1,14 +1,10 @@
 ---
+applyTo: "prisma/schema.prisma, prisma/migrations/**, prisma/seed.ts, tests/_playwrightConfig/testData/**"
+paths: ["prisma/schema.prisma", "prisma/migrations/**", "prisma/seed.ts", "tests/_playwrightConfig/testData/**"]
 description: "Use when working with Prisma schema, creating or modifying migrations, updating seed data, or changing staticDataGenerator or staticDataLoader"
 ---
 
 # Database — Rules & Patterns
-
-## Stack
-- **ORM**: Prisma 7
-- **DB**: PostgreSQL
-- **Client**: singleton exported from `src/lib/db.ts` as `prisma`
-- **Schema**: `prisma/schema.prisma`
 
 ## Multi-tenancy
 Every model that belongs to an assosiation has an `fk_assosiation` column (mapped to `assosiation_id` in the DB).
@@ -39,41 +35,17 @@ Import the args constant into Prisma queries to ensure type consistency.
 2. Run `npx prisma generate` (updates Prisma Client types)
 3. Adapt `StaticData` if new/changed models affect test data (see below)
 4. Run `npx prisma migrate dev --name <name>` to create the migration
-5. Verify with `npx prisma studio`
-6. Run schema/migration verification with `db-inspector` skill scripts
+5. Verify the migration with the `db-inspector` skill and the changed `StaticData` with an integration test
 
 ### Naming convention
 - Work-in-progress: prefix with `snapshot_`, e.g. `snapshot_add_storage_unit`
 - Finalized: rename to descriptive snake_case, e.g. `add_storage_unit` (when feature is complete and PR merged)
 
-### Commands
-```bash
-npx prisma migrate dev --name <name>   # Create new migration
-npx prisma migrate deploy              # Apply to production
-npx prisma migrate reset               # ⚠️ DESTRUCTIVE — drops and recreates DB. Verify DATABASE_URL shows localhost before confirming.
-npx prisma db push                     # Push schema without migration file (prototyping only)
-npx prisma db seed                     # Run seed.ts
-npx prisma generate                    # Regenerate Prisma Client
-npx prisma studio                      # Visual DB browser
-```
-
-## DB inspector skill scripts
-Use these helpers for repeatable migration verification:
-
-```bash
-bash .github/skills/db-inspector/scripts/schema.sh
-bash .github/skills/db-inspector/scripts/migration-verify.sh
-bash .github/skills/db-inspector/scripts/query.sh "SELECT table_schema, table_name FROM information_schema.tables LIMIT 20"
-```
-
-`query.sh` blocks mutating SQL by design and is intended for read-only diagnostics.
-
-## Hybrid verification guidance
-Prisma checks are required but not always sufficient. For migrations involving views, indexes, functions, or cross-schema effects, combine:
-1. Prisma/DAL checks for app-level correctness
-2. SQL/catalog checks via `db-inspector` scripts for structural correctness
-
-**Warning**: Never run `prisma migrate reset` without confirming the `DATABASE_URL` shows `localhost`. This command is destructive.
+### Safety
+- `prisma migrate reset` deletes all data: only on a local database and only after the user agreed
+- Never run `prisma migrate deploy` against another stage: the release does that
+- If `migrate dev` reports drift or data loss, stop and ask
+- For views, indexes and functions the Prisma checks are not enough: check the catalog with `db-inspector`
 
 ## Static Test Data (seed for dev, integration tests, E2E)
 
@@ -85,7 +57,7 @@ Prisma checks are required but not always sufficient. For migrations involving v
 ```typescript
 const staticData = new StaticData(0); // index 0–99 → each index = separate org
 await staticData.resetData();         // wipe + reload full dataset for this org
-await staticData.cleanup.removeassosiation(); // full teardown
+await staticData.cleanup.removeAssosiation(); // full teardown
 ```
 `staticData.ids` exposes all known UUIDs (cadetIds, uniformIds, etc.) for use in assertions.
 
@@ -94,4 +66,4 @@ await staticData.cleanup.removeassosiation(); // full teardown
 2. Add loader method to `StaticDataLoader`
 3. Add cleanup method to `StaticDataCleanup`
 4. Call new loader in `StaticDataLoader.all()`
-5. Run `npx prisma db seed` to validate the seed works end-to-end
+5. Validate it with an integration test: they load `StaticData` into the database. `prisma db seed` works only on an empty database, so only after a reset the user agreed to. CI runs it for every PR

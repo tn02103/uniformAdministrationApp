@@ -1,0 +1,1 @@
+../../.github/instructions/testing-e2e.instructions.md

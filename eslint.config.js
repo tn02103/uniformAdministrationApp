@@ -20,6 +20,32 @@ export default [
         }
     },
     {
+        // DB access only in the DAL. The ignored files are legacy: remove them here when they are migrated.
+        files: ["src/**/*"],
+        ignores: [
+            "src/dal/**",
+            "src/actions/controllers/**",
+            "src/actions/dbHandlers/**",
+            "src/actions/cadet/data.ts",
+            "src/actions/cadet/delete.ts",
+            "src/actions/validations.ts",
+            "src/app/\\[locale\\]/\\[acronym\\]/admin/uniform/sizes/page.tsx",
+            "src/app/\\[locale\\]/\\[acronym\\]/layout.tsx",
+            "src/app/\\[locale\\]/login/page.tsx",
+            "src/app/api/auth/login/route.ts",
+            "src/app/api/redirects/route.ts",
+        ],
+        rules: {
+            "no-restricted-imports": ["error", {
+                paths: [{
+                    name: "@/lib/db",
+                    importNames: ["prisma"],
+                    message: "Database access belongs in src/dal/.",
+                }],
+            }],
+        },
+    },
+    {
         ...vitest.configs.recommended,
         files: ['src/**/*.test.*'],
         rules: {

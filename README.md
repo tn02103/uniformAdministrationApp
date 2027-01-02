@@ -102,5 +102,5 @@ To initialize:
 - create `staticDataIds.json` in test -> testData and run test `generateTestIdSet` one time
 - make sure you have a production build -> run `npm run build`
 
-To run test use command `npx playwright test`
+To run test use command `npx playwright test`. The tests always start their own server on port 3019, so a server on port 3021 can keep running.
 

@@ -1,27 +1,12 @@
 ---
 applyTo: src/app/**/*.test.tsx, src/components/**/*.test.tsx, src/dataFetcher/**/*.test.ts
+paths: ["src/app/**/*.test.tsx", "src/components/**/*.test.tsx", "src/dataFetcher/**/*.test.ts"]
 ---
 
 # Frontend / Component Testing
 
 ## Setup
-- **Config**: `vitest.frontend.config.ts`
-- **Command**: `npm run test:components`
-- **Environment**: jsdom (browser simulation)
-- **Setup file**: `vitest/setup-components.tsx`
-- **Test helpers**: `vitest/helpers/test-utils.tsx`
-
-## File Location
-Tests live alongside the component:
-```
-src/components/MyComponent/
-    MyComponent.tsx
-    MyComponent.test.tsx
-
-src/app/[locale]/[acronym]/myPage/_myFeature/
-    MyFeatureComponent.tsx
-    MyFeatureComponent.test.tsx
-```
+jsdom, config `vitest.frontend.config.ts`, setup file `vitest/setup-components.tsx`. Tests live next to the component.
 
 ## What to Test
 - UI renders correctly for different prop combinations
@@ -29,7 +14,7 @@ src/app/[locale]/[acronym]/myPage/_myFeature/
 - User interactions: clicks, input changes, form submissions
 - Form validation messages appear for invalid input
 - Server Actions are called with correct arguments on submit and handle responses correctly
-- New features: each acceptance criterion has at least one component-level test
+- New features: each acceptance criterion that shows in the UI has at least one component-level test
 - Changed requirements: existing tests updated to reflect new expected behaviour
 
 ## What NOT to Test

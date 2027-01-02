@@ -1,6 +1,6 @@
 ---
 name: playwright-results
-description: "Analyze Playwright JSON results using stable workspace scripts. Use when users ask to review e2e failures, summarize test-results.json, or debug failed Playwright runs without ad-hoc inline scripts."
+description: "Analyze Playwright JSON results using stable workspace scripts. Use when users ask to review e2e failures, summarize a Playwright JSON report, or debug failed Playwright runs without ad-hoc inline scripts."
 user-invocable: true
 ---
 
@@ -9,8 +9,8 @@ user-invocable: true
 Use this skill to analyze Playwright JSON output in a predictable way.
 
 ## When to Use
-- User asks to analyze `test-results.json`
-- `npm run test:e2e` fails and you need a concise summary
+- User asks to analyze a Playwright JSON report (default: `playwright-report/json/report.json`)
+- An E2E run failed and the output of `run-tests` is not enough
 - You need a deterministic failure list without writing one-off terminal scripts
 
 ## Rules

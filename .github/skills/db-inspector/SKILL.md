@@ -20,10 +20,7 @@ Use this skill for database structure and migration verification in this reposit
 - Never run destructive commands from this skill.
 
 ## Environment
-The scripts load `DATABASE_URL` from:
-1. `.env.local` (preferred)
-2. `.env`
-3. Existing shell environment
+The scripts read `DATABASE_URL` like Prisma does: shell environment first, then `.env`.
 
 ## Commands
 List schemas/tables/views:
