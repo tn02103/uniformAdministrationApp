@@ -180,16 +180,14 @@ describe('resignation figures of the report', () => {
     beforeEach(async () => {
         await prisma.uniformIssued.deleteMany({ where: { fk_cadet: memberId } });
         await prisma.materialIssued.deleteMany({ where: { fk_cadet: memberId } });
-        await prisma.resignationProcess.updateMany({
-            where: { fk_assosiation: ids.fk_assosiation },
-            data: { createdAt: new Date('2023-09-01T10:00:00.000Z') },
-        });
-        await prisma.resignationProcess.update({
-            where: { id: processId },
-            data: { createdAt: new Date('2023-08-11T10:00:00.000Z'), finishedAt: null },
-        });
     });
     afterEach(() => staticData.resetData());
+
+    it('uses the start of the resignation, not the date the process was saved', async () => {
+        await prisma.resignationProcess.update({ where: { id: processId }, data: { createdAt: new Date() } });
+        const { resignationsOpenBefore, resignationsActive } = await getReport();
+        expect({ resignationsOpenBefore, resignationsActive }).toEqual({ resignationsOpenBefore: 1, resignationsActive: 1 });
+    });
 
     it('counts resignations started on the inspection day', async () => {
         expect((await getReport()).resignationsStarted).toBe(0);
@@ -230,7 +228,7 @@ describe('resignation figures of the report', () => {
             const { templateId } = await prisma.resignationProcess.findUniqueOrThrow({ where: { id: processId } });
             await setResignedAt('2023-08-13T10:00:00.000Z');
             const { id } = await prisma.resignationProcess.create({
-                data: { cadetId, templateId, fk_assosiation: ids.fk_assosiation, createdAt: day('2023-08-13') },
+                data: { cadetId, templateId, fk_assosiation: ids.fk_assosiation },
             });
             expect(await figures()).toEqual([1, 1, 0, 2]);
             await prisma.resignationProcess.update({ where: { id }, data: { finishedAt: day('2023-08-13') } });

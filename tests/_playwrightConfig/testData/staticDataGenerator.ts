@@ -127,8 +127,8 @@ export default class StaticDataGenerator {
     resignationProcesses() {
         const { resignationProcessIds, resignationProcessTemplateIds, cadetIds, fk_assosiation } = this.ids;
         return [
-            { id: resignationProcessIds[0], cadetId: cadetIds[10], templateId: resignationProcessTemplateIds[0], fk_assosiation, inspectorComment: null, finishedAt: null },
-            { id: resignationProcessIds[1], cadetId: cadetIds[11], templateId: resignationProcessTemplateIds[0], fk_assosiation, inspectorComment: null, finishedAt: new Date('2023-11-20T09:45:25.000Z') },
+            { id: resignationProcessIds[0], cadetId: cadetIds[10], templateId: resignationProcessTemplateIds[0], fk_assosiation, inspectorComment: null, createdAt: new Date('2023-08-11T09:45:25.000Z'), finishedAt: null },
+            { id: resignationProcessIds[1], cadetId: cadetIds[11], templateId: resignationProcessTemplateIds[0], fk_assosiation, inspectorComment: null, createdAt: new Date('2023-11-16T09:45:25.000Z'), finishedAt: new Date('2023-11-20T09:45:25.000Z') },
         ];
     }
 

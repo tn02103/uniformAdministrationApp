@@ -56,14 +56,15 @@ export class DBQuery {
   /**
    * Resignations around the given day (YYYY-MM-DD): processes open before it, resignations started and finished on it
    * (direct ones without a process count as both), processes open after it, and how many of those members still hold items.
-   * So openBefore + started = finished + active. Cancelled processes are deleted and not counted at all.
+   * So openBefore + started = finished + active. That only works if all of them use the same start date: `cadet.resignedAt`.
+   * Cancelled processes are deleted and not counted at all.
    */
   private getResignationFigures = async (organisationId: string, date: string, client: Prisma.TransactionClient) => {
     const day = getInspectionDay(date);
     const onTheDay = { gte: day.start, lt: day.end };
     const activeProcess = {
       fk_assosiation: organisationId,
-      createdAt: { lt: day.end },
+      cadet: { resignedAt: { lt: day.end } },
       OR: [{ finishedAt: null }, { finishedAt: { gte: day.end } }],
     } satisfies Prisma.ResignationProcessWhereInput;
 
@@ -71,7 +72,7 @@ export class DBQuery {
       client.resignationProcess.count({
         where: {
           fk_assosiation: organisationId,
-          createdAt: { lt: day.start },
+          cadet: { resignedAt: { lt: day.start } },
           OR: [{ finishedAt: null }, { finishedAt: { gte: day.start } }],
         },
       }),
@@ -90,6 +91,7 @@ export class DBQuery {
         where: {
           ...activeProcess,
           cadet: {
+            ...activeProcess.cadet,
             OR: [
               {
                 uniformIssued: {
