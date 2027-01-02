@@ -2,20 +2,12 @@ import { InspectionAttendanceStatus, Prisma } from "@/prisma/client";
 import { getInspectionDay } from "./_day";
 
 /**
- * The one rule for who counts in an inspection, and how (#739). Calculated from the current data, so only for running
- * inspections and for saving the result when one is closed. Closed inspections are read from `cadet_inspection` (#869).
+ * The one rule for who counts in an inspection, and how. The first match decides:
+ * 1. Resignation finished before the inspection day: not listed
+ * 2. Resignation finished on that day: `resigned`; started by then, but not finished: `resigning`
+ * 3. Otherwise `inspected`, `excused` or `missing`
  *
- * | Resignation                               | inspected  | excused    | neither    |
- * |-------------------------------------------|------------|------------|------------|
- * | finished before the inspection day        | not listed | not listed | not listed |
- * | finished on it                            | resigned   | resigned   | resigned   |
- * | started before or on it, and still open   | resigning  | resigning  | resigning  |
- * | started after it, or never                | inspected  | excused    | missing    |
- *
- * A resignation always wins: `resigning` and `resigned` members are listed, but never count as active, inspected or excused.
- * Both are the state at the end of the inspection day: a process finished later stays `resigning` in that inspection.
- *
- * Uses the dates and not `cadet.status`, so later changes of the member do not change past inspections.
+ * Only for running inspections and for closing one. Closed inspections are read from `cadet_inspection`.
  */
 export const getInspectionAttendance = async (
     fk_assosiation: string,
