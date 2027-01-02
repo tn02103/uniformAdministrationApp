@@ -31,7 +31,8 @@ export const getCadetLastInspectionDate = async (cadetId: string): Promise<{date
             cadetInspection: {
                 some: {
                     fk_cadet: cadetId,
-                    status: 'inspected',
+                    // not the status: it is 'resigning' for members inspected during a resignation
+                    inspector: { not: null },
                 }
             }
         }

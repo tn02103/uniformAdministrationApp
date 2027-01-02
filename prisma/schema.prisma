@@ -378,7 +378,8 @@ model Deregistration {
 
 /// Result of a member in an inspection. While the inspection is running only inspected members have a row,
 /// closing it adds the others and fills in the saved result (see src/dal/inspection/_result.ts).
-/// A row does NOT mean "was inspected": always check the status.
+/// A row does NOT mean "was inspected": check the status for how the member counts in the inspection,
+/// and the inspector for whether they really were inspected (also true for some resigning members).
 model CadetInspection {
     id                   String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
     fk_inspection        String                     @db.Char(36)

@@ -1,5 +1,6 @@
 import { getCadetLastInspectionDate } from "@/actions/cadet/data";
 import { getPersonnelListOverviewData } from "@/dal/cadet/getPersonnelListOverviewData";
+import { cancelResignationProcess } from "@/dal/cadet/resignation/process";
 import dayjs from "@/lib/dayjs";
 import { prisma } from "@/lib/db";
 import { ClosedInspectionSummary, InspectionReview } from "@/types/deficiencyTypes";
@@ -45,7 +46,12 @@ const getReport = () => unwrap(getClosedInspectionReport({ inspectionId })) as P
 const getHistory = (cadetId: string) => unwrap(getInspectionsByCadet({ cadetId })) as Promise<CadetInspectionHistoryRow[]>;
 /** everything that is shown about the closed inspection */
 const getShown = async () => ({
-    report: await getReport(),
+    // the lists have no defined order, the views sort them
+    report: await getReport().then(report => ({
+        ...report,
+        cadetList: report.cadetList.toSorted((a, b) => a.cadet.id.localeCompare(b.cadet.id)),
+        activeDeficiencyList: report.activeDeficiencyList.toSorted((a, b) => a.id.localeCompare(b.id)),
+    })),
     summary: (await unwrap(getClosedInspectionList()) as ClosedInspectionSummary[]).find(i => i.id === inspectionId),
     history: (await getHistory(inspectedId)).find(i => i.id === inspectionId),
 });
@@ -268,6 +274,24 @@ describe('members who were not inspected', () => {
             expect((await getHistory(id)).find(i => i.id === inspectionId))
                 .toMatchObject({ attendanceState: status, uniformComplete: null });
         }
+    });
+
+    it('an inspection during a resignation that is cancelled later still is the last inspection', async () => {
+        await prisma.cadet.update({ where: { id: missingId }, data: { status: 'RESIGNING', resignedAt: new Date() } });
+        const { id } = await prisma.resignationProcess.create({
+            data: { cadetId: missingId, templateId: ids.resignationProcessTemplateIds[0], fk_assosiation: org },
+        });
+        await inspect(missingId);
+        await close();
+        expect(await getRow(missingId)).toMatchObject({ status: 'resigning', inspector: 'mana' });
+
+        await unwrap(cancelResignationProcess({ resignationProcessId: id }));
+
+        expect((await getList()).find(c => c.id === missingId)).toMatchObject({ lastInspection: today, uniformComplete: true });
+        expect(await unwrap(getCadetLastInspectionDate(missingId))).toEqual({ date: today });
+        // the saved result itself stays as it was on that day
+        const member = (await getReport()).cadetList.find(c => c.cadet.id === missingId);
+        expect(member).toMatchObject({ attendanceStatus: 'resigning', lastInspection: { date: today } });
     });
 
     it('are listed as still to be inspected after reopening', async () => {

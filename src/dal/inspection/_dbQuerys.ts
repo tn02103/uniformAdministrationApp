@@ -250,11 +250,11 @@ export class DBQuery {
                            JOIN inspection.inspection i2
                              ON ci2.fk_inspection = i2.id
                           WHERE i2.date <= ${date}
-                            AND ci2.status = 'inspected'
+                            AND ci2.inspector IS NOT NULL
                        GROUP BY ci2.fk_cadet) as li
                      ON ci.fk_cadet = li.fk_cadet
                     AND i.date = li."lastDate"
-                  WHERE ci.status = 'inspected') as "lci"
+                  WHERE ci.inspector IS NOT NULL) as "lci"
              ON lci."fk_cadet" = c."id"
       LEFT JOIN (SELECT "fk_cadet", COUNT(*) as "overalClosedDeficiencies"
                    FROM inspection.v_deficiency_by_cadet
