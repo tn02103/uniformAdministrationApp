@@ -10,9 +10,11 @@ description: "Push a branch, open a pull request, read its open review comments 
 | Command | Does |
 |---|---|
 | `push` | pushes the current branch, never forced, never a protected branch |
+| `checkout <pr>` | switches to the branch of a PR and updates it. Merges the base if the branch does not contain this setup yet |
 | `create <base> <title>` | opens a PR, description from stdin |
 | `show <pr>` | description, open review threads with the id to reply to, general comments |
-| `failures <pr>` | relevant log lines of the failed checks |
+| `failures <pr>` | state of the checks and relevant log lines of the failed ones |
+| `wait <pr>` | waits until CI is done, then prints `failures` |
 | `reply <pr> <comment-id>` | answers a review comment, text from stdin |
 | `comment <pr>`, `body <pr>` | general comment / new description, text from stdin |
 
@@ -22,7 +24,7 @@ node .github/skills/pull-request/scripts/pr.mjs create develop "feat:#123 Title"
 EOF
 ```
 
-To wait for CI, run `gh pr checks <pr> --watch --interval 60 > /dev/null` in the background and read `failures` afterwards.
+Run `wait` in the background, CI can take up to an hour. Report CI as passed only if the output says 0 failed, 0 running and not `NOT COMPLETE`.
 
 ## Description
 ```markdown

@@ -35,7 +35,14 @@ if (command === "update") {
     console.log(`#${ticket} ${issue.title}\n${issue.state}, type: ${issue.issueType?.name ?? "none"}, labels: ${issue.labels.nodes.map((l) => l.name).join(", ") || "none"}, by ${issue.author?.login}`);
     if (issue.parent) console.log(`parent: #${issue.parent.number} ${issue.parent.title}`);
     list("sub-issues", issue.subIssues.nodes);
-    list("pull requests", issue.closedByPullRequestsReferences.nodes);
+    // GitHub links only PRs against the default branch. Find open ones against an epic or release branch too
+    const linked = issue.closedByPullRequestsReferences.nodes;
+    const closes = new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+#${ticket}\\b`, "i");
+    const open = api([`repos/${REPO}/pulls?state=open&per_page=100`])
+        .filter((pr) => pr.head.ref.includes(`/#${ticket}-`) || closes.test(pr.body ?? ""))
+        .filter((pr) => !linked.some((other) => other.number === pr.number))
+        .map((pr) => ({ number: pr.number, title: pr.title, state: "OPEN" }));
+    list("pull requests", [...linked, ...open]);
     console.log(`\n${issue.body}`);
     if (issue.comments.nodes.length) console.log("\n== Comments");
     for (const c of issue.comments.nodes) console.log(`[${c.author?.login ?? "ghost"} (${c.authorAssociation.toLowerCase()}), ${c.createdAt.slice(0, 10)}] ${c.body}`);

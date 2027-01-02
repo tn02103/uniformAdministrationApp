@@ -38,6 +38,7 @@ While working, run only the affected test files. The full E2E suite runs in CI.
 ## Git
 - Branches: `feature/#<n>-<slug>`, `bugfix/#<n>-<slug>` from `develop` or the epic branch (`branch-manager` skill)
 - Commits and PR titles: `feat:#<n> ...` / `bugfix:#<n> ...`, in English
+- Stage files by name, never `git add -A` or `git add .`: the folder may contain private untracked files
 - Never push to `main`, `develop`, `release` or `releases/*`, never merge a PR
 - A PR description lists only checks that really ran, with their result
 

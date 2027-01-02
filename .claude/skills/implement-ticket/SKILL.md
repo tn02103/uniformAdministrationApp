@@ -3,7 +3,7 @@ name: implement-ticket
 description: "Implement a GitHub issue from branch to pull request."
 argument-hint: "<issue number> [extra instructions]"
 disable-model-invocation: true
-allowed-tools: Bash(bash .github/skills/branch-manager/scripts/*) Bash(.github/skills/branch-manager/scripts/*) Bash(node .github/skills/branch-manager/scripts/ticket.mjs show *) Bash(node .github/skills/pull-request/scripts/pr.mjs *) Bash(npx prisma migrate dev *) Edit Write
+allowed-tools: Bash(bash .github/skills/branch-manager/scripts/start-branch.sh *) Bash(bash .github/skills/branch-manager/scripts/ticket-status.sh *) Bash(node .github/skills/branch-manager/scripts/ticket.mjs show *) Bash(node .github/skills/pull-request/scripts/pr.mjs *) Bash(npx prisma migrate dev *) Edit Write
 ---
 
 # Implement ticket: $ARGUMENTS
@@ -20,7 +20,7 @@ Work through the steps without reporting each one. Stop only for the reasons nam
 5. If the ticket is too big for one reviewable PR, propose a split and stop.
 
 ## 2. Prepare
-1. `bash .github/skills/branch-manager/scripts/start-branch.sh <feature|bugfix> <n> <slug>`. On uncommitted changes: stop and ask, never stash or discard them.
+1. `bash .github/skills/branch-manager/scripts/start-branch.sh <feature|bugfix> <n> <slug>`. If it refuses, stop and tell the user why. Never stash or discard changes.
 2. `bash .github/skills/branch-manager/scripts/ticket-status.sh <n> "In progress"`
 3. Run the `local-env` setup script if the lockfile, the schema or the migrations differ from the branch before.
 4. Write a short task list, one entry per behaviour. Do not write a plan document.
@@ -56,7 +56,7 @@ Give the `docs-writer` agent the base branch and a summary of what changes for t
 1. `node .github/skills/pull-request/scripts/pr.mjs push`, then `create <base> "<feat|bugfix>:#<n> <title>"` with the description from the `pull-request` skill. Base: the branch this one was created from.
 2. Go through the acceptance criteria of the ticket. Name each one that is not met in the PR notes.
 3. `ticket-status.sh <n> "In review"`
-4. Wait for CI in the background. On a failure read `pr.mjs failures <pr>`. Fix what this change caused and push again, at most twice. Report anything else, do not repair it here.
+4. Run `pr.mjs wait <pr>` in the background. Fix what this change caused and push again, at most twice. Report anything else, do not repair it here.
 
 ## 7. Report
 In a few lines: PR link, what was built, decisions you made, what is not tested or not met, CI result. No list of files.

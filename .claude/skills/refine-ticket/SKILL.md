@@ -3,7 +3,7 @@ name: refine-ticket
 description: "Discuss a ticket, check it against the code and write clear requirements into the GitHub issue."
 argument-hint: "<issue number> [topic to discuss]"
 disable-model-invocation: true
-allowed-tools: Bash(bash .github/skills/branch-manager/scripts/*) Bash(.github/skills/branch-manager/scripts/*) Bash(node .github/skills/branch-manager/scripts/ticket.mjs show *)
+allowed-tools: Bash(bash .github/skills/branch-manager/scripts/ticket-status.sh *) Bash(node .github/skills/branch-manager/scripts/ticket.mjs show *)
 ---
 
 # Refine ticket: $ARGUMENTS
