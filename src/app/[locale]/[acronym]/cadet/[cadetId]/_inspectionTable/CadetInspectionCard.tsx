@@ -94,7 +94,7 @@ export const CadetInspectionCard = () => {
             }
             {(step === 1 || step === 2) && (
                 <Form<CadetInspectionFormSchema>
-                    zodSchema={getCadetInspectionFormSchema(deficiencyTypeList ?? [], [])}
+                    zodSchema={getCadetInspectionFormSchema(deficiencyTypeList ?? [])}
                     onSubmit={handleSaveInspection}
                     defaultValues={inspectionData ?? undefined}
                 >
