@@ -376,14 +376,27 @@ model Deregistration {
     @@schema("inspection")
 }
 
+/// Result of a member in an inspection. While the inspection is running only inspected members have a row,
+/// closing it adds the others and fills in the saved result (see src/dal/inspection/_result.ts).
+/// A row does NOT mean "was inspected": always check the status.
 model CadetInspection {
-    id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
-    fk_inspection   String     @db.Char(36)
-    fk_cadet        String     @db.Char(36)
-    uniformComplete Boolean    @map("uniform_complete")
-    inspector       String     @db.VarChar(10)
-    cadet           Cadet      @relation(fields: [fk_cadet], references: [id], onDelete: Cascade, onUpdate: Restrict)
-    inspection      Inspection @relation(fields: [fk_inspection], references: [id], onDelete: Cascade, onUpdate: Restrict)
+    id                   String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Char(36)
+    fk_inspection        String                     @db.Char(36)
+    fk_cadet             String                     @db.Char(36)
+    status               InspectionAttendanceStatus @default(inspected)
+    /// Entered by the inspector. null if the member was not inspected
+    uniformComplete      Boolean?                   @map("uniform_complete")
+    /// null if the member was not inspected
+    inspector            String?                    @db.VarChar(10)
+    /// The saved result, calculated when the inspection is closed. null until then
+    uniformState         InspectionUniformState?    @map("uniform_state")
+    missingItems         Int?                       @map("missing_items")
+    reserveItems         Int?                       @map("reserve_items")
+    activeDeficiencies   Int?                       @map("active_deficiencies")
+    createdDeficiencies  Int?                       @map("created_deficiencies")
+    resolvedDeficiencies Int?                       @map("resolved_deficiencies")
+    cadet                Cadet                      @relation(fields: [fk_cadet], references: [id], onDelete: Cascade, onUpdate: Restrict)
+    inspection           Inspection                 @relation(fields: [fk_inspection], references: [id], onDelete: Cascade, onUpdate: Restrict)
 
     @@unique([fk_inspection, fk_cadet])
     @@index([fk_cadet])
@@ -431,6 +444,24 @@ model Deficiency {
     material               Material?      @relation(fields: [fk_material], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
     @@map("deficiency")
+    @@schema("inspection")
+}
+
+enum InspectionAttendanceStatus {
+    inspected
+    excused
+    missing
+    resigning
+    resigned
+
+    @@schema("inspection")
+}
+
+enum InspectionUniformState {
+    complete
+    incomplete
+    returned
+
     @@schema("inspection")
 }
 
