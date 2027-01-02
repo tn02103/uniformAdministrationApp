@@ -17,7 +17,8 @@ export class CadetInspectionDBHandler {
         where: {
             fk_inspection_fk_cadet: {
                 fk_inspection, fk_cadet
-            }
+            },
+            status: 'inspected',
         }
     });
 

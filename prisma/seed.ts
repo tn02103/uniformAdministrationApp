@@ -2,6 +2,7 @@ import { PrismaClient } from './generated/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import bcrypt from "bcrypt";
 import 'dotenv/config';
+import { __unsecuredSaveInspectionResult } from '../src/dal/inspection/_result';
 import StaticDataGenerator, { getStaticDataIds } from '../tests/_playwrightConfig/testData/staticDataGenerator';
 
 
@@ -116,6 +117,9 @@ async function main() {
         await prisma.deregistration.createMany({
             data: generator.deregistrations(),
         });
+        for (const { id } of generator.inspection().filter(i => i.timeEnd !== null)) {
+            await __unsecuredSaveInspectionResult(fk_assosiation, id, prisma);
+        }
         await prisma.redirect.createMany({
             data: generator.redirects("AA")
         });

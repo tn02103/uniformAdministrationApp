@@ -26,34 +26,37 @@ const createProcess = (createdAt: string, finishedAt?: string) => prisma.resigna
         finishedAt: finishedAt ? new Date(finishedAt) : null,
     },
 });
-const setInspected = () => prisma.cadetInspection.create({
-    data: { fk_cadet: cadetId, fk_inspection: inspectionId, uniformComplete: true, inspector: 'mana' },
+const setInspected = () => prisma.cadetInspection.upsert({
+    where: { fk_inspection_fk_cadet: { fk_cadet: cadetId, fk_inspection: inspectionId } },
+    create: { fk_cadet: cadetId, fk_inspection: inspectionId, uniformComplete: true, inspector: 'mana' },
+    update: { uniformComplete: true, inspector: 'mana' },
 });
 const setExcused = () => prisma.deregistration.create({
     data: { fk_cadet: cadetId, fk_inspection: inspectionId },
 });
 
+// The results are saved when an inspection is closed, so they are saved anew before reading them:
+// these tests are about the rules, _result.integration.test.ts checks that saved results do not change
 const getReport = async () => {
+    await staticData.fill.inspectionResults();
     const { success, result } = await runServerActionTest(getClosedInspectionReport({ inspectionId }));
     expect(success).toBeTruthy();
     return result as InspectionReview;
 };
 const getSummary = async () => {
+    await staticData.fill.inspectionResults();
     const { success, result } = await runServerActionTest(getClosedInspectionList());
     expect(success).toBeTruthy();
     return (result as ClosedInspectionSummary[]).find(i => i.id === inspectionId)!;
 };
 const getHistoryState = async () => {
+    await staticData.fill.inspectionResults();
     const { success, result } = await runServerActionTest(getInspectionsByCadet({ cadetId }));
     expect(success).toBeTruthy();
     return (result as CadetInspectionHistoryRow[]).find(i => i.id === inspectionId)?.attendanceState;
 };
 
-afterEach(async () => {
-    await prisma.resignationProcess.deleteMany({ where: { cadetId } });
-    await staticData.cleanup.inspection();
-    await staticData.cleanup.cadet();
-});
+afterEach(() => staticData.resetData());
 
 describe('inspection attendance rule', () => {
     const before = '2023-08-12T10:00:00.000Z';
@@ -128,6 +131,8 @@ describe('inspection attendance rule', () => {
             where: { id: ids.resignationProcessIds[0] },
             data: { createdAt: new Date('2023-08-11T09:45:25.000Z') },
         });
+        // nothing required: the uniform of every inspected member is complete, unless all items were returned
+        await prisma.uniformType.updateMany({ where: { fk_assosiation: ids.fk_assosiation }, data: { issuedDefault: 0 } });
         await setInspected();
         const [reportBefore, summaryBefore] = [await getReport(), await getSummary()];
 

@@ -25,6 +25,15 @@ export const saveCadetInspection = async (props: CadetInspectionFormSchema) => g
     }
 
     await prisma.$transaction(async (client) => {
+        // Closing the inspection waits for this lock. Without it, a member saved at the same moment would miss in the saved result
+        const running = await client.$queryRaw<{ id: string }[]>`
+            SELECT id FROM inspection.inspection
+             WHERE id = ${inspection.id} AND fk_assosiation = ${assosiation} AND time_end IS NULL
+               FOR SHARE`;
+        if (running.length === 0) {
+            throw new Error("Could not save CadetInspection since the inspection was closed");
+        }
+
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const dbPromises: Promise<any>[] = [];
         // DEREGISTRATIONS

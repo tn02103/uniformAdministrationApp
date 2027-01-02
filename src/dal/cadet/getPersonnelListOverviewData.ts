@@ -80,6 +80,7 @@ const getPersonnelList = async (fk_assosiation: string, orderBy: "lastname" | "f
             LEFT JOIN inspection.cadet_inspection ci
                    ON ci.fk_cadet = v.id
                   AND ci.fk_inspection = '${exclude.inspectionId}'
+                  AND ci.status = 'inspected'
         `;
         where += `
             AND ci.id IS NULL

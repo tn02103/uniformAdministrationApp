@@ -15,6 +15,11 @@ export const getClosedInspectionReport = async (data: { inspectionId: string }):
         data,
         getClosedInspectionReportSchema,
         { inspectionId: data.inspectionId },
-    ).then(([user, { inspectionId }]) =>
-        dbHandler.getInspectionReviewData(user.assosiation, inspectionId, prisma)
-    );
+    ).then(async ([user, { inspectionId }]) => {
+        // the result of the members is saved when the inspection is closed, there is no report before that
+        await prisma.inspection.findFirstOrThrow({
+            where: { id: inspectionId, fk_assosiation: user.assosiation, timeEnd: { not: null } },
+            select: { id: true },
+        });
+        return dbHandler.getInspectionReviewData(user.assosiation, inspectionId, prisma);
+    });

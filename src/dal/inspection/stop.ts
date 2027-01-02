@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { sendInspectionReviewMail } from "@/lib/email/inspectionReview";
 import { z } from "zod";
 import { DBQuery } from "./_dbQuerys";
+import { __unsecuredSaveInspectionResult } from "./_result";
 import dayjs from "@/lib/dayjs";
 
 const dbHandler = new DBQuery();
@@ -48,6 +49,9 @@ export const stopInspection = async (props: stopInspectionPropShema) => genericS
         where: { id: data.id, fk_assosiation: user.assosiation },
         data: { timeEnd: data.time }
     });
+    // has to run after the update: it locks the inspection, so members saved at the same moment are included
+    await __unsecuredSaveInspectionResult(user.assosiation, data.id, client);
+
     // send Mails
     const config = await client.assosiationConfiguration.findUnique({
         where: { assosiationId: user.assosiation }

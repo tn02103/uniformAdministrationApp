@@ -5,7 +5,8 @@ import { prisma } from "@/lib/db";
 import { InspectionStatus } from "@/types/deficiencyTypes";
 import dayjs from "@/lib/dayjs";
 import { unstable_cache } from "next/cache";
-import { InspectionAttendanceStatus, inspectionAttendanceQuery } from "./_attendance";
+import { InspectionAttendanceStatus } from "@/prisma/client";
+import { inspectionAttendanceQuery } from "./_attendance";
 
 export const unsecuredGetActiveInspection = async ({ assosiation }: { assosiation: string }) => {
     const activeInspection = await prisma.inspection.findFirst({
@@ -26,6 +27,7 @@ export const getCadetIdList = async () => genericSANoDataValidator(AuthRole.insp
                 fk_cadet: true
             },
             where: {
+                status: 'inspected',
                 inspection: {
                     fk_assosiation: assosiation,
                     date: dayjs().format("YYYY-MM-DD"),

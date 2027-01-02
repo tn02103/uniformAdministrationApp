@@ -153,6 +153,8 @@ describe("saveCadetInspection", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         // Setup default successful mocks
+        // the lock on the inspection: still running
+        vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: TEST_IDS.inspectionId }]);
         mockUnsecuredGetActiveInspection.mockResolvedValue(MOCK_INSPECTION as any);
 
         // Setup global test values

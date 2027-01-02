@@ -4,7 +4,7 @@ import { genericSANoDataValidator } from "@/actions/validations";
 import { AuthRole } from "@/lib/AuthRoles";
 import { prisma } from "@/lib/db";
 import { ClosedInspectionSummary } from "@/types/deficiencyTypes";
-import { inspectionAttendanceQuery } from "../_attendance";
+import { savedAttendanceQuery } from "../_result";
 
 export const getClosedInspectionList = async (): Promise<ClosedInspectionSummary[]> =>
     genericSANoDataValidator(AuthRole.materialManager)
@@ -32,9 +32,9 @@ export const getClosedInspectionList = async (): Promise<ClosedInspectionSummary
                        COUNT(*) FILTER (WHERE a."status" = 'excused')::int AS "deregisteredCadets",
                        COUNT(*) FILTER (WHERE a."status" IN ('resigning', 'resigned'))::int AS "resignedCadets",
                        COUNT(*) FILTER (WHERE a."status" = 'missing')::int AS "missingCadets",
-                       COUNT(*) FILTER (WHERE a."uniformComplete")::int AS "uniformCompleteCount"
+                       COUNT(*) FILTER (WHERE a."status" = 'inspected' AND a."uniformState" = 'complete')::int AS "uniformCompleteCount"
                   FROM inspection.inspection i
-             LEFT JOIN (${inspectionAttendanceQuery(user.assosiation)}) a ON a."inspectionId" = i.id
+             LEFT JOIN (${savedAttendanceQuery(user.assosiation)}) a ON a."inspectionId" = i.id
                  WHERE i.fk_assosiation = ${user.assosiation}
                    AND i.time_end IS NOT NULL
               GROUP BY i.id

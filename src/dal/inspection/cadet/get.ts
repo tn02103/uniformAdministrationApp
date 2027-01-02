@@ -157,6 +157,7 @@ export const unsecuredGetActiveInspection = async (cadetId: string, assosiation:
             cadetInspection: {
                 where: {
                     fk_cadet: cadetId,
+                    status: 'inspected',
                 },
             },
             deficiencyCreated: {

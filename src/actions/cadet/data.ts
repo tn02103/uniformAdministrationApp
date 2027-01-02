@@ -31,6 +31,7 @@ export const getCadetLastInspectionDate = async (cadetId: string): Promise<{date
             cadetInspection: {
                 some: {
                     fk_cadet: cadetId,
+                    status: 'inspected',
                 }
             }
         }

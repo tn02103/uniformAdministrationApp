@@ -1,8 +1,5 @@
 import { Prisma } from "@/prisma/client";
 
-/** One row of `inspectionAttendanceQuery` */
-export type InspectionAttendanceStatus = 'inspected' | 'excused' | 'resigning' | 'resigned' | 'missing';
-
 /** Calendar day in Germany of a timestamp column. Prisma stores timestamps in UTC, `inspection.date` is the local day. */
 export const localDay = (column: string) =>
     Prisma.raw(`(${column} AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin')::date`);
@@ -13,8 +10,9 @@ const resignationDay = localDay('COALESCE(c.resigned_at, c.deleted_at)');
 const resignationEndDay = Prisma.sql`CASE WHEN rp.id IS NULL THEN ${resignationDay} ELSE ${localDay('rp."finishedAt"')} END`;
 
 /**
- * The one rule for who counts in an inspection, and how (#739). Every attendance list and number has to use it.
- * Returns one row per member and inspection: `inspectionId`, `cadetId`, `status`, `uniformComplete`.
+ * The one rule for who counts in an inspection, and how (#739). Calculated from the current data, so only for running
+ * inspections and for saving the result when one is closed. Closed inspections are read from `cadet_inspection` (#869).
+ * Returns one row per member and inspection: `inspectionId`, `cadetId`, `status`.
  *
  * | Resignation                               | inspected  | excused    | neither    |
  * |-------------------------------------------|------------|------------|------------|
@@ -40,12 +38,11 @@ export const inspectionAttendanceQuery = (
                WHEN ci.id IS NOT NULL THEN 'inspected'
                WHEN dr.fk_inspection IS NOT NULL THEN 'excused'
                ELSE 'missing'
-           END AS "status",
-           CASE WHEN ${resignationDay} <= i.date::date THEN NULL ELSE ci.uniform_complete END AS "uniformComplete"
+           END AS "status"
       FROM inspection.inspection i
       JOIN base.cadet c ON c.fk_assosiation = i.fk_assosiation
  LEFT JOIN base.resignation_process rp ON rp."cadetId" = c.id AND rp.fk_assosiation = i.fk_assosiation
- LEFT JOIN inspection.cadet_inspection ci ON ci.fk_inspection = i.id AND ci.fk_cadet = c.id
+ LEFT JOIN inspection.cadet_inspection ci ON ci.fk_inspection = i.id AND ci.fk_cadet = c.id AND ci.status = 'inspected'
  LEFT JOIN inspection.deregistration dr ON dr.fk_inspection = i.id AND dr.fk_cadet = c.id
      WHERE i.fk_assosiation = ${organisationId}
        ${filter.inspectionId ? Prisma.sql`AND i.id = ${filter.inspectionId}` : Prisma.empty}

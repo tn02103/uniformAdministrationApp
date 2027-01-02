@@ -12,6 +12,7 @@ export const getInspectedCadetIdList =async  () => genericSAValidatorV2(AuthRole
                 fk_cadet: true
             },
             where: {
+                status: 'inspected',
                 inspection: {
                     fk_assosiation: assosiation,
                     date: dayjs().format("YYYY-MM-DD"),
