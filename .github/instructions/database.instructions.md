@@ -35,7 +35,7 @@ Import the args constant into Prisma queries to ensure type consistency.
 2. Run `npx prisma generate` (updates Prisma Client types)
 3. Adapt `StaticData` if new/changed models affect test data (see below)
 4. Run `npx prisma migrate dev --name <name>` to create the migration
-5. Run `npx prisma db seed` and verify the migration with the `db-inspector` skill
+5. Verify the migration with the `db-inspector` skill and the changed `StaticData` with an integration test
 
 ### Naming convention
 - Work-in-progress: prefix with `snapshot_`, e.g. `snapshot_add_storage_unit`
@@ -66,4 +66,4 @@ await staticData.cleanup.removeAssosiation(); // full teardown
 2. Add loader method to `StaticDataLoader`
 3. Add cleanup method to `StaticDataCleanup`
 4. Call new loader in `StaticDataLoader.all()`
-5. Run `npx prisma db seed` to validate the seed works end-to-end
+5. Validate it with an integration test: they load `StaticData` into the database. `prisma db seed` works only on an empty database, so only after a reset the user agreed to. CI runs it for every PR

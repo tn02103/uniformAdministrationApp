@@ -27,7 +27,7 @@ Work through the steps without reporting each one. Stop only for the reasons nam
 
 ## 3. Build, test first
 For each behaviour:
-1. Write the test at the lowest level that can prove it (see the testing rules). For a bug: the test that reproduces it.
+1. Write the test at the level the testing rules name: integration test for DAL functions, component test for UI behaviour, unit test only for logic without the database. For a bug: the test that reproduces it.
 2. Run only this file with the `run-tests` skill. It must fail for the expected reason. If it passes, the test or your understanding is wrong.
 3. Write the code until it passes, then clean up.
 

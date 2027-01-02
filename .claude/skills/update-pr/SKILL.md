@@ -26,7 +26,7 @@ Skip threads whose last comment already answers the request. For bot comments ch
 A comment often stands for a pattern: look for the same problem in the rest of this PR, not in the whole repository.
 
 ## 3. Change
-1. Change only what the comments, the checks or the requirement ask for.
+1. Change only what the comments, the checks or the requirement ask for. The rules to migrate legacy code when touching a file do not apply here.
 2. New or changed behaviour: test first, as in `.claude/skills/implement-ticket/SKILL.md`, step 3.
 3. Commit per topic. Stage files by name, never with `git add -A`.
 4. Run the affected tests, `lint` and `types`, and the affected E2E files if a tested page changed.

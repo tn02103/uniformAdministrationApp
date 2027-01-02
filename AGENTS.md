@@ -45,7 +45,7 @@ While working, run only the affected test files. The full E2E suite runs in CI.
 ## Agents
 Plan and write code in the main session, across all layers. Delegate only this, without asking first:
 - `test-runner`: broad test runs, or failures that need long logs
-- `reviewer`: once before a PR is opened or updated, and to re-check its findings
+- `reviewer`: once before a PR is opened, and to re-check its findings. For updates of a PR only if logic in the DAL, permissions or migrations changed
 <!-- DISABLED until the public docs are revised, do not use it for now:
 - `docs-writer`: when a change is visible to users of the app
 -->
