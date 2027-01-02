@@ -34,13 +34,13 @@ type TypelistItem = {
     dependent: string;
     relation: string | null;
 }
-const getSuperRefinement = (deficiencyTypeList: TypelistItem[], pathPrefix: string[]) => {
+const getSuperRefinement = (deficiencyTypeList: TypelistItem[]) => {
     return function (data: BaseDeficiencySchema, ctx: z.RefinementCtx) {
         if (data.typeId === "") {
             ctx.addIssue({
                 code: "custom",
                 message: "string.required",
-                path: [...pathPrefix, "typeId"],
+                path: ["typeId"],
             });
         }
 
@@ -51,7 +51,7 @@ const getSuperRefinement = (deficiencyTypeList: TypelistItem[], pathPrefix: stri
                 ctx.addIssue({
                     code: "custom",
                     message: "string.required",
-                    path: [...pathPrefix, "uniformId"],
+                    path: ["uniformId"],
                 });
             }
         }
@@ -60,7 +60,7 @@ const getSuperRefinement = (deficiencyTypeList: TypelistItem[], pathPrefix: stri
                 ctx.addIssue({
                     code: "custom",
                     message: "string.required",
-                    path: [...pathPrefix, "materialId"],
+                    path: ["materialId"],
                 });
             }
         }
@@ -69,7 +69,7 @@ const getSuperRefinement = (deficiencyTypeList: TypelistItem[], pathPrefix: stri
                 ctx.addIssue({
                     code: "custom",
                     message: "string.required",
-                    path: [...pathPrefix, "description"],
+                    path: ["description"],
                 });
             }
         }
@@ -78,17 +78,17 @@ const getSuperRefinement = (deficiencyTypeList: TypelistItem[], pathPrefix: stri
             ctx.addIssue({
                 code: "custom",
                 message: "string.required",
-                path: [...pathPrefix, "comment"],
+                path: ["comment"],
             });
         }
     };
 }
 
 // ##### CADET INSPECTION SCHEMAS #####
-export const getNewCadetDeficiencyFormSchema = (typeList: TypelistItem[], pathPrefix: string[]) => baseDeficiencySchema.extend({
+export const getNewCadetDeficiencyFormSchema = (typeList: TypelistItem[]) => baseDeficiencySchema.extend({
     id: z.uuid().optional(),
     dateCreated: z.string().regex(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})?$/, "string.invalidDate").nullable().optional(),
-}).superRefine(getSuperRefinement(typeList, pathPrefix));
+}).superRefine(getSuperRefinement(typeList));
 
 export const oldDeficiencyFormSchema = z.object({
     id: z.uuid(),
@@ -100,11 +100,11 @@ export const oldDeficiencyFormSchema = z.object({
     resolved: z.boolean(),
 });
 
-export const getCadetInspectionFormSchema = (typeList: TypelistItem[], pathPrefix: string[] = []) => z.object({
+export const getCadetInspectionFormSchema = (typeList: TypelistItem[]) => z.object({
     cadetId: z.uuid(),
     uniformComplete: z.boolean(),
     oldDeficiencyList: z.array(oldDeficiencyFormSchema),
-    newDeficiencyList: getNewCadetDeficiencyFormSchema(typeList, [...pathPrefix, "newDeficiencyList"]).array(),
+    newDeficiencyList: getNewCadetDeficiencyFormSchema(typeList).array(),
 });
 
 export type NewCadetDeficiencyFormSchema = z.infer<ReturnType<typeof getNewCadetDeficiencyFormSchema>>;
@@ -112,7 +112,7 @@ export type OldDeficiencyFormSchema = z.infer<typeof oldDeficiencyFormSchema>;
 export type CadetInspectionFormSchema = z.infer<ReturnType<typeof getCadetInspectionFormSchema>>;
 
 /// ##### CREATE/UPDATE DEFICIENCY SCHEMAS #####
-export const createDeficiencySchema = (typeList: TypelistItem[]) => baseDeficiencySchema.superRefine(getSuperRefinement(typeList, []));
+export const createDeficiencySchema = (typeList: TypelistItem[]) => baseDeficiencySchema.superRefine(getSuperRefinement(typeList));
 export type CreateDeficiencyInput = z.infer<ReturnType<typeof createDeficiencySchema>>;
 
 export const updateDeficiencySchema = z.object({

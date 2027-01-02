@@ -4,9 +4,9 @@ import * as dataFetcherCadet from '@/dataFetcher/cadet';
 import * as dataFetcherDeficiency from '@/dataFetcher/deficiency';
 import * as dataFetcherInspection from '@/dataFetcher/inspection';
 import * as dataFetcherMaterial from '@/dataFetcher/material';
-import { deficiencytype_dependent } from '@/prisma/enums';
+import { deficiencytype_dependent, deficiencytype_relation } from '@/prisma/enums';
 import { MaterialGroup } from '@/types/globalMaterialTypes';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as nextNavigation from 'next/navigation';
 import * as swr from 'swr';
@@ -51,8 +51,13 @@ vi.mock('swr', async (importOriginal) => {
 const mockCadetId = '59b34bbe-8c80-477c-93de-43eed2258051';
 const mockCadetTypeId = 'b2a9f3e8-c1d2-4e5f-8091-a2b3c4d5e6f7';
 
+const mockUniformTypeId = '0f0c1d5e-3c55-4c59-9d2f-6a3b1c7e8d90';
+const mockMaterialTypeId = '7d9f2b64-1a3e-4f7c-8b25-c4e6d8f0a1b2';
+
 const mockDeficiencyTypeList = [
     { id: mockCadetTypeId, name: 'Cadet Issue', dependent: deficiencytype_dependent.cadet, relation: null },
+    { id: mockUniformTypeId, name: 'Uniform Issue', dependent: deficiencytype_dependent.uniform, relation: null },
+    { id: mockMaterialTypeId, name: 'Material Issue', dependent: deficiencytype_dependent.cadet, relation: deficiencytype_relation.material },
 ];
 
 const mockMaterialConfig: MaterialGroup[] = [];
@@ -264,6 +269,73 @@ describe('CadetInspectionCard - active inspection', () => {
         // Back to step 0 — submit button is gone
         await waitFor(() => {
             expect(screen.queryByTestId('btn_step2_submit')).not.toBeInTheDocument();
+        });
+    });
+
+    describe('validation errors of new deficiencies', () => {
+        /** Starts the inspection and adds the given number of empty deficiencies. */
+        const openWithNewDeficiencies = async (count: number) => {
+            vi.mocked(dalInspection.getCadetInspectionFormData).mockResolvedValue(mockFormDataNoOldDefs);
+            render(<CadetInspectionCard />);
+
+            await user.click(screen.getByTestId('btn_inspect'));
+            await screen.findByTestId('btn_step2_submit');
+            for (let i = 0; i < count; i++) {
+                await user.click(screen.getByRole('button', { name: /create/i }));
+            }
+        };
+        const getRow = (index: number) => within(screen.getByTestId(`div_newDef_${index}`));
+
+        it.each([
+            { name: 'empty', comment: '' },
+            { name: 'whitespace-only', comment: '   ' },
+        ])('shows an error at the comment field for a comment that is $name', async ({ comment }) => {
+            await openWithNewDeficiencies(1);
+            const row = getRow(0);
+            await user.selectOptions(row.getByRole('combobox', { name: /common.type/i }), mockCadetTypeId);
+            await user.type(row.getByRole('textbox', { name: /common.description/i }), 'Test description');
+            if (comment) await user.type(row.getByRole('textbox', { name: /common.comment/i }), comment);
+
+            await user.click(screen.getByTestId('btn_step2_submit'));
+
+            await waitFor(() => expect(row.getByRole('textbox', { name: /common.comment/i })).toBeInvalid());
+            expect(row.getByLabelText('error message newDeficiencyList.0.comment')).toHaveTextContent('string.required');
+            expect(row.getByRole('textbox', { name: /common.description/i })).toBeValid();
+            expect(dalInspection.saveCadetInspection).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            { field: 'type', typeId: undefined, role: 'combobox', label: /common.type/i, error: 'pleaseSelect' },
+            { field: 'description', typeId: mockCadetTypeId, role: 'textbox', label: /common.description/i, error: 'string.required' },
+            { field: 'uniform', typeId: mockUniformTypeId, role: 'combobox', label: /common.uniform.item/i, error: 'pleaseSelect' },
+            { field: 'material', typeId: mockMaterialTypeId, role: 'textbox', label: /common.material.material/i, error: 'string.required' },
+        ])('shows an error at the empty required field $field', async ({ typeId, role, label, error }) => {
+            await openWithNewDeficiencies(1);
+            const row = getRow(0);
+            if (typeId) await user.selectOptions(row.getByRole('combobox', { name: /common.type/i }), typeId);
+            await user.type(row.getByRole('textbox', { name: /common.comment/i }), 'Test comment');
+
+            await user.click(screen.getByTestId('btn_step2_submit'));
+
+            await waitFor(() => expect(row.getByRole(role, { name: label })).toBeInvalid());
+            expect(row.getByText(error)).toBeInTheDocument();
+            expect(row.getByRole('textbox', { name: /common.comment/i })).toBeValid();
+            expect(dalInspection.saveCadetInspection).not.toHaveBeenCalled();
+        });
+
+        it('shows the errors only in the row of the invalid deficiency', async () => {
+            await openWithNewDeficiencies(2);
+            for (const index of [0, 1]) {
+                const row = getRow(index);
+                await user.selectOptions(row.getByRole('combobox', { name: /common.type/i }), mockCadetTypeId);
+                await user.type(row.getByRole('textbox', { name: /common.description/i }), 'Test description');
+            }
+            await user.type(getRow(0).getByRole('textbox', { name: /common.comment/i }), 'Test comment');
+
+            await user.click(screen.getByTestId('btn_step2_submit'));
+
+            await waitFor(() => expect(getRow(1).getByRole('textbox', { name: /common.comment/i })).toBeInvalid());
+            expect(getRow(0).getByRole('textbox', { name: /common.comment/i })).toBeValid();
         });
     });
 });
